@@ -22,6 +22,7 @@ Core.TICK_STAGES = {
   { "plates", "ScanPlates" }, -- core/Auras.lua
   { "capplates", "UpdateCaptureBars" }, -- ui/CapPlates.lua, below
   { "teamhealers", "InspectTeam" }, -- core/HealerTags.lua
+  { "teamicons", "TickTeamIcons" }, -- ui/TeamIconMarks.lua, before the crosses it replaces
   { "healermarks", "UpdateHealerMarks" }, -- ui/HealerMarks.lua
   { "burstmarks", "UpdateBurstMarks" }, -- ui/BurstMarks.lua
   { "dock", "Dock" }, -- ui/Dock.lua

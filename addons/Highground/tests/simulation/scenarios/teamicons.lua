@@ -109,21 +109,57 @@ test("Only the group leader, and never in a match; icons set before stay through
   sim:assertHealthy()
 end)
 
-test("Beside a healer cross the icon moves left; switches hide plates and frames", function()
+test("In a match a team icon replaces the green healer cross, in the cross's place", function()
   local sim = new("retail")
   local C = sim.ns.Core
-  local units = party(sim)
+  local units, frame = party(sim)
   units.party2.role = "HEALER"
-  C.SetTeamIcon("party2", "squadA")
+  frame.unit = "party2"
+  local plate = sim.plates.nameplate6
+  local function cross(pool, anchor)
+    for _, m in ipairs(pool) do if m:IsShown() and m.anchor == anchor then return m end end
+  end
+  local function at(f) local p = f.points[#f.points]; return p[1], p[2], p[3], p[4], p[5] end
   sim:join(); sim:advance(1.1)
+  local mark = cross(C.healerMarks, plate)
+  assert(mark, "a healer without an icon has the green cross")
+  assert(cross(C.frameHealerMarks, frame), "on the raid frame too")
+  local where = { at(mark) }
+
+  -- The leader's icons, sent before the match.
+  C.ReplaceTeamIcons(C.TeamKey("player"), nil, { [C.CanonUnit("party2")] = { icon = "squadA", color = 1, t = 0 } })
+  sim:advance(0.3)
   local badge = C.teamIconPlates.nameplate6
   assert(badge:IsShown(), "the healer's icon shows")
-  assert(badge.x < 0, "left of the green cross")
+  assert(not cross(C.healerMarks, plate), "instead of the green cross")
+  local point, anchor, relative, x, y = at(badge)
+  equal(point .. relative, where[1] .. where[3], "anchored like the cross")
+  assert(anchor == plate and x == where[4] and y == where[5], "in the cross's place")
+  assert(C.teamIconFrames.CompactPartyFrameMember2:IsShown(), "the frame shows the icon")
+  assert(not cross(C.frameHealerMarks, frame), "without the frame's cross")
+
+  -- A capture bar lifts the icon as it lifts the cross; the bars are frozen here.
+  C.UpdateCaptureBars = function() end
+  local bar = sim.env.CreateFrame("StatusBar", nil, sim.env.UIParent)
+  bar.anchor = plate; bar:Show()
+  table.insert(C.capPlates, bar)
+  sim:advance(0.3)
+  equal(select(5, at(badge)), 24, "over a capture bar it rises like the cross")
+  bar:Hide(); sim:advance(0.3)
+  equal(select(5, at(badge)), where[5], "and settles back")
+
+  units.party2.dead = true; sim:advance(0.3)
+  assert(not badge:IsShown() and not cross(C.healerMarks, plate), "a dead teammate shows neither, like the cross")
+  units.party2.dead = nil; sim:advance(0.3)
+  assert(badge:IsShown(), "back once alive")
+
   sim.env.HighgroundDB.teamIconPlates = false; sim:advance(1.1)
   assert(not badge:IsShown(), "Team icons on nameplates off hides plate badges")
+  assert(cross(C.healerMarks, plate), "and the cross returns")
   sim.env.HighgroundDB.teamIconPlates = nil
   sim.env.HighgroundDB.teamIcons = false; sim:advance(1.1)
   equal(#shown(C.teamIconPlates) + #shown(C.teamIconFrames), 0, "Team icons off hides them all")
+  assert(cross(C.frameHealerMarks, frame), "the frame's cross returns too")
   sim:assertHealthy()
 end)
 

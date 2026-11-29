@@ -4,15 +4,17 @@ local Core, Kit, Theme, Read = ns.Core, ns.Kit, ns.Theme, ns.Util.read
 -- Team icons (core/TeamIcons.lua) above teammates' nameplates and on
 -- Blizzard's raid and party frames. Like the healer cross, each badge is
 -- our own UIParent child anchored to a plate or frame, and ignores the
--- mouse. Above a plate it sits left of a healer cross; on a raid frame it
--- takes the left side and the cross the right; on a party frame it sits on
--- the portrait's corner. Badges follow events and a one-second check of
--- the frames, which runs only while someone has an icon
--- (core/TeamIconRules.lua says who).
+-- mouse. A team icon replaces the teammate's green healer cross
+-- (ui/HealerMarks.lua): above a plate it takes the cross's place, for the
+-- same living, connected teammates and lifted the same way over a capture
+-- bar; on a raid frame it sits on the left, on a party frame on the
+-- portrait's corner. Badges follow events and a one-second check of the
+-- frames, which run only while someone has an icon (core/TeamIconRules.lua
+-- says who). While Battlegrounds is active they also follow its tick, just
+-- before the crosses (Core.TickTeamIcons).
 Core.teamIconPlates = {} -- [nameplate token] = badge
 Core.teamIconFrames = {} -- [frame name] = badge
-local SIZE, LIFT, GAP = 28, 6, 3
-local CROSS = 38 -- the healer cross with its outline (ui/HealerMarks.lua)
+local SIZE, LIFT, LIFT_CAPPING = 28, 6, 24 -- lifts as the healer cross
 local CLASS_INSET = 0.86 -- a class icon fits inside the ring
 local FRAME_SCALE = 0.6
 local EMPTY = {}
@@ -53,27 +55,22 @@ end
 
 local function HideBadge(b)
   if not b then return end
-  b.anchor, b.x = nil, nil
+  b.anchor, b.y = nil, nil
   b:Hide()
   b:ClearAllPoints()
 end
 
-local function CrossOn(plate)
-  for _, m in ipairs(Core.healerMarks or EMPTY) do
-    if m.anchor == plate and m:IsShown() then return true end
-  end
-  return false
-end
-
--- Beside a healer cross the badge moves left and lines up with its middle.
+-- Where the healer cross would be: above the plate, higher over a capture
+-- bar (features/battlegrounds/ui/CapPlates.lua).
 local function Place(b, plate)
-  local cross = CrossOn(plate)
-  local x = cross and -(CROSS + SIZE) / 2 - GAP or 0
-  local y = cross and LIFT + (CROSS - SIZE) / 2 or LIFT
-  if b.anchor == plate and b.x == x then return true end
+  local lift = LIFT
+  for _, bar in ipairs(Core.capPlates or EMPTY) do
+    if bar.anchor == plate and bar:IsShown() then lift = LIFT_CAPPING; break end
+  end
+  if b.anchor == plate and b.y == lift then return true end
   b:ClearAllPoints()
-  if not pcall(b.SetPoint, b, "BOTTOM", plate, "TOP", x, y) then return false end
-  b.anchor, b.x = plate, x
+  if not pcall(b.SetPoint, b, "BOTTOM", plate, "TOP", 0, lift) then return false end
+  b.anchor, b.y = plate, lift
   return true
 end
 
@@ -87,11 +84,13 @@ function Core.TeamIconPlatesHidden()
   return PlatesOn() and ns.Nameplates ~= nil and ns.Nameplates.Get("friends") == false or false
 end
 
--- One nameplate: a badge when it shows a teammate with an icon.
+-- One nameplate: a badge when it shows a living, connected teammate with
+-- an icon, as the healer cross checks. Core.TickKey shares the tick's keys.
 local function UpdatePlate(unit, marks)
   local mark
-  if Read(UnitIsPlayer, unit) == true and Read(UnitIsFriend, "player", unit) == true then
-    local key = Core.CanonUnit(unit)
+  if Read(UnitIsPlayer, unit) == true and Read(UnitIsFriend, "player", unit) == true
+    and Read(UnitIsDeadOrGhost, unit) == false and Read(UnitIsConnected, unit) ~= false then
+    local key = (Core.TickKey or Core.CanonUnit)(unit)
     mark = key and marks[key]
   end
   local plate = mark and Read(C_NamePlate.GetNamePlateForUnit, unit)
@@ -180,10 +179,12 @@ function Core.UpdateTeamIconMarks()
   end
 end
 
--- After the healer crosses move: keep shown badges beside them.
-function Core.PlaceTeamIcons()
-  for _, b in pairs(Core.teamIconPlates) do
-    if b.anchor and b:IsShown() and not Place(b, b.anchor) then HideBadge(b) end
+-- Frames that changed unit or visibility since their last update.
+local function CheckFrames(marks)
+  for _, name in ipairs(FRAMES) do
+    local frame = Frame(name)
+    local unit = frame and frame.unit
+    if unit ~= lastUnit[name] or (frame and frame:IsVisible() or false) ~= lastShown[name] then UpdateFrame(name, marks) end
   end
 end
 
@@ -192,12 +193,26 @@ local function Check()
   local marks = Core.TeamIconsResolved()
   local plates, frames = PlatesOn() and true or false, FramesOn() and true or false
   if next(marks) == nil or plates ~= platesWere or frames ~= framesWere then return Core.UpdateTeamIconMarks() end
-  if not frames then return end
-  for _, name in ipairs(FRAMES) do
-    local frame = Frame(name)
-    local unit = frame and frame.unit
-    if unit ~= lastUnit[name] or (frame and frame:IsVisible() or false) ~= lastShown[name] then UpdateFrame(name, marks) end
+  if frames then CheckFrames(marks) end
+end
+
+-- Battlegrounds tick stage before the healer crosses
+-- (features/battlegrounds/core/Lifecycle.lua): badges follow deaths,
+-- capture bars and frames at the crosses' pace, and the crosses then skip
+-- every teammate with a badge (Core.TeamIconOn).
+function Core.TickTeamIcons()
+  local marks = Core.TeamIconsResolved()
+  if next(marks) == nil then return end
+  if PlatesOn() and C_NamePlate and C_NamePlate.GetNamePlateForUnit then
+    for _, unit in ipairs(NAMEPLATES) do UpdatePlate(unit, marks) end
   end
+  if FramesOn() then CheckFrames(marks) end
+end
+
+-- Whether a badge shows on a nameplate token or a frame name.
+function Core.TeamIconOn(plateUnit, frameName)
+  local b = plateUnit and Core.teamIconPlates[plateUnit] or frameName and Core.teamIconFrames[frameName]
+  return b ~= nil and b:IsShown()
 end
 
 ticker = ns.Util.Every(1, Check, "team icons", "battlegrounds")

@@ -8,7 +8,8 @@ local Theme, Read = ns.Theme, ns.Util.read
 -- nameplate addons are untouched and markers ignore the mouse. They clear
 -- the capture bar (ui/CapPlates.lua) when both show. Friendly healers also
 -- get a small cross on Blizzard's raid and party frames, laid over them the
--- same way. Which teammates heal: core/HealerTags.lua.
+-- same way. Which teammates heal: core/HealerTags.lua. A teammate's team
+-- icon replaces their green cross wherever it shows (ui/TeamIconMarks.lua).
 Core.healerMarks = {} -- pool
 Core.frameHealerMarks = {} -- pool for raid and party frames
 local SIZE, ARM, OUT = 34, 11, 2 -- cross size, arm thickness, outline width
@@ -110,7 +111,8 @@ local function UpdateFrameMarks(on)
     for _, name in ipairs(FRAME_NAMES) do
       local frame = _G[name]
       local unit = frame and frame.unit
-      if unit and healerUnits[unit] and frame:IsVisible() and ShowFrameMark(used + 1, frame) then used = used + 1 end
+      if unit and healerUnits[unit] and frame:IsVisible() and not (Core.TeamIconOn and Core.TeamIconOn(nil, name))
+        and ShowFrameMark(used + 1, frame) then used = used + 1 end
     end
   end
   for i = used + 1, #Core.frameHealerMarks do
@@ -134,7 +136,8 @@ function Core.UpdateHealerMarks()
       if Read(UnitIsPlayer, unit) == true and Read(UnitIsFriend, "player", unit) == true
         and Read(UnitIsDeadOrGhost, unit) == false and Read(UnitIsConnected, unit) ~= false then
         local key = Core.TickKey(unit)
-        if Read(UnitGroupRolesAssigned, unit) == "HEALER" or (key and healers[key]) then
+        if (Read(UnitGroupRolesAssigned, unit) == "HEALER" or (key and healers[key]))
+          and not (Core.TeamIconOn and Core.TeamIconOn(unit)) then
           if ShowMark(used + 1, key, unit, "healer", LIFT) then used = used + 1 end
         end
       end
@@ -142,7 +145,6 @@ function Core.UpdateHealerMarks()
   end
   for i = used + 1, #Core.healerMarks do HideMark(Core.healerMarks[i]) end
   UpdateFrameMarks(on)
-  if Core.PlaceTeamIcons then Core.PlaceTeamIcons() end
 end
 
 ns.Util.Events({ NAME_PLATE_UNIT_REMOVED = function(_, unit)

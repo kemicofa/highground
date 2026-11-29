@@ -5,11 +5,12 @@ local Core, Kit, Theme, Read = ns.Core, ns.Kit, ns.Theme, ns.Util.read
 -- Blizzard's raid and party frames. Like the healer cross, each badge is
 -- our own UIParent child anchored to a plate or frame, and ignores the
 -- mouse. Above a plate it sits left of a healer cross; on a raid frame it
--- takes the left side and the cross the right. Badges follow events and a
--- one-second check of raid frames, which runs only while someone has an
--- icon (core/TeamIconRules.lua says who).
+-- takes the left side and the cross the right; on a party frame it sits on
+-- the portrait's corner. Badges follow events and a one-second check of
+-- the frames, which runs only while someone has an icon
+-- (core/TeamIconRules.lua says who).
 Core.teamIconPlates = {} -- [nameplate token] = badge
-Core.teamIconFrames = {} -- [raid frame name] = badge
+Core.teamIconFrames = {} -- [frame name] = badge
 local SIZE, LIFT, GAP = 28, 6, 3
 local CROSS = 38 -- the healer cross with its outline (ui/HealerMarks.lua)
 local CLASS_INSET = 0.86 -- a class icon fits inside the ring
@@ -102,8 +103,31 @@ end
 -- one-second check redraws only frames that changed.
 local lastUnit, lastShown = {}, {}
 
+-- Raid frames and raid-style party frames (ui/HealerMarks.lua), then the
+-- game's party frames without raid style: pooled as PartyFrame.MemberFrame1-4,
+-- with no global name of their own.
+local FRAMES, PARTY = {}, {}
+for _, name in ipairs(Core.GROUP_FRAMES) do FRAMES[#FRAMES + 1] = name end
+for i = 1, 4 do
+  local name = "PartyFrame.MemberFrame" .. i
+  FRAMES[#FRAMES + 1], PARTY[name] = name, "MemberFrame" .. i
+end
+
+local function Frame(name)
+  if PARTY[name] then return PartyFrame and PartyFrame[PARTY[name]] end
+  return _G[name]
+end
+
+local function Anchor(b, name, frame)
+  if PARTY[name] then
+    local inset = 4 / FRAME_SCALE
+    return pcall(b.SetPoint, b, "CENTER", frame.Portrait or frame, "TOPLEFT", inset, -inset)
+  end
+  return pcall(b.SetPoint, b, "LEFT", frame, "LEFT", 4 / FRAME_SCALE, 0)
+end
+
 local function UpdateFrame(name, marks)
-  local frame = _G[name]
+  local frame = Frame(name)
   local unit = frame and frame.unit
   local shown = frame and frame:IsVisible() or false
   lastUnit[name], lastShown[name] = unit, shown
@@ -118,7 +142,7 @@ local function UpdateFrame(name, marks)
   end
   if b.anchor ~= frame then
     b:ClearAllPoints()
-    if not pcall(b.SetPoint, b, "LEFT", frame, "LEFT", 4 / FRAME_SCALE, 0) then return HideBadge(b) end
+    if not Anchor(b, name, frame) then return HideBadge(b) end
     b.anchor = frame
   end
   Core.PaintTeamIcon(b, mark.icon, mark.color)
@@ -136,7 +160,7 @@ function Core.UpdateTeamIconMarks()
     if plates then UpdatePlate(unit, marks) else HideBadge(Core.teamIconPlates[unit]) end
   end
   local frames = any and FramesOn()
-  for _, name in ipairs(Core.GROUP_FRAMES) do
+  for _, name in ipairs(FRAMES) do
     if frames then UpdateFrame(name, marks) else HideBadge(Core.teamIconFrames[name]) end
   end
   platesWere, framesWere = PlatesOn() and true or false, FramesOn() and true or false
@@ -156,14 +180,14 @@ function Core.PlaceTeamIcons()
   end
 end
 
--- Plates follow their events; raid frames move between units without one.
+-- Plates follow their events; frames move between units without one.
 local function Check()
   local marks = Core.TeamIconsResolved()
   local plates, frames = PlatesOn() and true or false, FramesOn() and true or false
   if next(marks) == nil or plates ~= platesWere or frames ~= framesWere then return Core.UpdateTeamIconMarks() end
   if not frames then return end
-  for _, name in ipairs(Core.GROUP_FRAMES) do
-    local frame = _G[name]
+  for _, name in ipairs(FRAMES) do
+    local frame = Frame(name)
     local unit = frame and frame.unit
     if unit ~= lastUnit[name] or (frame and frame:IsVisible() or false) ~= lastShown[name] then UpdateFrame(name, marks) end
   end

@@ -50,6 +50,14 @@ test("The group leader gives teammates icons; the same icon gets its own outline
   equal(plate.icon.texture, C.TEAM_ICON_SHEET, "a symbol from the icon sheet")
   local framed = C.teamIconFrames.CompactPartyFrameMember2
   assert(framed and framed:IsShown() and framed.anchor == frame, "and on the warrior's party frame")
+  -- Without raid style the game pools its party frames under PartyFrame.
+  local pool = sim.env.CreateFrame("Frame", "PartyFrame", sim.env.UIParent)
+  local member = sim.env.CreateFrame("Button", nil, pool)
+  member.unit, member.Portrait = "party1", member:CreateTexture()
+  pool.MemberFrame1 = member
+  sim:advance(1.1)
+  local pooled = C.teamIconFrames["PartyFrame.MemberFrame1"]
+  assert(pooled and pooled:IsShown() and pooled.anchor == member, "and on the game's party frame without raid style")
 
   assert(C.SetTeamIcon("party2", "flag"), "a second flag icon")
   local marks = C.TeamIconMarks()

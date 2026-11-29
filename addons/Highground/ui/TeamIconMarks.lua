@@ -80,6 +80,13 @@ end
 local function PlatesOn() return Core.db and Core.On("teamIcons") and Core.On("teamIconPlates") end
 local function FramesOn() return Core.db and Core.On("teamIcons") and Core.On("teamIconFrames") end
 
+-- Whether icons can't show above teammates because the game hides friendly
+-- player nameplates (ns.Nameplates). The game hides them by default outside
+-- instances; raid and party frames still show icons.
+function Core.TeamIconPlatesHidden()
+  return PlatesOn() and ns.Nameplates ~= nil and ns.Nameplates.Get("friends") == false or false
+end
+
 -- One nameplate: a badge when it shows a teammate with an icon.
 local function UpdatePlate(unit, marks)
   local mark

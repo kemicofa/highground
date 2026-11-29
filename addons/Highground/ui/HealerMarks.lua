@@ -189,5 +189,7 @@ function Nameplates.Set(key, value)
   end
   ns.Api.SetCVar(name, tostring(value))
   if Nameplates.OnChange then Nameplates.OnChange() end
+  -- The Team icons window and quick panel say when friendly ones are off.
+  if Core.RefreshTeamIcons then Core.RefreshTeamIcons() end
   return Nameplates.Get(key)
 end

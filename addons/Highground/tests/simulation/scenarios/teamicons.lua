@@ -199,3 +199,38 @@ test("/hg icons test shows sample teammates without saving their icons", functio
   W.Close()
   sim:assertHealthy()
 end)
+
+test("While the game hides friendly nameplates, the window and quick panel offer to show them", function()
+  local sim = new("retail", nil, function(s) forever(s); dofile("../../tools/wowsim/geometry.lua")(s) end)
+  local C, W, P = sim.ns.Core, sim.ns.TeamIcons, sim.ns.TeamIconPanel
+  party(sim)
+  assert(C.TeamIconPlatesHidden(), "the game hides friendly player nameplates by default")
+  sim:command("icons")
+  local notice = W.win.plates
+  assert(notice:IsShown(), "the window says icons show only on frames")
+  local function edge(f, side) local _, y = f:GetCenter(); return y + side * f:GetHeight() / 2 end
+  assert(edge(W.win.area, -1) >= edge(notice, 1), "the list ends above the notice")
+  assert(edge(notice, -1) >= edge(W.win.hint, 1), "which sits above the hint")
+  sim.combat = true
+  notice.button:Click()
+  equal(sim.cvars.nameplateShowFriendlyPlayers, "0", "not in combat")
+  assert(last(sim):find("combat", 1, true), "and says why")
+  sim.combat = false
+  notice.button:Click()
+  equal(sim.cvars.nameplateShowFriendlyPlayers, "1", "the button turns friendly player nameplates on")
+  assert(not notice:IsShown(), "and the notice goes")
+  W.Close()
+
+  sim:command("nameplates friends off")
+  P.Show()
+  assert(P.frame.plates:IsShown(), "the quick panel says so too")
+  local tall = P.frame:GetHeight()
+  sim:command("nameplates friends on")
+  assert(not P.frame.plates:IsShown(), "/hg nameplates friends on hides it")
+  assert(P.frame:GetHeight() < tall, "and the panel shrinks")
+  sim:command("nameplates friends off")
+  sim.env.HighgroundDB.teamIconPlates = false
+  equal(C.TeamIconPlatesHidden(), false, "no notice while Team icons on nameplates is off")
+  P.Hide()
+  sim:assertHealthy()
+end)

@@ -3,8 +3,8 @@
 Each folder in addons/ with a TOC file is an addon. Its TOCs give the title
 ("## Title"), version ("## Version"), game versions ("## Interface"), CurseForge
 project ("## X-Curse-Project-ID"), Wago project ("## X-Wago-ID"), release type
-("## X-Release-Type": release, beta or alpha; release when absent) and extra
-package files ("## X-Package-Files").
+("## X-Release-Type": release, beta or alpha, or a numbered beta.1 or alpha.1;
+release when absent) and extra package files ("## X-Package-Files").
 
 Highground is the only supported distribution. Internal dependencies and
 deprecated standalone hosts are excluded from release discovery.
@@ -26,7 +26,7 @@ import re
 
 ROOT = Path(__file__).resolve().parent.parent
 VERSION = r"(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)"  # major.minor.patch
-RELEASE_TYPES = ("release", "beta", "alpha")
+STAGE = r"(alpha|beta)(?:\.([1-9]\d*))?"  # a prerelease, optionally numbered: beta, beta.1
 
 
 def tocs(path):
@@ -103,12 +103,18 @@ class Addon:
         return (field(self.path, "X-GitHub-Latest") or "").lower() == "true"
 
     @property
+    def release_stage(self):
+        """The TOCs' "## X-Release-Type": release, beta or alpha, or a numbered beta
+        or alpha (beta.1) that follows the plain one of the same version."""
+        stage = (field(self.path, "X-Release-Type") or "release").lower()
+        if stage != "release" and not re.fullmatch(STAGE, stage):
+            raise ValueError(f"{self.name}: X-Release-Type must be release, beta, alpha, beta.N or alpha.N")
+        return stage
+
+    @property
     def release_type(self):
-        """release, beta or alpha ("## X-Release-Type"); CurseForge and Wago label the upload with it."""
-        kind = (field(self.path, "X-Release-Type") or "release").lower()
-        if kind not in RELEASE_TYPES:
-            raise ValueError(f"{self.name}: X-Release-Type must be one of {', '.join(RELEASE_TYPES)}")
-        return kind
+        """release, beta or alpha, without a number; CurseForge and Wago label the upload with it."""
+        return self.release_stage.split(".")[0]
 
     @property
     def prerelease(self):
@@ -129,13 +135,13 @@ class Addon:
         return "v" if self.latest else f"{self.name}-v"
 
     def label(self, version=None):
-        """The version with its release type: "3.3.0", "3.3.0-beta" or "3.3.0-alpha".
+        """The version with its release stage: "3.3.0", "3.3.0-beta", "3.3.0-beta.1" or "3.3.0-alpha".
 
-        Each release type of a version has its own tags and Wago label, so a beta
-        can follow an alpha of the same version and a release can follow both.
+        Each stage of a version has its own tags and Wago label, so a beta can
+        follow an alpha of the same version, beta.1 the beta, and a release all.
         """
         version = version or self.version
-        return f"{version}-{self.release_type}" if self.prerelease else version
+        return f"{version}-{self.release_stage}" if self.prerelease else version
 
     def tag(self, version=None):
         return self.tag_prefix + self.label(version)

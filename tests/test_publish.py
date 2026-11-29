@@ -94,14 +94,14 @@ class PublishTestCase(TempTestCase):
     def setUp(self):
         super().setUp()
         # A full release unless a test says otherwise, whatever the TOCs say today.
-        self.kind = patch.object(addons.Addon, "release_type", new_callable=unittest.mock.PropertyMock,
+        self.kind = patch.object(addons.Addon, "release_stage", new_callable=unittest.mock.PropertyMock,
                                  return_value="release")
         self.kind.start()
         self.addCleanup(self.kind.stop)
 
     def as_release_type(self, kind):
         self.kind.stop()
-        self.kind = patch.object(addons.Addon, "release_type", new_callable=unittest.mock.PropertyMock,
+        self.kind = patch.object(addons.Addon, "release_stage", new_callable=unittest.mock.PropertyMock,
                                  return_value=kind)
         self.kind.start()
 
@@ -268,6 +268,16 @@ class CurseForgeTests(PublishTestCase):
         self.assertEqual(up.call_args.args[4], f"Highground {self.version} alpha")
         self.assertEqual(up.call_args.kwargs["release_type"], "alpha")
 
+    def test_numbered_beta_uploads_as_a_beta_file_named_with_its_number(self):
+        self.as_release_type("beta.1")
+        with patch.object(publish, "gh", FakeGitHub()) as github, \
+                patch.object(curseforge, "game_version_ids", return_value=[1]), \
+                patch.object(curseforge, "upload", return_value=99) as up:
+            publish.publish(self.addon, "owner/repo", COMMIT, self.directory, "tok")
+        self.assertEqual(up.call_args.args[4], f"Highground {self.version} beta.1")
+        self.assertEqual(up.call_args.kwargs["release_type"], "beta")
+        self.assertIn(f"curseforge-v{self.version}-beta.1", github.tags)
+
     def test_upload_request_names_its_release_type(self):
         archive = self.directory / self.addon.zip_name()
         for kind in ("release", "alpha"):
@@ -421,6 +431,14 @@ class WagoTests(PublishTestCase):
             wago.upload("b6Xy3OKp", "key", self.directory / self.addon.zip_name(), "notes", "1.2.3", ["12.1.0"],
                         stability="alpha")
         self.assertIn(b'"stability": "alpha"', req.call_args.args[3])
+
+    def test_numbered_beta_uploads_with_beta_stability_and_its_own_label(self):
+        self.as_release_type("beta.1")
+        github = FakeGitHub()
+        up = self.run_publish(github)
+        self.assertEqual(up.call_args.kwargs["stability"], "beta")
+        self.assertEqual(up.call_args.args[4], f"{self.version}-beta.1", "Wago labels beta.1 apart from the beta")
+        self.assertEqual(github.tags, {f"wago-v{self.version}-beta.1": COMMIT})
 
     def test_requests_name_themselves(self):
         # Wago answers Python's default User-Agent with HTTP 403.

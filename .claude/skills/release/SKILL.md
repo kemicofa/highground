@@ -7,7 +7,7 @@ description: Release a new Highground version when the user asks to publish or c
 
 Every step is required. Paths are from the repository root. Background: [docs/releases.md](../../../docs/releases.md).
 
-Highground is the only supported distribution. Its GitHub tag is `vX.Y.Z` (Latest; `vX.Y.Z-beta` or `vX.Y.Z-alpha` for a prerelease), CurseForge project is `1749115`, and Wago project is `b6Xy3OKp`. The six standalone addons are deprecated. Retain their feature source and historical changelogs, but never bump or publish them. Bundled data addons and module switches also have no independent release.
+Highground is the only supported distribution. Its GitHub tag is `vX.Y.Z` (Latest; `vX.Y.Z-beta`, `vX.Y.Z-beta.1` or `vX.Y.Z-alpha` for a prerelease), CurseForge project is `1749115`, and Wago project is `b6Xy3OKp`. The six standalone addons are deprecated. Retain their feature source and historical changelogs, but never bump or publish them. Bundled data addons and module switches also have no independent release.
 
 On merge to `main`, CI publishes Highground's tested ZIP to GitHub, then CurseForge and Wago, recording `curseforge-<tag>` and `wago-<tag>`. The final job posts the reviewed Highground announcement to Discord. There is no CurseForge webhook. Editing release instructions or distribution policy is not itself a request to publish a version.
 
@@ -23,7 +23,7 @@ On merge to `main`, CI publishes Highground's tested ZIP to GitHub, then CurseFo
 
 `<Addon>` below always means `Highground`.
 
-1. **TOCs:** set `## Version: X.Y.Z` in every `addons/<Addon>/*.toc`. For an alpha or beta, also set `## X-Release-Type: alpha` (or `beta`) in every TOC; for a normal release, remove that line. See [alpha and beta releases](../../../docs/releases.md#alpha-and-beta-releases).
+1. **TOCs:** set `## Version: X.Y.Z` in every `addons/<Addon>/*.toc`. For an alpha or beta, also set `## X-Release-Type: alpha` (or `beta`) in every TOC, numbered (`beta.1`, `beta.2`) when that version already shipped one; for a normal release, remove that line. See [alpha and beta releases](../../../docs/releases.md#alpha-and-beta-releases).
 2. **`addons/<Addon>/CHANGELOG.md`:** add `## [X.Y.Z] - YYYY-MM-DD` at the top, above the previous entry. Write short player-facing bullets: what changed and how to use it. No spin, no internals.
 3. **`addons/<Addon>/docs/curseforge.md` (required):**
    - Set the first line to `<!-- <Addon> X.Y.Z -->`.

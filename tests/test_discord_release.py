@@ -18,8 +18,8 @@ class AnnouncementTests(unittest.TestCase):
     def setUp(self):
         def addon(title, version, project, wago, prefix):
             a = SimpleNamespace(title=title, version=version, project=project, wago=wago,
-                                release_type="release", prerelease=False)
-            a.label = lambda v: f"{v}-{a.release_type}" if a.prerelease else v
+                                release_stage="release", prerelease=False)
+            a.label = lambda v: f"{v}-{a.release_stage}" if a.prerelease else v
             a.tag = lambda v: prefix + a.label(v)
             a.curseforge_tag = lambda v: "curseforge-" + a.tag(v)
             a.wago_tag = lambda v: "wago-" + a.tag(v)
@@ -74,9 +74,12 @@ class AnnouncementTests(unittest.TestCase):
         self.assertLessEqual(len(content), 2000)
 
     def test_alpha_links_name_the_release_type(self):
-        self.addons["Highground"].release_type, self.addons["Highground"].prerelease = "alpha", True
+        self.addons["Highground"].release_stage, self.addons["Highground"].prerelease = "alpha", True
         content = discord.render(self.load(self.plan), self.addons, self.repository)
         self.assertIn("[Highground 2.31.0 alpha](<https://github.com/owner/repo/releases/tag/v2.31.0-alpha>)", content)
+        self.addons["Highground"].release_stage = "beta.1"
+        content = discord.render(self.load(self.plan), self.addons, self.repository)
+        self.assertIn("[Highground 2.31.0 beta.1](<https://github.com/owner/repo/releases/tag/v2.31.0-beta.1>)", content)
 
     def test_stale_unknown_or_missing_release_versions_are_rejected(self):
         for releases in ({"Highground": "2.30.0"}, {"HighgroundBountyData": "1.0.0"},
@@ -161,10 +164,10 @@ class AnnouncementTests(unittest.TestCase):
         self.addons["Highground"].version = "2.31.0"
         self.assertEqual(self.key, legacy)
         keys = set()
-        for kind in ("alpha", "beta", "release"):
-            self.addons["Highground"].release_type, self.addons["Highground"].prerelease = kind, kind != "release"
+        for kind in ("alpha", "beta", "beta.1", "release"):
+            self.addons["Highground"].release_stage, self.addons["Highground"].prerelease = kind, kind != "release"
             keys.add(discord.delivery_key(self.plan, self.addons, self.repository))
-        self.assertEqual(len(keys), 3, "an alpha, a beta and the release of one version are each announced")
+        self.assertEqual(len(keys), 4, "an alpha, a beta, beta.1 and the release of one version are each announced")
 
     def test_recorded_announcement_is_not_sent_again(self):
         lookup, gh, request = self.mock_delivery()

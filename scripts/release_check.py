@@ -25,18 +25,18 @@ def git(*args):
     return subprocess.run(["git", *args], cwd=addons.ROOT, check=True, capture_output=True, text=True).stdout
 
 
-RANK = {"alpha": 0, "beta": 1, None: 2}  # a version's alpha, then its beta, then its release
+RANK = {"alpha": 0, "beta": 1, None: 2}  # a version's alphas, then its betas, then its release
 
 
 def last_tag(addon):
-    """Newest published tag of this addon (vX.Y.Z, vX.Y.Z-beta or vX.Y.Z-alpha), or None."""
+    """Newest published tag of this addon (vX.Y.Z, vX.Y.Z-beta, vX.Y.Z-beta.1 or vX.Y.Z-alpha), or None."""
     prefix = addon.tag_prefix
-    pattern = re.escape(prefix) + f"({addons.VERSION})(?:-(alpha|beta))?"
+    pattern = re.escape(prefix) + f"({addons.VERSION})(?:-{addons.STAGE})?"
     newest = None
     for tag in git("tag", "--list", f"{prefix}*").split():
         match = re.fullmatch(pattern, tag)
         if match:
-            key = ([int(n) for n in match.group(1).split(".")], RANK[match.group(2)])
+            key = ([int(n) for n in match.group(1).split(".")], RANK[match.group(2)], int(match.group(3) or 0))
             if newest is None or key > newest[0]:
                 newest = (key, tag)
     return newest and newest[1]

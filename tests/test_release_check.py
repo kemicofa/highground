@@ -40,6 +40,9 @@ class DecideTests(unittest.TestCase):
         for tags, newest in (("v3.2.0 v3.3.0-alpha v3.3.0-beta", "v3.3.0-beta"),
                              ("v3.3.0-beta v3.3.0 v3.3.0-alpha", "v3.3.0"),
                              ("v3.3.0 v3.10.0-alpha v3.9.1", "v3.10.0-alpha"),
+                             ("v3.4.0-beta.1 v3.4.0-beta v3.4.0-alpha.3", "v3.4.0-beta.1"),
+                             ("v3.4.0-beta.10 v3.4.0-beta.9 v3.4.0-beta", "v3.4.0-beta.10"),
+                             ("v3.4.0-beta.2 v3.4.0", "v3.4.0"),
                              ("v3.3.0-rc v3.3.0-pending v3.2.0", "v3.2.0"), ("", None)):
             with self.subTest(tags=tags), patch.object(release_check, "git", return_value=tags):
                 self.assertEqual(release_check.last_tag(addon), newest)

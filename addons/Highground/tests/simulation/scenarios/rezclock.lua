@@ -261,3 +261,50 @@ test("an unplaced teammate revival is never placed on a landmark named graveyard
   equal(#learned, 2, "nor saved for later matches")
   sim:assertHealthy()
 end)
+
+-- Alterac Valley on WoW Forever, 2026-11-29 (positions and icons from the
+-- recording): Stormpike Graveyard and the Aid Station, 0.07 apart, were one
+-- graveyard, and Iceblood Tower's fall erased the clock of Iceblood
+-- Graveyard 0.03 away.
+test("WoW Forever Alterac Valley: neighbouring bases keep their own graveyards and clocks", function()
+  local sim = new("retail", nil, function(s) forever(s); s.rated, s.blitz = false, false end)
+  sim:enemy("Enemy With Surname")
+  sim:join(91, 30, "Alterac Valley")
+  local T = sim.ns.Timers
+  local me = T.MyTeam()
+  local them = T.Other(me)
+  local function poi(name, x, y, icon, team)
+    return { name = name, position = { x = x, y = y }, textureIndex = icon,
+      description = team and (team == "A" and "Alliance Controlled" or "Horde Controlled") }
+  end
+  local gyIcon, towerIcon = { A = 15, H = 13 }, { A = 11, H = 10 }
+  sim.pois[1] = poi("Stormpike Graveyard", 0.492, 0.148, gyIcon[them], them)
+  sim.pois[2] = poi("Stormpike Aid Station", 0.425, 0.158, gyIcon[them], them)
+  sim.pois[3] = poi("Iceblood Graveyard", 0.516, 0.572, gyIcon[me], me)
+  sim.pois[4] = poi("Iceblood Tower", 0.485, 0.583, towerIcon[me], me)
+  sim:event("AREA_POIS_UPDATED")
+  local function named(label)
+    for _, g in ipairs(T.gys) do if g.label == label then return g end end
+  end
+  local stormpike, aid, iceblood = named("Stormpike Graveyard"), named("Stormpike Aid Station"), named("Iceblood Graveyard")
+  assert(stormpike and aid and stormpike ~= aid, "Stormpike Graveyard and the Aid Station are two graveyards")
+  sim.releasePosition = { x = 0.516, y = 0.572 }
+  reviveAt(sim, sim.now + 10, 0.5)
+  sim.releasePosition = nil
+  equal(iceblood.conf, "exact", "your resurrection times Iceblood Graveyard")
+  local wave = T.NextWave(iceblood, sim.now)
+  sim.pois[4].textureIndex, sim.pois[4].description = me == "H" and 9 or 12, nil -- assaulted
+  sim:event("AREA_POIS_UPDATED")
+  sim:advance(300)
+  sim.pois[4].textureIndex = 55 -- destroyed
+  sim:event("AREA_POIS_UPDATED")
+  local now = sim.now
+  local cycle = T.WaveCycle()
+  local expected = wave + math.ceil((now - wave) / cycle) * cycle
+  assert(math.abs((T.NextWave(iceblood, now) or 0) - expected) < 0.01, "the tower's fall keeps the graveyard's clock")
+  sim.pois[1].textureIndex, sim.pois[1].description = me == "H" and 14 or 4, nil -- you assault Stormpike Graveyard
+  sim:event("AREA_POIS_UPDATED")
+  equal(T.Available(stormpike), false, "the assaulted graveyard is closed")
+  assert(T.Available(aid) and T.NextWave(aid, sim.now), "the Aid Station still resurrects on the start clock")
+  sim:assertHealthy()
+end)

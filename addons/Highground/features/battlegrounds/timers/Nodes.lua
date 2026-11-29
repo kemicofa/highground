@@ -250,7 +250,9 @@ function Timers.NodeGY(n, team)
   for _, g in ipairs(Timers.gys) do
     if not g.configured and g.label and g.label:lower() == n.name:lower() then return g end
   end
-  return Timers.GetGY(nil, n.x, n.y, nil, n.name) or Timers.GetGY(team, n.x, n.y, true, n.name)
+  -- Another base's graveyard nearby is not this one: Alterac Valley's
+  -- Stormpike Graveyard and Aid Station stand 0.07 apart.
+  return Timers.GetGY(nil, n.x, n.y, nil, n.name, n.name) or Timers.GetGY(team, n.x, n.y, true, n.name, n.name)
 end
 
 function Timers.NodeCaptured(n, team, t)

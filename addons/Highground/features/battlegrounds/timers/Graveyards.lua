@@ -98,7 +98,10 @@ function Timers.AtNode(g, n)
     return g.node == n.name or control.name:lower() == n.name:lower()
       or (control.x and n.x and (control.x - n.x) ^ 2 + (control.y - n.y) ^ 2 < 0.035 ^ 2)
   end
-  return g.node == n.name or (g.label and g.label:lower() == n.name:lower()) or
+  -- A graveyard bound to a base belongs to it alone, however close another
+  -- base stands (Alterac Valley's Iceblood Tower, 0.03 from its graveyard).
+  if g.node then return g.node == n.name end
+  return (g.label and g.label:lower() == n.name:lower()) or
     (g.x and n.x and (g.x - n.x) ^ 2 + (g.y - n.y) ^ 2 < 0.05 ^ 2)
 end
 
@@ -143,11 +146,13 @@ end
 
 -- Coordinates distinguish graveyards even when both share a sub-zone name.
 -- An area-only observation is useful only when it uniquely names a graveyard.
-function Timers.FindGY(team, x, y, maxD, area)
+-- node: skip graveyards bound to another base.
+function Timers.FindGY(team, x, y, maxD, area, node)
+  local function free(g) return not (node and g.node and g.node ~= node) end
   if not x and area then
     local match
     for _, g in ipairs(Timers.gys) do
-      if (not team or g.team == team) and g.label and g.label:lower() == area:lower() then
+      if (not team or g.team == team) and free(g) and g.label and g.label:lower() == area:lower() then
         if match then return nil end
         match = g
       end
@@ -159,7 +164,7 @@ function Timers.FindGY(team, x, y, maxD, area)
   end
   local best, bestD
   for _, g in ipairs(Timers.gys) do
-    if (not team or g.team == team) and g.x then
+    if (not team or g.team == team) and g.x and free(g) then
       local d = (g.x - x) ^ 2 + (g.y - y) ^ 2
       if not bestD or d < bestD then
         best, bestD = g, d
@@ -181,8 +186,8 @@ function Timers.VoteGY(team, x, y, area)
   return Timers.SingleGY(team)
 end
 
-function Timers.GetGY(team, x, y, create, area)
-  local g = Timers.FindGY(team, x, y, nil, area)
+function Timers.GetGY(team, x, y, create, area, node)
+  local g = Timers.FindGY(team, x, y, nil, area, node)
   if not g and create then g = Timers.SingleGY(team) end
   if not g and create and (x or area) and not Timers.ConfiguredGYs() then
     g = { team = team, x = x, y = y, label = area or Timers.Place(x, y), fromPlace = not area }

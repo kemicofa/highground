@@ -121,8 +121,8 @@ def check(addon, version, commit, directory):
 
 
 def title(addon, version):
-    """The release name: "Highground 3.3.0", or "Highground 3.3.0 alpha" for a beta or alpha."""
-    return f"{addon.title} {version}" + (f" {addon.release_type}" if addon.prerelease else "")
+    """The release name: "Highground 3.3.0", or "Highground 3.3.0 alpha" (or "beta.1") for a prerelease."""
+    return f"{addon.title} {version}" + (f" {addon.release_stage}" if addon.prerelease else "")
 
 
 def publish_curseforge(addon, repository, version, commit, directory, token):

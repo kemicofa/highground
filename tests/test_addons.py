@@ -50,9 +50,16 @@ class ManifestTests(TempTestCase):
                          "an alpha's tags never claim the release's")
         self.assertEqual((addon.zip_name(), addon.artifact()), (f"Highground-{version}.zip", f"Highground-{version}"))
         for toc in tocs:
-            toc.write_text(toc.read_text().replace("Alpha", "nightly"))
-        with self.assertRaisesRegex(ValueError, "X-Release-Type"):
-            addon.release_type
+            toc.write_text(toc.read_text().replace("Alpha", "beta.2"))
+        self.assertEqual((addon.release_type, addon.release_stage, addon.prerelease), ("beta", "beta.2", True))
+        self.assertEqual((addon.tag(), addon.curseforge_tag(), addon.wago_tag()),
+                         (f"v{version}-beta.2", f"curseforge-v{version}-beta.2", f"wago-v{version}-beta.2"),
+                         "a numbered beta has its own tags after the plain beta's")
+        for bad in ("nightly", "beta.0", "beta.x", "release.1"):
+            for toc in tocs:
+                toc.write_text(re.sub(r"^(## X-Release-Type:).*$", rf"\1 {bad}", toc.read_text(), flags=re.M))
+            with self.subTest(stage=bad), self.assertRaisesRegex(ValueError, "X-Release-Type"):
+                addon.release_type
 
     def test_differing_toc_fields_fail(self):
         addon = self.copy_addons()["Highground"]

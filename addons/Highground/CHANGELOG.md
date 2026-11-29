@@ -2,6 +2,10 @@
 
 Release versions match both addon TOC files. The latest version is listed first.
 
+## Unreleased
+
+- Battlegrounds: Alterac Valley's resurrection timers keep Stormpike Graveyard and the Stormpike Aid Station apart. They were one graveyard, so the Aid Station's timer vanished while Stormpike Graveyard was assaulted. A tower or bunker changing hands next to a graveyard, such as Iceblood Tower, no longer clears that graveyard's timer.
+
 ## [3.4.0] - 2026-11-28
 
 - This is a beta: CurseForge and Wago offer it only to players who allow beta or alpha files for Highground. It adds the next entry to the 3.4.0 alpha. Coming from 3.3 or earlier, restart the game after updating, because 3.4.0 adds new addon files; from the 3.4.0 alpha, `/reload` is enough.

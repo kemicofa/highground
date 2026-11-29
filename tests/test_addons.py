@@ -18,7 +18,7 @@ class ManifestTests(TempTestCase):
         for name, addon in self.manifest.items():
             with self.subTest(addon=name):
                 version = addon.version
-                self.assertEqual(addon.label(), version + (f"-{addon.release_type}" if addon.prerelease else ""))
+                self.assertEqual(addon.label(), version + (f"-{addon.release_stage}" if addon.prerelease else ""))
                 self.assertEqual(addon.tag(), ("v" if addon.latest else f"{name}-v") + addon.label())
                 self.assertEqual(addon.curseforge_tag(), "curseforge-" + addon.tag())
                 self.assertEqual(addon.zip_name(), f"{name}-{version}.zip")

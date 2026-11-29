@@ -11,7 +11,7 @@ local Core, Kit, Theme = ns.Core, ns.Kit, ns.Theme
 ---------------------------------------------------------------------------
 local W = { items = {}, units = {}, list = {}, sampleResolved = {} }
 ns.TeamIcons = W
-local ROW, GAP, BADGE = 30, 4, 22
+local ROW, GAP, BADGE, LIST_BOTTOM = 30, 4, 22, 76
 local Picker = ns.TeamIconPicker
 
 -- Sample teammates: two with the same icon show the second outline colour.
@@ -119,6 +119,42 @@ end
 Highground_TeamIcon = function() W.PickHovered() end
 ns.Localization.Define(_G, { BINDING_NAME_HIGHGROUND_TEAM_ICON = "highground.teamicons.set_the_team_icon_of_the_group.641459" })
 
+-- Icons above teammates need friendly player nameplates. When the game
+-- hides them, a line says so above a button that turns them on: the
+-- same setting as Battlegrounds > Settings > Nameplates and
+-- /hg nameplates friends on. Used by this window and the quick panel.
+local PLATES = { text = "highground.teamicons.friendly_player_nameplates_are_off_so_icons.10ebf6",
+  button = "highground.teamicons.show_friendly_nameplates.0a5088" }
+
+function W.ShowFriendlyPlates()
+  local on, why = ns.Nameplates.Set("friends", true)
+  if on == nil then ns.Util.Say(why) end
+end
+
+-- A notice frame; place it by its left and right edges. Update() shows or
+-- hides it and returns its height (0 when hidden).
+function W.PlatesNotice(parent)
+  local n = CreateFrame("Frame", nil, parent)
+  n.text = Theme.Text(n, "body", "textMuted")
+  n.text:SetPoint("TOPLEFT"); n.text:SetPoint("TOPRIGHT")
+  n.text:SetJustifyH("LEFT"); n.text:SetWordWrap(true)
+  ns.Localization.Bind(n.text, PLATES.text)
+  n.button = Kit.Button(n, ns.Locale:Get(PLATES.button), 1, nil, { onClick = W.ShowFriendlyPlates })
+  ns.Localization.Bind(n.button, PLATES.button)
+  n.button:SetPoint("TOPLEFT", n.text, "BOTTOMLEFT", 0, -Theme.Space("xs"))
+  n:Hide()
+  function n.Update()
+    local show = Core.TeamIconPlatesHidden()
+    n:SetShown(show)
+    if not show then return 0 end
+    Kit.FitButton(n.button, 120)
+    local height = math.ceil(n.text:GetStringHeight() + Theme.Space("xs") + n.button:GetHeight())
+    n:SetHeight(height)
+    return height
+  end
+  return n
+end
+
 -- Change the automatic rule from the window: "off", "class" or "role".
 local function SetRule(key)
   local rule = key ~= "off" and key or nil
@@ -156,7 +192,7 @@ local function Build()
   w.rule:SetPoint("TOPLEFT", w.ruleLabel, "BOTTOMLEFT", 0, -Theme.Space("xs"))
   w.rule:Layout(360)
   w.area = Kit.ScrollArea(w.content)
-  w.area:SetPoint("TOPLEFT", w.rule, "BOTTOMLEFT", 0, -Theme.Space("md")); w.area:SetPoint("BOTTOMRIGHT", 0, 76)
+  w.area:SetPoint("TOPLEFT", w.rule, "BOTTOMLEFT", 0, -Theme.Space("md")); w.area:SetPoint("BOTTOMRIGHT", 0, LIST_BOTTOM)
   w.list = Kit.VirtualList(w.area, { rowHeight = ROW, gap = GAP, inset = 2, max = 40,
     create = function(body)
       local row = Kit.Button(body, "", 200, ROW, { onClick = function(self)
@@ -211,6 +247,9 @@ local function Build()
   w.hint = Theme.Text(w.content, "body", "textMuted")
   w.hint:SetPoint("BOTTOMLEFT", 0, w.clear:GetHeight() + Theme.Space("md")); w.hint:SetPoint("RIGHT")
   w.hint:SetJustifyH("LEFT"); w.hint:SetWordWrap(true)
+  w.plates = W.PlatesNotice(w.content)
+  w.plates:SetPoint("BOTTOMLEFT", w.hint, "TOPLEFT", 0, Theme.Space("md"))
+  w.plates:SetPoint("BOTTOMRIGHT", w.hint, "TOPRIGHT", 0, Theme.Space("md"))
   return w
 end
 
@@ -226,6 +265,12 @@ function W.Refresh()
     w.hint:SetText(Core.TeamIconLockText(lock))
   else
     ns.Localization.Bind(w.hint, "highground.teamicons.click_a_teammate_to_choose_their_icon.aec23b")
+  end
+  -- The list ends above the nameplate notice while it shows.
+  local plates = w.plates.Update()
+  if plates ~= w.platesHeight then
+    w.platesHeight = plates
+    w.area:SetPoint("BOTTOMRIGHT", 0, plates > 0 and LIST_BOTTOM + plates + Theme.Space("md") or LIST_BOTTOM)
   end
   w.rule:SetValue(Rule() or "off", true)
   for _, choice in ipairs(RULES) do w.rule:SetEnabled(choice.key, not lock) end
@@ -250,3 +295,11 @@ end
 
 function W.IsSample() return W.sample == true and W.win ~= nil and W.win:IsShown() end
 function W.PickerShown() return Picker.Shown() end
+
+-- The game's options, its key binding and /hg nameplates also change
+-- friendly nameplates.
+ns.Util.Events({
+  CVAR_UPDATE = function(_, name)
+    if type(name) == "string" and name:lower():find("^nameplateshowfriend") then Core.RefreshTeamIcons() end
+  end,
+}, "team icons window", "battlegrounds")

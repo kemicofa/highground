@@ -4,10 +4,12 @@ local Core, Kit, Theme = ns.Core, ns.Kit, ns.Theme
 ---------------------------------------------------------------------------
 -- Team icons quick panel: when you lead a newly formed group, a small panel
 -- offers automatic icons for everyone: Class icons, Role icons, or Remove
--- all (core/TeamIcons.lua). X closes it, and so does entering a
--- battleground or arena. It appears once per group (Core.TeamIconOffered);
--- /hg icons panel and the Team icons window's Quick panel button bring it
--- back. The "Quick panel when you lead a group" switch stops it appearing.
+-- all (core/TeamIcons.lua). While the game hides friendly nameplates, it
+-- also offers to show them, like the Team icons window. X closes it, and
+-- so does entering a battleground or arena. It appears once per group
+-- (Core.TeamIconOffered); /hg icons panel and the Team icons window's
+-- Quick panel button bring it back. The "Quick panel when you lead a group"
+-- switch stops it appearing.
 ---------------------------------------------------------------------------
 local Panel = {}
 ns.TeamIconPanel = Panel
@@ -60,6 +62,9 @@ local function Build()
   f.status = Theme.Text(f, "body", "textMuted")
   f.status:SetPoint("TOPLEFT", f.class, "BOTTOMLEFT", 0, -gap); f.status:SetPoint("RIGHT", -md, 0)
   f.status:SetJustifyH("LEFT"); f.status:SetWordWrap(true)
+  f.plates = ns.TeamIcons.PlatesNotice(f)
+  f.plates:SetPoint("TOPLEFT", f.status, "BOTTOMLEFT", 0, -Theme.Space("md"))
+  f.plates:SetPoint("TOPRIGHT", f.status, "BOTTOMRIGHT", 0, -Theme.Space("md"))
   f:SetWidth(WIDTH)
   Kit.PlaceWindow(f, KEY, { "TOP", "TOP", 0, -140 })
   return f
@@ -80,8 +85,10 @@ function Panel.Refresh()
   else
     f.status:SetText(ns.Locale:Get("highground.display.automatic_team_icons_off.547723"))
   end
+  local plates = f.plates.Update()
   f:SetHeight(math.ceil(Theme.Space("md") * 2 + f.title:GetStringHeight() + f.text:GetStringHeight()
-    + f.class:GetHeight() + f.status:GetStringHeight() + Theme.Space("xs") * 2 + Theme.Space("md")))
+    + f.class:GetHeight() + f.status:GetStringHeight() + Theme.Space("xs") * 2 + Theme.Space("md")
+    + (plates > 0 and plates + Theme.Space("md") or 0)))
 end
 
 function Panel.Show()

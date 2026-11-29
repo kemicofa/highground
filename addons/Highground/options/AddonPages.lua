@@ -177,7 +177,7 @@ function O.AddNameplateControls(page)
   page.nameplateToggles = {}
   for _, def in ipairs({
     { "all", "highground.addonpages.always_show_nameplates.1bf017", "highground.addonpages.all_units_in_range_not_only_your.a5e1c3" },
-    { "friends", "highground.addonpages.friendly_player_nameplates.2232c9", "highground.addonpages.green_healer_marks_need_them.c6bb04" },
+    { "friends", "highground.addonpages.friendly_player_nameplates.2232c9", "highground.addonpages.green_healer_marks_and_team_icons_need.e3098d" },
   }) do
     local key, text, desc = def[1], def[2], def[3]
     local cb = O.Toggle(page.child, ns.Locale:Get(text), ns.Locale:Get(desc), function(_, on) N.Set(key, on); Refresh() end)

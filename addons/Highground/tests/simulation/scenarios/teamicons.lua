@@ -50,6 +50,14 @@ test("The group leader gives teammates icons; the same icon gets its own outline
   equal(plate.icon.texture, C.TEAM_ICON_SHEET, "a symbol from the icon sheet")
   local framed = C.teamIconFrames.CompactPartyFrameMember2
   assert(framed and framed:IsShown() and framed.anchor == frame, "and on the warrior's party frame")
+  -- Without raid style the game pools its party frames under PartyFrame.
+  local pool = sim.env.CreateFrame("Frame", "PartyFrame", sim.env.UIParent)
+  local member = sim.env.CreateFrame("Button", nil, pool)
+  member.unit, member.Portrait = "party1", member:CreateTexture()
+  pool.MemberFrame1 = member
+  sim:advance(1.1)
+  local pooled = C.teamIconFrames["PartyFrame.MemberFrame1"]
+  assert(pooled and pooled:IsShown() and pooled.anchor == member, "and on the game's party frame without raid style")
 
   assert(C.SetTeamIcon("party2", "flag"), "a second flag icon")
   local marks = C.TeamIconMarks()
@@ -101,21 +109,57 @@ test("Only the group leader, and never in a match; icons set before stay through
   sim:assertHealthy()
 end)
 
-test("Beside a healer cross the icon moves left; switches hide plates and frames", function()
+test("In a match a team icon replaces the green healer cross, in the cross's place", function()
   local sim = new("retail")
   local C = sim.ns.Core
-  local units = party(sim)
+  local units, frame = party(sim)
   units.party2.role = "HEALER"
-  C.SetTeamIcon("party2", "squadA")
+  frame.unit = "party2"
+  local plate = sim.plates.nameplate6
+  local function cross(pool, anchor)
+    for _, m in ipairs(pool) do if m:IsShown() and m.anchor == anchor then return m end end
+  end
+  local function at(f) local p = f.points[#f.points]; return p[1], p[2], p[3], p[4], p[5] end
   sim:join(); sim:advance(1.1)
+  local mark = cross(C.healerMarks, plate)
+  assert(mark, "a healer without an icon has the green cross")
+  assert(cross(C.frameHealerMarks, frame), "on the raid frame too")
+  local where = { at(mark) }
+
+  -- The leader's icons, sent before the match.
+  C.ReplaceTeamIcons(C.TeamKey("player"), nil, { [C.CanonUnit("party2")] = { icon = "squadA", color = 1, t = 0 } })
+  sim:advance(0.3)
   local badge = C.teamIconPlates.nameplate6
   assert(badge:IsShown(), "the healer's icon shows")
-  assert(badge.x < 0, "left of the green cross")
+  assert(not cross(C.healerMarks, plate), "instead of the green cross")
+  local point, anchor, relative, x, y = at(badge)
+  equal(point .. relative, where[1] .. where[3], "anchored like the cross")
+  assert(anchor == plate and x == where[4] and y == where[5], "in the cross's place")
+  assert(C.teamIconFrames.CompactPartyFrameMember2:IsShown(), "the frame shows the icon")
+  assert(not cross(C.frameHealerMarks, frame), "without the frame's cross")
+
+  -- A capture bar lifts the icon as it lifts the cross; the bars are frozen here.
+  C.UpdateCaptureBars = function() end
+  local bar = sim.env.CreateFrame("StatusBar", nil, sim.env.UIParent)
+  bar.anchor = plate; bar:Show()
+  table.insert(C.capPlates, bar)
+  sim:advance(0.3)
+  equal(select(5, at(badge)), 24, "over a capture bar it rises like the cross")
+  bar:Hide(); sim:advance(0.3)
+  equal(select(5, at(badge)), where[5], "and settles back")
+
+  units.party2.dead = true; sim:advance(0.3)
+  assert(not badge:IsShown() and not cross(C.healerMarks, plate), "a dead teammate shows neither, like the cross")
+  units.party2.dead = nil; sim:advance(0.3)
+  assert(badge:IsShown(), "back once alive")
+
   sim.env.HighgroundDB.teamIconPlates = false; sim:advance(1.1)
   assert(not badge:IsShown(), "Team icons on nameplates off hides plate badges")
+  assert(cross(C.healerMarks, plate), "and the cross returns")
   sim.env.HighgroundDB.teamIconPlates = nil
   sim.env.HighgroundDB.teamIcons = false; sim:advance(1.1)
   equal(#shown(C.teamIconPlates) + #shown(C.teamIconFrames), 0, "Team icons off hides them all")
+  assert(cross(C.frameHealerMarks, frame), "the frame's cross returns too")
   sim:assertHealthy()
 end)
 
@@ -189,5 +233,40 @@ test("/hg icons test shows sample teammates without saving their icons", functio
   button:Click()
   assert(W.IsSample(), "Start opens it")
   W.Close()
+  sim:assertHealthy()
+end)
+
+test("While the game hides friendly nameplates, the window and quick panel offer to show them", function()
+  local sim = new("retail", nil, function(s) forever(s); dofile("../../tools/wowsim/geometry.lua")(s) end)
+  local C, W, P = sim.ns.Core, sim.ns.TeamIcons, sim.ns.TeamIconPanel
+  party(sim)
+  assert(C.TeamIconPlatesHidden(), "the game hides friendly player nameplates by default")
+  sim:command("icons")
+  local notice = W.win.plates
+  assert(notice:IsShown(), "the window says icons show only on frames")
+  local function edge(f, side) local _, y = f:GetCenter(); return y + side * f:GetHeight() / 2 end
+  assert(edge(W.win.area, -1) >= edge(notice, 1), "the list ends above the notice")
+  assert(edge(notice, -1) >= edge(W.win.hint, 1), "which sits above the hint")
+  sim.combat = true
+  notice.button:Click()
+  equal(sim.cvars.nameplateShowFriendlyPlayers, "0", "not in combat")
+  assert(last(sim):find("combat", 1, true), "and says why")
+  sim.combat = false
+  notice.button:Click()
+  equal(sim.cvars.nameplateShowFriendlyPlayers, "1", "the button turns friendly player nameplates on")
+  assert(not notice:IsShown(), "and the notice goes")
+  W.Close()
+
+  sim:command("nameplates friends off")
+  P.Show()
+  assert(P.frame.plates:IsShown(), "the quick panel says so too")
+  local tall = P.frame:GetHeight()
+  sim:command("nameplates friends on")
+  assert(not P.frame.plates:IsShown(), "/hg nameplates friends on hides it")
+  assert(P.frame:GetHeight() < tall, "and the panel shrinks")
+  sim:command("nameplates friends off")
+  sim.env.HighgroundDB.teamIconPlates = false
+  equal(C.TeamIconPlatesHidden(), false, "no notice while Team icons on nameplates is off")
+  P.Hide()
   sim:assertHealthy()
 end)

@@ -1,7 +1,7 @@
 local test, new, equal = ...
 
--- Team icons travel from the group leader to the group (core/TeamIconShare.lua)
--- and an automatic rule fills in the rest (core/TeamIconRules.lua).
+-- Team icons travel from the group leader to the group (core/TeamIconShare.lua);
+-- automatic role icons fill in the rest on each client (core/TeamIconRules.lua).
 
 local PREFIX = "HighgroundG"
 
@@ -16,7 +16,7 @@ local function party(sim, leader)
     party3 = { name = "Axel", classID = 1, guid = "Player-1-03" },
   }
   for token, unit in pairs(units) do sim.units[token] = unit end
-  sim.env.IsInGroup = function() return true end
+  sim.env.IsInGroup = function(kind) return kind ~= sim.env.LE_PARTY_CATEGORY_INSTANCE end
   sim.env.UnitIsGroupLeader = function(unit) return unit == leader end
   return units
 end
@@ -44,8 +44,8 @@ test("The leader sends every change to the party; members ask when they arrive",
   equal(out[1].channel, "PARTY", "on the party channel")
   assert(out[1].message:find("^1:2:1/1::"), "change 2, one part, no rule: " .. out[1].message)
   assert(out[1].message:find(brann .. ",flag,1", 1, true), "with the warrior's icon")
-  C.SetTeamIconRule("class"); sim:advance(0.5)
-  assert(sent(sim)[2].message:find("^1:3:1/1:class:"), "the automatic rule goes too")
+  C.SetTeamIcon("party3", "caller"); sim:advance(0.5)
+  assert(sent(sim)[2].message:find("^1:3:1/1::"), "the next change, still with no rule")
 
   from(sim, "party2", "R"); from(sim, "party3", "R")
   sim:advance(6)
@@ -86,12 +86,12 @@ test("Members take the leader's icons and nobody else's", function()
   equal(C.TeamIconLock(), "leader", "a member still can't change them")
 
   from(sim, "party1", "1:5:1/1:role:")
-  equal(next(C.TeamIconMarks()), nil, "a later change replaces everything")
-  equal(C.TeamIconRule(), "role", "including the rule")
+  equal(next(C.TeamIconMarks()), nil, "a later change replaces everything; an older leader's rule is ignored")
+  from(sim, "party1", "1:6:1/1::" .. me .. ",flag,1")
 
   sim:join()
   sim:event("GROUP_LEFT", 2)
-  equal(C.TeamIconRule(), "role", "kept through a battleground")
+  equal(C.TeamIconMarks()[me].icon, "flag", "kept through a battleground")
   sim:assertHealthy()
 end)
 
@@ -102,7 +102,7 @@ test("A raid's icons fit in several messages and arrive whole on a member's clie
   for i = 1, 30 do names[i] = "Teammate" .. string.char(64 + (i - 1) % 26 + 1) .. i end
   for _, sim in ipairs({ leader, member }) do
     sim.raid, sim.members = true, 31
-    sim.env.IsInGroup = function() return true end
+    sim.env.IsInGroup = function(kind) return kind ~= sim.env.LE_PARTY_CATEGORY_INSTANCE end
     sim.env.IsInRaid = function() return true end
     sim.units.raid31 = sim.units.player
     for i, name in ipairs(names) do sim.units["raid" .. i] = { name = name, classID = 1 + i % 9, guid = "Player-1-" .. i } end
@@ -126,52 +126,71 @@ test("A raid's icons fit in several messages and arrive whole on a member's clie
   member:assertHealthy()
 end)
 
-test("Automatic icons: class or role, hand marks first, own colours in name order", function()
+test("Automatic role icons: the role Highground knows, else the class; the leader's icons first", function()
   local sim = new("retail")
   local C, W = sim.ns.Core, sim.ns.TeamIcons
   local units = party(sim)
   local brann, axel, lunara = C.CanonUnit("party1"), C.CanonUnit("party3"), C.CanonUnit("party2")
-  assert(C.SetTeamIconRule("class"))
-  local icons = C.TeamIconsResolved()
-  equal(icons[brann].icon, "WARRIOR", "every member shows their class")
-  assert(icons[brann].auto, "automatically")
-  equal(icons[axel].color, axel < brann and 1 or 2, "two warriors: colours in name order")
-  equal(icons[C.CanonUnit("player")].icon, "MAGE", "you too")
-  C.SetTeamIcon("party1", "flag")
-  equal(C.TeamIconsResolved()[brann].icon, "flag", "a hand mark beats the rule")
-  equal(C.TeamIconsResolved()[axel].color, 1, "the other warrior has the first colour now")
-  C.SetTeamIcon("party1", "none")
-  equal(C.TeamIconsResolved()[brann], nil, "none hides the icon")
-  C.SetTeamIcon("party1", nil)
-  equal(C.TeamIconsResolved()[brann].icon, "WARRIOR", "clearing gives back the class icon")
-
   units.party2.role = "HEALER"
   units.party1.role = "TANK"
-  sim.units.party3 = { name = "Sylra", classID = 11, guid = "Player-1-05" }
-  sim:command("icons auto role")
-  icons = C.TeamIconsResolved()
-  equal(icons[brann].icon, "tank", "the tank role")
+  sim:event("GROUP_ROSTER_UPDATE")
+  local icons = C.TeamIconsResolved()
+  equal(icons[brann].icon, "tank", "the tank role, on by default")
+  assert(icons[brann].auto, "automatically")
   equal(icons[lunara].icon, "healer", "the healer role")
+  equal(icons[axel].icon, "melee", "a warrior's damage specs are all melee")
   equal(icons[C.CanonUnit("player")].icon, "caster", "a mage casts")
-  equal(icons[C.CanonUnit("party3")], nil, "a druid's damage specs are mixed: no guess")
+  sim.units.party3 = { name = "Sylra", classID = 11, guid = "Player-1-05" }
+  sim:event("GROUP_ROSTER_UPDATE")
+  equal(C.TeamIconsResolved()[C.CanonUnit("party3")].icon, "DRUID", "a druid's damage specs are mixed: the class icon")
+
+  -- A priest seen as Holy, then unmarked by hand: no longer a healer.
+  units.party2.role = nil
+  sim.ns.Scope.Saved("healerTags", "social")[lunara] = { healer = true, by = "inspect", spec = 257, t = 1 }
+  C.TeamIconsChanged()
+  equal(C.TeamIconsResolved()[lunara].icon, "healer", "Holy: the Healer icon")
+  sim.ns.Scope.Saved("healerTags", "social")[lunara] = { healer = false, by = "hand", spec = 257, t = 2 }
+  C.TeamIconsChanged()
+  assert(C.TeamIconsResolved()[lunara].icon ~= "healer", "unmarked by hand: not the Healer icon")
+
+  -- Each battleground size keeps its own switches.
+  sim.env.HighgroundDB.teamIconAuto = false
+  sim.ns.CharacterSettings.Changed()
+  equal(C.TeamIconsResolved()[brann], nil, "another size's switches apply at once")
+  sim.env.HighgroundDB.teamIconAuto = nil
+  sim.ns.CharacterSettings.Changed()
+
+  C.SetTeamIcon("party1", "flag")
+  equal(C.TeamIconsResolved()[brann].icon, "flag", "the leader's icon beats the role")
+  C.SetTeamIcon("party1", "none")
+  equal(C.TeamIconsResolved()[brann], nil, "none hides even the automatic icon")
+  sim:command("icon Brann clear")
+  equal(C.TeamIconsResolved()[brann].icon, "tank", "clear gives back the role icon")
+  assert(sim.messages[#sim.messages]:find("automatic team icon", 1, true), "and says so")
+
+  sim:command("icons auto off")
+  equal(C.TeamIconsResolved()[brann], nil, "/hg icons auto off: no automatic icons")
+  sim:command("icons auto")
+  assert(sim.messages[#sim.messages]:find("Automatic role icons: OFF", 1, true), "/hg icons auto tells the state")
   sim:command("icons auto bogus")
-  assert(sim.messages[#sim.messages]:find("/hg icons auto off", 1, true), "an unknown rule is explained")
-  sim:command("icon Brann none")
-  equal(C.TeamIconsResolved()[brann], nil, "/hg icon NAME none")
+  assert(sim.messages[#sim.messages]:find("/hg icons auto on", 1, true), "an unknown value is explained")
+
+  sim.env.IsInGroup = function() return false end
+  sim.members = 1
+  sim:event("GROUP_ROSTER_UPDATE")
+  equal(next(C.TeamIconsResolved()), nil, "alone, nobody gets an automatic icon")
+  sim.env.IsInGroup = function(kind) return kind ~= sim.env.LE_PARTY_CATEGORY_INSTANCE end
+  sim.members = 4
+  sim:event("GROUP_ROSTER_UPDATE")
 
   sim:command("icons")
-  local rule = W.win.rule
-  equal(rule:GetValue(), "role", "the window shows the rule")
-  rule.byKey.off:Click()
-  equal(C.TeamIconRule(), nil, "and changes it")
-  sim:command("icons auto class")
+  local auto = W.win.auto
+  equal(auto:GetChecked(), false, "the window shows your switch")
+  assert(not W.win.everyone:IsEnabled(), "the whole team needs automatic icons")
+  auto:Click()
+  equal(C.On("teamIconAuto"), true, "and changes it")
+  assert(W.win.everyone:IsEnabled(), "which enables the whole team")
   assert(W.win.list.rows[1].note:GetText():find("automatic", 1, true), "rows say which icons are automatic")
-  W.Close()
-
-  sim:command("icons test")
-  W.win.rule.byKey.class:Click()
-  equal(W.Icons()["sample:Vex"].icon, "ROGUE", "the sample shows the class rule")
-  equal(C.TeamIconRule(), "class", "without touching your group's rule")
   W.Close()
   sim:assertHealthy()
 end)

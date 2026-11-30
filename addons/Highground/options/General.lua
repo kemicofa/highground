@@ -61,10 +61,16 @@ function Options.FeaturePage(key, owner, fill)
     function page.LayoutFeatures()
       if page.layingOut then return end
       page.layingOut = true
-      local y = 0
+      local y, parents = 0, {}
+      for _, item in ipairs(items) do
+        if item.option then parents[item.option.key] = item.option.parent end
+      end
       for _, item in ipairs(items) do
         local f, def = item.frame, item.option
-        f:ClearAllPoints(); f:SetPoint("TOPLEFT", def and def.parent and 18 or 0, -y)
+        -- 18 points per parent: a switch under a sub-switch sits deeper.
+        local indent, parent = 0, def and def.parent
+        while parent do indent, parent = indent + 18, parents[parent] end
+        f:ClearAllPoints(); f:SetPoint("TOPLEFT", indent, -y)
         f:SetPoint("RIGHT", -12, 0)
         local height = def and math.max(52, f.label:GetStringHeight() + f.desc:GetStringHeight() + 18) or 32
         f:SetHeight(height)

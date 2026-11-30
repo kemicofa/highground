@@ -8,7 +8,9 @@ local Read, Call = ns.Util.read, ns.Util.call
 -- only outside a match: the game drops addon messages there. Members keep
 -- what they received, so icons set before a battleground stay in it.
 --   1:REV:I/N:RULE:key,icon,color;...  part I of N of the leader's change
---                                     REV (RULE "", "class" or "role")
+--                                     REV (RULE is always "": automatic
+--                                     icons are each player's choice now;
+--                                     a RULE from older leaders is ignored)
 --   R                                 a member asks for them (joined, reloaded)
 -- Once all parts of a change from the current leader arrived, they replace
 -- the member's icons. Older versions ignore the prefix.
@@ -77,10 +79,10 @@ local function SendNow()
   local channel = Core.db and Leader() and not InMatch() and Channel()
   if not channel then return end
   if Comms.Blocked() then return Retry(SendNow) end
-  local rev, rule, marks = Core.TeamIconState()
+  local rev, marks = Core.TeamIconState()
   local all = Parts(marks)
   for i, body in ipairs(all) do
-    local text = string.format("1:%d:%d/%d:%s:%s", rev, i, #all, rule or "", body)
+    local text = string.format("1:%d:%d/%d::%s", rev, i, #all, body)
     if not Comms.Send(Core.TEAM_ICON_PREFIX, text, channel) then return Retry(SendNow) end
   end
   sentAt = GetTime()
@@ -124,7 +126,7 @@ local incoming = { parts = {} }
 function Core.ReceiveTeamIcons(text, channel, sender)
   if (channel ~= "PARTY" and channel ~= "RAID") or not Core.db or Core.IsMe(sender) then return end
   if text == "R" then return Resend() end
-  local rev, i, n, rule, body = text:match("^1:(%d+):(%d+)/(%d+):(%l*):(.*)$")
+  local rev, i, n, body = text:match("^1:(%d+):(%d+)/(%d+):%l*:(.*)$")
   rev, i, n = tonumber(rev), tonumber(i), tonumber(n)
   if not (rev and i and n and i >= 1 and i <= n and n <= Core.TEAM_ICON_MAX_PARTS) or Leader() then return end
   local from = FromLeader(sender)
@@ -147,7 +149,7 @@ function Core.ReceiveTeamIcons(text, channel, sender)
   end
   wipe(incoming.parts)
   incoming.rev = nil
-  Core.ReplaceTeamIcons(from, rule ~= "" and rule or nil, marks)
+  Core.ReplaceTeamIcons(from, marks)
 end
 
 Comms.Listen(Core.TEAM_ICON_PREFIX, function(text, channel, sender)

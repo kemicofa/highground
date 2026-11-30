@@ -44,7 +44,7 @@ local function party(sim, leader)
   sim.members = 3
   sim.units.party1 = { name = "Brann", classID = 1, guid = "Player-1-01" }
   sim.units.party2 = { name = "Lunara", classID = 5, guid = "Player-1-02" }
-  sim.env.IsInGroup = function() return true end
+  sim.env.IsInGroup = function(kind) return kind ~= sim.env.LE_PARTY_CATEGORY_INSTANCE end
   sim.env.UnitIsGroupLeader = function(unit) return unit == (leader or "player") end
 end
 
@@ -54,15 +54,26 @@ test("Leading a new group offers the quick panel once; X, a battleground or leav
   party(sim)
   sim:event("GROUP_ROSTER_UPDATE")
   assert(P.Shown(), "the leader of a new group sees the panel")
-  P.frame.class:Click()
-  equal(C.TeamIconRule(), "class", "Class icons turns the class rule on")
-  assert(P.frame.status:GetText():find("Class", 1, true), "and says so")
-  P.frame.role:Click()
-  equal(C.TeamIconRule(), "role", "Role icons")
-  C.SetTeamIcon("party1", "flag")
+  assert(P.frame.text:GetText():find("role icon automatically", 1, true), "it says unpicked teammates get their role icon")
+  local rows, brann = {}, nil
+  for _, row in ipairs(P.frame.list.rows) do if row:IsShown() then rows[#rows + 1] = row end end
+  equal(#rows, 3, "one row per group member, you included")
+  for _, row in ipairs(rows) do if row.item.unit == "party1" then brann = row end end
+  assert(brann.note:GetText():find("automatic", 1, true), "a member without an icon shows their automatic one")
+  brann:Click()
+  local picker = sim.ns.TeamIconPicker.frame
+  assert(picker:IsShown(), "a row opens the picker")
+  local flag
+  for _, b in ipairs(picker.buttons) do
+    if b.icon == "tank" then assert(not b:IsShown(), "without role icons: those are automatic") end
+    if b.icon == "flag" then flag = b end
+  end
+  assert(flag:IsShown(), "with the special icons")
+  flag:Click()
+  equal(C.TeamIconMarks()[C.CanonUnit("party1")].icon, "flag", "a click gives the icon")
+  equal(brann.note:GetText(), "Flag carrier", "and the row shows it")
   P.frame.remove:Click()
-  equal(C.TeamIconRule(), nil, "Remove all ends the rule")
-  equal(next(C.TeamIconMarks()), nil, "and clears hand marks")
+  equal(next(C.TeamIconMarks()), nil, "Remove all clears your icons")
   P.frame.close:Click()
   assert(not P.Shown(), "X closes it")
   sim:event("GROUP_ROSTER_UPDATE")
@@ -95,8 +106,11 @@ test("Members and players who turned it off never see the panel by itself", func
   sim:event("GROUP_ROSTER_UPDATE"); sim:event("PARTY_LEADER_CHANGED")
   assert(not P.Shown(), "not for a member")
   sim:command("icons panel")
-  assert(not P.frame.class:IsEnabled(), "shown by hand, its buttons are locked for a member")
-  assert(P.frame.status:GetText():find("leader", 1, true), "and it says why")
+  local row
+  for _, r in ipairs(P.frame.list.rows) do if r:IsShown() then row = r end end
+  assert(row and not row:IsEnabled(), "shown by hand, its rows are locked for a member")
+  assert(not P.frame.remove:IsEnabled(), "and Remove all")
+  assert(P.frame.status:GetText():find("leader", 1, true), "it says why")
   P.Hide()
 
   sim.env.HighgroundDB.teamIconPanel = false
@@ -109,7 +123,7 @@ test("Members and players who turned it off never see the panel by itself", func
   sim:assertHealthy()
 end)
 
-test("Right-click a group member: Team icon sets roles at once, others in submenus", function()
+test("Right-click a group member: Team icon sets roles at once, others in a submenu", function()
   local sim = new("retail", nil, menus)
   local C = sim.ns.Core
   party(sim)
@@ -119,14 +133,13 @@ test("Right-click a group member: Team icon sets roles at once, others in submen
   assert(tank and tank.text:find("|T", 1, true), "roles at the first level, with their icon")
   tank.run()
   equal(C.TeamIconMarks()[C.CanonUnit("party1")].icon, "tank", "a click sets it")
-  local other, class = find(menu, "Other"), find(menu, "Class")
+  local other = find(menu, "Other")
   assert(find(other, "Flag carrier") and #other.children == #C.TEAM_ICON_OTHERS, "the other icons in a submenu")
-  equal(#class.children, #C.TeamIconClasses(), "and every class")
-  assert(not find(menu, "Automatic"), "no Automatic without a rule")
+  equal(find(menu, "Class"), nil, "no class icons: those are only automatic")
   find(menu, "No icon").run()
-  equal(C.TeamIconMarks()[C.CanonUnit("party1")], nil, "No icon clears it")
-  C.SetTeamIconRule("class")
-  assert(find(entry(sim, "MENU_UNIT_PARTY", "party1"), "Automatic"), "Automatic under a rule")
+  equal(C.TeamIconMarks()[C.CanonUnit("party1")].icon, "none", "No icon hides it")
+  find(entry(sim, "MENU_UNIT_PARTY", "party1"), "Automatic").run()
+  equal(C.TeamIconMarks()[C.CanonUnit("party1")], nil, "Automatic gives back the automatic icon")
   assert(entry(sim, "MENU_UNIT_SELF", "player"), "you can mark yourself")
 
   sim.units.stranger = { name = "Stranger", classID = 4 }

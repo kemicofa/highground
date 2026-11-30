@@ -96,6 +96,7 @@ function Core.SpentTree(cls, points)
 end
 
 function Core.UpdateMe()
+  local was = Core.me.specID
   local _, cls = UnitClass("player")
   Core.me.class = cls
   local idx = ns.Api.Specialization()
@@ -124,6 +125,8 @@ function Core.UpdateMe()
   Core.me.dmg = p and p.dmg or "magic"
   Core.me.melee = p and p.melee or false
   Core.me.range = ns.RangeConfig(cls, Core.me.specID)
+  -- Your automatic team icon follows your spec (core/TeamIconRules.lua).
+  if Core.me.specID ~= was and Core.TeamIconRolesChanged then Core.TeamIconRolesChanged() end
 end
 
 -- Spec from an earlier match: our own history first, then BattleGroundEnemiesFixed's.

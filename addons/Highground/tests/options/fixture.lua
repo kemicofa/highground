@@ -114,6 +114,9 @@ local function client(flavor, points, disabledCooldowns)
     On = function(key) return s.db[key] ~= false and ns.Modules.FeatureEnabled(key) end,
     fonts = {}, bars = {}, BarFile = function() return "" end, compact = false,
     ApplyLayout = function() s.layouts = (s.layouts or 0) + 1; return true end,
+    -- The enemy list (ui/Layout.lua) runs in the simulation suite.
+    EnemyList = function() return "fixed" end, TopTargets = function() return false end,
+    TopDefault = function() return 10 end, SetEnemyList = noop,
   }, { __index = _G })
   env._G = env
   -- This isolated options fixture does not load the world-marker renderer.
@@ -134,7 +137,7 @@ local function client(flavor, points, disabledCooldowns)
   ns.Alerts = { categories = {} }
   for _, path in ipairs({ "libs/core/Util.lua", "libs/core/Text.lua", "libs/core/Events.lua", "libs/core/Router.lua", "libs/core/RouterNavigation.lua", "libs/core/Codec.lua", "libs/ui/Theme.lua", "libs/ui/Motion.lua", "libs/ui/Contrast.lua", "libs/ui/kit/Controls.lua", "libs/ui/kit/Feedback.lua", "libs/ui/kit/Effects.lua", "libs/ui/kit/Fields.lua", "libs/ui/kit/Layout.lua", "libs/ui/kit/Blocks.lua", "libs/ui/Locale.lua", "libs/ui/kit/Workspace.lua", "libs/ui/kit/Ornament.lua", "libs/ui/kit/Header.lua", "libs/ui/kit/Navigation.lua", "libs/ui/kit/Windows.lua", "libs/ui/kit/Dialog.lua",
     "features/battlegrounds/ui/Appearance.lua", "features/battlegrounds/core/ScoreSettings.lua", "features/battlegrounds/core/Settings.lua", "features/battlegrounds/core/Cooldowns.lua", "core/Targeting.lua", "features/battlegrounds/core/Features.lua", "options/State.lua",
-    "ui/SniperColors.lua", "options/Controls.lua", "options/AddonPages.lua", "options/General.lua", "options/SniperColors.lua", "options/Appearance.lua", "options/Scoring.lua", "options/Targeting.lua", "options/Tracking.lua",
+    "ui/SniperColors.lua", "options/Controls.lua", "options/AddonPages.lua", "options/General.lua", "options/SniperColors.lua", "options/EnemyList.lua", "options/Appearance.lua", "options/Scoring.lua", "options/Targeting.lua", "options/Tracking.lua",
     "options/Overrides.lua", "options/Refresh.lua", "options/ProfileData.lua", "options/SettingsParts.lua", "options/CharacterSettings.lua", "options/ProfileList.lua", "options/Profiles.lua", "options/Root.lua" }) do
     if path == "options/Appearance.lua" then
       -- Preview sessions need the full addon and are covered in simulations.

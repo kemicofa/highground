@@ -111,10 +111,23 @@ function Commands.all(arg, msg, say)
   say(ns.Locale:Get(on and "sizes.unrated.on" or ns.Caps.blitz and "sizes.unrated.off" or "sizes.unrated.off_rated"))
 end
 
+-- /hg rows all|best|N: the enemy list (ui/Layout.lua). N rows below the
+-- size's team are its top targets; more show every enemy.
+local LISTS = { all = "fixed", best = "sorted" }
+local LIST_NAMES = { fixed = "enemy.list.fixed", sorted = "enemy.list.sorted" }
 function Commands.rows(arg, msg, say)
-  if not tonumber(arg) then return say(Usage("rows")) end
-  if not Core.SetRows(arg) then return say(ns.Locale:Format("highground.settings.choose_a_whole_number_of_enemies_from.8566b5", { Core_MAX_ROWS = Core.MAX_ROWS })) end
-  say(ns.Locale:Format("highground.settings.enemies_shown_core_db_rows_value3.efd93e", { Core_db_rows = Core.db.rows, value3 = (InCombatLockdown() and ns.Locale:Get("highground.settings.updates_after_combat.f25c8c") or "") }))
+  local list = LISTS[arg]
+  if list then
+    Core.SetEnemyList(list)
+  elseif not tonumber(arg) then
+    return say(Usage("rows"))
+  elseif not Core.SetRows(arg) then
+    return say(ns.Locale:Format("highground.settings.choose_a_whole_number_of_enemies_from.8566b5", { Core_MAX_ROWS = Core.MAX_ROWS }))
+  end
+  list = Core.EnemyList()
+  say(ns.Locale:Format("enemy.list.chat", {
+    list = list == "top" and ns.Locale:Format("enemy.list.top_count", { count = Core.db.rows }) or ns.Locale:Get(LIST_NAMES[list]),
+    after = InCombatLockdown() and ns.Locale:Get("highground.settings.updates_after_combat.f25c8c") or "" }))
 end
 
 function Commands.scale(arg, msg, say)

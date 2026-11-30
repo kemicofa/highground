@@ -86,24 +86,26 @@ test("priority sorting is optional, persists and defers secure rows in combat", 
   local again = new("cata", C.db, function(_, env) env.HighgroundCharDB = sim.env.HighgroundCharDB end)
   equal(again.ns.Core.O("prioritySort"), true, "explicit sorting choice survives reload")
   again.ns.Core.ResetTuning()
-  equal(again.ns.Core.O("prioritySort"), false, "reset restores stable ordering")
+  equal(again.ns.Core.O("prioritySort"), true, "resetting target tuning keeps the enemy list")
   sim:assertHealthy(); again:assertHealthy()
 end)
 
-test("new matches discard the old display order and row limits keep their bindings", function()
+test("new matches discard the old display order and a row limit shows the top targets", function()
   local sim = new("retail", { rows = 1 })
   sim:enemy("Alpha")
   sim:enemy("Beta", { marker = 8 })
   sim:join()
   local C = sim.ns.Core
-  equal(C.rows[1].entry.key, "Alpha-Realm", "row limit uses display order")
-  equal(C.callEntry.key, "Beta-Realm", "hidden enemies can still be recommended")
+  equal(C.EnemyList(), "top", "fewer rows than the team are the top targets")
+  equal(C.O("prioritySort"), false, "without the sorting option")
+  equal(C.rows[1].entry.key, "Beta-Realm", "the best target fills the only row")
+  equal(C.callEntry.key, "Beta-Realm", "and is recommended")
   assert(not C.rows[2]:IsShown())
   C.SetRows(2)
-  equal(C.rows[2].entry.key, "Beta-Realm", "increasing the limit reveals the next stable row")
+  equal(C.rows[2].entry.key, "Alpha-Realm", "increasing the limit reveals the next target")
   sim:leave()
   sim:join()
-  equal(rowNames(C), "Alpha-Realm,Beta-Realm", "fresh match rebuilds the roster")
+  equal(rowNames(C), "Beta-Realm,Alpha-Realm", "fresh match rebuilds the roster best first")
   for i, row in ipairs(C.rows) do
     if row:IsShown() then equal(row.entry, C.displayOrder[i], "binding points at this match's entry") end
   end
@@ -126,6 +128,102 @@ test("disabling priority sorting in combat cancels its pending reorder", functio
   sim:setCombat(false)
   equal(rowNames(C), "Alpha-Realm,Beta-Realm", "the visible order remains stable after combat")
   equal(C.order[1].key, "Beta-Realm", "rank still follows priority")
+  sim:assertHealthy()
+end)
+
+test("each size keeps its own enemy list and top targets stay best first", function()
+  local sim = new("cata")
+  sim.rated = false
+  local C, CS = sim.ns.Core, sim.ns.CharacterSettings
+  assert(CS.Select("bg40"))
+  assert(C.SetEnemyList("top"))
+  equal(C.db.rows, 10, "epic starts with the top ten")
+  assert(CS.Select("bg15"))
+  equal(C.EnemyList(), "fixed", "other sizes keep every enemy in place")
+  local alpha = sim:enemy("Alpha")
+  local beta = sim:enemy("Beta", { marker = 8 })
+  sim:enemy("Gamma")
+  sim:join() -- Arathi Basin: 15v15
+  equal(rowNames(C), "Alpha-Realm,Beta-Realm,Gamma-Realm", "every enemy in arrival order")
+  equal(C.subtitle.text, "3", "the whole team")
+
+  assert(C.SetEnemyList("top", 2))
+  equal(rowNames(C), "Beta-Realm,Alpha-Realm", "the top two, best first, at once")
+  sim:advance(0.5)
+  equal(C.subtitle.text, "Top 2/3", "the header says the list is cut")
+  assert(C.SetEnemyList("top", 99))
+  equal(C.db.rows, 14, "a top list stays below the team")
+  sim:advance(0.5)
+  equal(C.subtitle.text, "3", "a top list everyone fits in is not cut")
+
+  assert(C.SetEnemyList("top", 1))
+  sim:setCombat(true)
+  alpha.marker, beta.marker = 8, nil
+  sim:advance(0.5)
+  equal(rowNames(C), "Beta-Realm", "secure rows keep their target in combat")
+  assert(C.lockIcon:IsShown(), "a better target waits for combat to end")
+  sim:setCombat(false)
+  equal(rowNames(C), "Alpha-Realm", "the new best target after combat")
+
+  assert(C.SetEnemyList("sorted"))
+  equal(C.EnemyList(), "sorted", "best first"); equal(C.db.rows, C.MAX_ROWS, "every enemy")
+  equal(rowNames(C), "Alpha-Realm,Beta-Realm,Gamma-Realm", "every enemy, best first")
+  beta.marker, alpha.marker = 8, nil
+  sim:advance(0.5)
+  assert(C.SetEnemyList("fixed"))
+  equal(C.O("prioritySort"), false, "sorting off")
+  equal(rowNames(C), "Beta-Realm,Alpha-Realm,Gamma-Realm", "fixed order keeps the rows where they are")
+  equal(C.SetEnemyList("best"), false, "unknown lists are refused")
+  sim:leave()
+  assert(CS.Select("bg40"))
+  equal(C.EnemyList(), "top", "epic kept its list"); equal(C.db.rows, 10, "and its top ten")
+  sim:assertHealthy()
+end)
+
+test("the Appearance enemy list, the cogwheel and size previews show the same list", function()
+  local sim = new("cata")
+  local C, O, CS = sim.ns.Core, sim.ns.Options, sim.ns.CharacterSettings
+  sim.ns.Hub.Open("battlegrounds-appearance")
+  local page = O.byKey["battlegrounds-appearance"]
+  local count = page.topTargets
+  equal(page.enemyList:GetValue(), "fixed", "every enemy in place by default")
+  assert(count.off and not count.stepper.plus:IsEnabled(), "the count waits for Top targets")
+  page.enemyList:SetValue("top")
+  equal(C.db.rows, 5, "10v10 starts with the top five")
+  assert(not count.off and count.stepper.plus:IsEnabled(), "the count is usable")
+  count.stepper.plus:Click()
+  equal(C.db.rows, 6, "plus shows one more target")
+  for _ = 1, 5 do count.stepper.plus:Click() end
+  equal(C.db.rows, 9, "the count stops below the team")
+  equal(count.stepper.box:GetText(), "9", "and shows it")
+  count.reset:Click()
+  equal(C.db.rows, 5, "Default restores the size's count")
+  page.enemyList:SetValue("sorted")
+  equal(C.EnemyList(), "sorted", "best first"); assert(count.off, "the count waits again")
+
+  local labels = {}
+  for _, item in ipairs(sim.ns.PanelControls.Items("enemies")) do labels[item.text] = item end
+  assert(labels["Show the top 5"] and not labels["Show the top 10"], "10v10 offers only lists shorter than the team")
+  labels["Show the top 5"].run()
+  equal(C.EnemyList(), "top", "the cogwheel picks top targets"); equal(C.db.rows, 5, "five of them")
+  labels["Show all enemies"].run()
+  equal(C.EnemyList(), "sorted", "all enemies keeps the order choice")
+
+  assert(CS.Select("bg40"))
+  labels = {}
+  for _, item in ipairs(sim.ns.PanelControls.Items("enemies")) do labels[item.text] = item end
+  assert(labels["Show the top 10"], "epic offers the top ten")
+  labels["Show the top 10"].run()
+  assert(CS.TogglePreview())
+  sim:advance(1)
+  local shown = 0
+  for _, row in ipairs(C.rows) do if row:IsShown() then shown = shown + 1 end end
+  equal(shown, 10, "the epic preview lists the top ten")
+  assert(C.subtitle.text:find("Top 10/40", 1, true) == 1, "of its forty sample enemies: " .. C.subtitle.text)
+  for i = 2, 10 do
+    assert(C.rows[i - 1].entry.score >= C.rows[i].entry.score, "best first")
+  end
+  CS.StopPreview()
   sim:assertHealthy()
 end)
 

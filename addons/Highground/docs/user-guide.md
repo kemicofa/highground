@@ -65,11 +65,11 @@ Base capture, objective changes, resurrection and sap calls each have their own 
 
 ## Main panel
 
-Enemy rows keep their positions by default while priority ranks and recommendations update. The initial roster is alphabetical; new arrivals append without moving existing enemies. Death, resurrection, range and priority changes do not reorder the list. Enable **Battlegrounds → Target behavior → Reorder enemy rows by priority (out of combat)** to make rows follow priority instead. Secure click bindings always stay fixed during combat.
+**Battlegrounds → Appearance → Enemy list** chooses the list for each battleground size. **All enemies, fixed order** (default) keeps rows in place while priority ranks and recommendations update: the initial roster is alphabetical, new arrivals append, and death, resurrection, range and priority changes do not reorder it. **All enemies, best first** moves rows to match rank; switching back to fixed order keeps their current order. **Top targets** lists only the best targets, best first; **Targets shown** sets how many (5 by default, 10 in Epic battlegrounds), for a short list in 40-player battlegrounds. Rows change places out of combat only: secure click bindings stay fixed during combat, and a lock beside the header count shows a change waiting for combat to end. Also `/hg rows all|best|N`.
 
 The **suggested-target card** above the list is off by default. Enable **Hero card**, the first switch under **Battlegrounds → Appearance → Enemy rows**, to show the recommended enemy's name, class, health and teammate pressure, and **on you** or **on healer NAME** when that enemy targets you or one of your team healers. Hiding the card keeps priority calculations, row highlights and recommendations active.
 
-New installations show every enemy; change **Battlegrounds → Appearance → Enemies shown** or use the cogwheel to show five, ten or all enemies. Saved setups that kept the earlier five- or ten-row default were moved to all. A header such as **5/15** means five of fifteen are displayed; **· 3 ON YOU** follows while three enemies in view target you. With stable ordering, a higher-priority enemy can be outside that limit; choose **All** to see the whole roster. Hover a row for the full spec and how it was found, a favorable or unfavorable matchup, location, cast, and cooldowns used with time remaining. Numerical scores are available in **Target behavior → Refresh comparison**.
+The cogwheel offers **Show the top 5**, **Show the top 10** (each where the battleground has more enemies) and **Show all enemies**. A header such as **Top 10/40** means the ten best of forty enemies are listed; **· 3 ON YOU** follows while three enemies in view target you. Hover a row for the full spec and how it was found, a favorable or unfavorable matchup, location, cast, and cooldowns used with time remaining. Numerical scores are available in **Target behavior → Refresh comparison**.
 
 ### Enemy row legend
 
@@ -138,8 +138,7 @@ Turn off **Target recommendations** in Battlegrounds settings (or `/hg priority 
 
 - **Switch margin** (default 8 points): how far ahead another enemy must be before the recommendation switches or rows reorder. A GO candidate must also be within it.
 - **GO alert** (default 12 seconds after a defensive ends; 0 turns GO off) and the **defensive-spent** bonus, which fades over 60 seconds.
-- **Reorder enemy rows by priority** (off by default): move rows to match rank outside combat. Turning it off keeps their current order.
-- **Use live scores for priority ranks and sorting** (off by default): include current combat signals in the rank, rather than base priority alone. The attack recommendation always considers live signals, even with both sorting options off.
+- **Use live scores for priority ranks and sorting** (off by default): include current combat signals in the rank, rather than base priority alone. The attack recommendation always considers live signals, whatever the **Enemy list**.
 - The **execute threshold** (default 35%): enemy rows show a red execute outline at or below it, and on Cata the health text turns red.
 - On Cata, **Preserve breakable crowd control** (on by default).
 

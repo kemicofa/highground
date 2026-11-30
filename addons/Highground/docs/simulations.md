@@ -115,7 +115,7 @@ The runner prints each scenario's result and exits unsuccessfully if any asserti
 | `accessibility` | Composited text and control contrast for every palette, class-name ink, focus and selection shapes, reduced motion in combat and after reload |
 | `themes` | Every shipped theme sets every token; Highground, Class Colors, Dark, Ember, Parchment and Azeroth re-skin every open window, also in combat, without resizing; `/hg theme`, the Appearance picker, reloads |
 | `classrows` | Class-coloured row surfaces for enemies, arena and Nearby, custom class colours, neutral presets, repaint while idle and combat bindings |
-| `roworder` | Optional priority sorting, its saved preference, deferred secure reorders in combat, new matches and row limits |
+| `roworder` | Enemy list per size (fixed order, best first, top targets), its saved preference, deferred secure reorders in combat, new matches and row limits |
 | `nearbycount` | The live **NEARBY: N** count: visible enemies, restricted identities and combat-log-only sightings |
 | `bountysuggestions` | Death-report suggestions in Highground, using the shared suite in `addons/Highground/tests/bounties/suggestions/` |
 | `headers` | `Kit.Header` alignment inside and outside dialogs, text actions, macro metadata and the profile header |

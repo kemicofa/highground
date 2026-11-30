@@ -43,8 +43,11 @@ function Panels.Items(key)
   end
   local page, label = "general", ns.Locale:Get("shared.panelmenu.highground_settings.9e5345")
   if key == "enemies" then
-    Add(ns.Locale:Get("shared.panelmenu.show_5_enemies.926916"), function() Core.SetRows(5) end)
-    Add(ns.Locale:Get("shared.panelmenu.show_10_enemies.54a0a8"), function() Core.SetRows(10) end)
+    for _, count in ipairs({ 5, 10 }) do
+      if count < Core.FullTeam() then
+        Add(ns.Locale:Format("enemy.list.menu_top", { count = count }), function() Core.SetEnemyList("top", count) end)
+      end
+    end
     Add(ns.Locale:Get("shared.panelmenu.show_all_enemies.d00af0"), function() Core.SetRows(Core.MAX_ROWS) end)
   elseif key == "nearbyPoint" then
     page, label = "nearby", ns.Locale:Get("shared.panelmenu.nearby_settings.d0fb8d")

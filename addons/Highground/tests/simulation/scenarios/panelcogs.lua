@@ -127,7 +127,7 @@ test(client .. " nearby-only and arena-only frameless panels retain quick action
   click(nearby.gear)
   equal(nearby.gear:GetAlpha(), 1, "open menu holds the cog at full opacity")
   for _, item in ipairs(sim.ns.Kit.Dropdown.Items()) do
-    assert(not item.text:find("Show 5", 1, true), "nearby does not change battleground row counts")
+    assert(not item.text:find("Show the top", 1, true), "nearby does not change battleground row counts")
   end
   sim.ns.Kit.Dropdown.Hide()
   equal(nearby.gear:GetAlpha(), 0.25, "closing the menu restores the idle opacity")

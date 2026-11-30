@@ -2,8 +2,9 @@
 
 Release versions match both addon TOC files. The latest version is listed first.
 
-## Unreleased
+## [3.6.0] - 2026-11-30
 
+- Coming from 3.4 or earlier, restart the game after updating: 3.5.0 added a new addon file. From 3.5.0, `/reload` is enough.
 - Battlegrounds: **Team icons** now give every teammate their role icon (**Tank**, **Healer**, **Melee** or **Caster**) from their spec where Highground knows it, or their class icon when it doesn't. Icons your group leader gives before a match replace it, in the match too. In a battleground, players outside your group get smaller icons without an outline, so your group stands out, and strangers who heal keep the green cross. Turn these off in **Battlegrounds → Settings → Targets** with **Automatic role icons** and **Icons for the whole battleground team** (also at the top of the Team icons window, `/hg icons auto on|off` and `/hg icons everyone on|off`); each player chooses for themselves. The leader no longer gives class icons or chooses automatic icons for everyone: `/hg icons auto` now turns your own on or off, and `class` and `role` are gone. The quick panel that opens when you lead a new group now lists your group to give each member a special icon such as **Flag carrier**, **Caller** or **Squad A**; anyone you don't pick gets their role icon. In the picker and the right-click menu, **No icon** now hides a teammate's icon, automatic one included, and **Automatic** gives it back.
 
 ## [3.5.0] - 2026-11-30

@@ -199,13 +199,14 @@ end
 
 -- Display order is independent of priority. Keep existing enemies in place
 -- and append new arrivals by name; deaths, scores and spec discoveries never
--- move a row. Priority sorting is an explicit opt-in.
+-- move a row. Priority sorting is an explicit opt-in, and always on for a
+-- top-targets list (Core.EnemyList, ui/Layout.lua).
 local wasSorting = false
 local kept, displayNewcomers = {}, {}
 local function NameOrder(a, b) return a.key < b.key end
 local function UpdateDisplayOrder()
   local display = Core.displayOrder
-  if Core.O("prioritySort") then
+  if Core.SortsRows() then
     wasSorting = true
     wipe(display)
     for i, e in ipairs(Core.order) do display[i] = e end
@@ -236,6 +237,7 @@ local function UpdateDisplayOrder()
   for _, e in ipairs(displayNewcomers) do display[#display + 1] = e end
   wipe(kept); wipe(displayNewcomers)
 end
+Core.UpdateDisplayOrder = UpdateDisplayOrder
 
 -- Priority order: rank the enemies by score even when rows stay in place.
 -- Hysteresis: start from the previous order and only swap neighbours when

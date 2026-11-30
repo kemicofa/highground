@@ -27,7 +27,7 @@ end
 -- Any time: refresh each row's visuals from its bound enemy. Rank numbers
 -- follow priority independently of display order and combat bindings.
 -- One reused values table per row message.
-local CAP, ORB, FLAG, ONYOU = {}, {}, {}, {}
+local CAP, ORB, FLAG, ONYOU, TOP = {}, {}, {}, {}, {}
 local function Fill(t, a, x, b, y)
   t[a] = x
   if b then t[b] = y end
@@ -363,12 +363,14 @@ function Core.Render(relaid)
   end
   local blitz, total, status = Core.isBlitz == true, #Core.order, Core.rosterStatus
   local danger = Core.Hex("danger")
-  if header.error ~= false or header.blitz ~= blitz or header.bound ~= bound
+  local top = Core.TopTargets() and total > Core.db.rows -- a cut top-targets list
+  if header.error ~= false or header.blitz ~= blitz or header.bound ~= bound or header.top ~= top
     or header.total ~= total or header.status ~= status or header.onYou ~= onYou or header.danger ~= danger then
-    header.error, header.blitz, header.bound, header.total, header.status, header.onYou, header.danger =
-      false, blitz, bound, total, status, onYou, danger
+    header.error, header.blitz, header.bound, header.top, header.total, header.status, header.onYou, header.danger =
+      false, blitz, bound, top, total, status, onYou, danger
     -- The map's kind (Flag+bases, Nodes) is evident in play; only Blitz is added.
-    local count = bound < total and (bound .. "/" .. total) or tostring(total)
+    local count = top and ns.Locale:Format("enemy.list.header", Fill(TOP, "shown", bound, "total", total))
+      or bound < total and (bound .. "/" .. total) or tostring(total)
     if blitz then count = count .. ns.Locale:Get("highground.render.blitz.8994ea") end
     if onYou > 0 then
       count = count .. danger .. ns.Locale:Format("highground.render.count_on_you.c42b6e", Fill(ONYOU, "count", onYou)) .. "|r"

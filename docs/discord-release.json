@@ -1,11 +1,9 @@
 {
   "releases": {
-    "Highground": "3.6.0"
+    "Highground": "3.6.1"
   },
   "changes": [
-    "Team icons: every teammate now gets their role icon (Tank, Healer, Melee or Caster), or their class icon when Highground doesn't know their spec. Icons your group leader sets before a match still win. /hg icons auto off turns it off.",
-    "In battlegrounds, players outside your group get smaller icons without an outline, so your group stands out; strangers who heal keep the green cross. /hg icons everyone off keeps icons to your group.",
-    "When you lead a new group, the quick panel now lists your group to give each member a special icon such as Flag carrier or Squad A."
+    "Team icons: automatic role icons no longer show in dungeons and raids, where Blizzard's raid frames already show roles. Icons your group leader gives still do. Turn them back on with /hg icons dungeons on."
   ],
-  "notice": "Coming from 3.4 or earlier, restart the game after updating: 3.5.0 added a new addon file. From 3.5.0, /reload is enough."
+  "notice": ""
 }

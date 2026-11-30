@@ -110,15 +110,18 @@ function Core.ResolveTeamIcons(out, marks, list)
 end
 
 -- Player key -> { icon, color, auto } for every group member with an icon.
-local members = {}
+-- Each member's group token is kept until the roster changes.
+local members, tokens = {}, {}
 function Core.TeamIconsResolved()
   if not dirty then return resolved end
   dirty = false
+  wipe(tokens)
   if not Core.db then wipe(resolved); return resolved end
   local rule, n = Core.TeamIconRule(), 0
   for _, unit in ipairs(Core.TeamUnits(units)) do
     local key = Core.CanonUnit(unit)
     if key then
+      tokens[key] = unit
       n = n + 1
       local member = members[n] or {}
       members[n], member.key, member.auto = member, key, rule and AutoIcon(rule, unit, key) or nil
@@ -127,6 +130,9 @@ function Core.TeamIconsResolved()
   for i = #members, n + 1, -1 do members[i] = nil end
   return Core.ResolveTeamIcons(resolved, Core.TeamIconMarks(), members)
 end
+
+-- A member's group token (party1, raid7, player) by player key.
+function Core.TeamIconUnit(key) return tokens[key] end
 
 -- Roles and specs change the "role" icons.
 ns.Util.Events({

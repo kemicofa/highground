@@ -52,6 +52,7 @@ local function team(sim)
   sim.plates.nameplate21 = sim.env.CreateFrame("Frame", nil, sim.env.UIParent)
   local frame = sim.env.CreateFrame("Button", "CompactRaidGroup1Member2", sim.env.UIParent)
   frame.unit = "raid2"
+  frame:SetFrameStrata("LOW"); frame:SetFrameLevel(5)
   return units, frame
 end
 
@@ -87,6 +88,8 @@ test("WoW Forever: inspecting teammates at the gates gives healers the green cro
   local framed = shown(C.frameHealerMarks)
   equal(#framed, 1, "and a small cross on the shaman's raid frame")
   equal(framed[1].anchor, frame, "anchored to the raid frame")
+  equal(framed[1]:GetFrameStrata(), "LOW", "in the frame's strata, so the world map covers it")
+  assert(framed[1]:GetFrameLevel() > 5, "above the frame")
 
   sim:advance(1.5)
   equal(asked[#asked], "raid4", "then the priest")

@@ -27,6 +27,7 @@ local function party(sim, leader)
   sim.plates.nameplate6 = sim.env.CreateFrame("Frame", nil, sim.env.UIParent)
   local frame = sim.env.CreateFrame("Button", "CompactPartyFrameMember2", sim.env.UIParent)
   frame.unit = "party1"
+  frame:SetFrameStrata("LOW"); frame:SetFrameLevel(5)
   return units, frame
 end
 
@@ -38,18 +39,33 @@ local function shown(pool)
   return list
 end
 
+-- The shown badge above a nameplate.
+local function badgeOn(C, plate)
+  for _, b in ipairs(C.teamIconPlates) do if b:IsShown() and b.anchor == plate then return b end end
+end
+
 test("The group leader gives teammates icons; the same icon gets its own outline colour", function()
   local sim = new("retail", nil, forever)
   local C = sim.ns.Core
   local _, frame = party(sim)
+  -- Badges find teammates' plates from their group tokens, without reading
+  -- a nameplate's identity: WoW Forever keeps some of it secret.
+  for _, name in ipairs({ "UnitIsFriend", "UnitIsPlayer" }) do
+    local read = sim.env[name]
+    sim.env[name] = function(a, b)
+      if tostring(b or a):find("^nameplate") then return nil end
+      return read(a, b)
+    end
+  end
   equal(C.TeamIconLock(), nil, "the leader of a group outside a match may change icons")
   assert(C.SetTeamIcon("party1", "flag"), "the warrior carries the flag")
-  local plate = C.teamIconPlates.nameplate5
-  assert(plate and plate:IsShown(), "a badge above the warrior's nameplate")
-  equal(plate.anchor, sim.plates.nameplate5, "anchored to the plate")
+  local plate = badgeOn(C, sim.plates.nameplate5)
+  assert(plate, "a badge above the warrior's nameplate")
   equal(plate.icon.texture, C.TEAM_ICON_SHEET, "a symbol from the icon sheet")
   local framed = C.teamIconFrames.CompactPartyFrameMember2
   assert(framed and framed:IsShown() and framed.anchor == frame, "and on the warrior's party frame")
+  equal(framed:GetFrameStrata(), "LOW", "in the frame's strata, so the world map covers it")
+  assert(framed:GetFrameLevel() > 5, "above the frame")
   -- Without raid style the game pools its party frames under PartyFrame.
   local pool = sim.env.CreateFrame("Frame", "PartyFrame", sim.env.UIParent)
   local member = sim.env.CreateFrame("Button", nil, pool)
@@ -58,15 +74,16 @@ test("The group leader gives teammates icons; the same icon gets its own outline
   sim:advance(1.1)
   local pooled = C.teamIconFrames["PartyFrame.MemberFrame1"]
   assert(pooled and pooled:IsShown() and pooled.anchor == member, "and on the game's party frame without raid style")
+  equal(pooled:GetFrameStrata(), member:GetFrameStrata(), "in the party frame's strata")
 
   assert(C.SetTeamIcon("party2", "flag"), "a second flag icon")
   local marks = C.TeamIconMarks()
   equal(marks[C.CanonUnit("party1")].color, 1, "the first keeps the first colour")
   equal(marks[C.CanonUnit("party2")].color, 2, "the second gets the next")
-  equal(C.teamIconPlates.nameplate6.ring.wbToken, "teamIcon2", "drawn in that colour")
+  equal(badgeOn(C, sim.plates.nameplate6).ring.wbToken, "teamIcon2", "drawn in that colour")
   assert(C.SetTeamIcon("party2", "PRIEST"), "a class icon")
   equal(marks[C.CanonUnit("party2")].color, 1, "the only priest icon: the first colour again")
-  assert(C.teamIconPlates.nameplate6.icon.texture ~= C.TEAM_ICON_SHEET, "class icons come from the game")
+  assert(badgeOn(C, sim.plates.nameplate6).icon.texture ~= C.TEAM_ICON_SHEET, "class icons come from the game")
   frame.unit = "party2"; sim:advance(1.1)
   equal(C.teamIconFrames.CompactPartyFrameMember2.iconID, "PRIEST", "a frame moved to another member follows within a second")
   frame.unit = "party1"; sim:advance(1.1)
@@ -97,8 +114,9 @@ test("Only the group leader, and never in a match; icons set before stay through
   equal(C.TeamIconLock(), "match", "not in a battleground")
   equal(select(2, C.SetTeamIcon("party1", "healer")), "match", "a change is refused")
   sim:advance(1.1)
-  assert(C.teamIconPlates.nameplate5:IsShown(), "the icon set before the match still shows")
-  equal(C.teamIconPlates.nameplate5.iconID, "tank", "unchanged")
+  local badge = badgeOn(C, sim.plates.nameplate5)
+  assert(badge, "the icon set before the match still shows")
+  equal(badge.iconID, "tank", "unchanged")
   sim:event("GROUP_LEFT", 2)
   assert(next(C.TeamIconMarks()), "leaving the battleground's group keeps the icons")
   sim:leave()
@@ -129,8 +147,8 @@ test("In a match a team icon replaces the green healer cross, in the cross's pla
   -- The leader's icons, sent before the match.
   C.ReplaceTeamIcons(C.TeamKey("player"), nil, { [C.CanonUnit("party2")] = { icon = "squadA", color = 1, t = 0 } })
   sim:advance(0.3)
-  local badge = C.teamIconPlates.nameplate6
-  assert(badge:IsShown(), "the healer's icon shows")
+  local badge = badgeOn(C, plate)
+  assert(badge, "the healer's icon shows")
   assert(not cross(C.healerMarks, plate), "instead of the green cross")
   local point, anchor, relative, x, y = at(badge)
   equal(point .. relative, where[1] .. where[3], "anchored like the cross")
@@ -149,12 +167,12 @@ test("In a match a team icon replaces the green healer cross, in the cross's pla
   equal(select(5, at(badge)), where[5], "and settles back")
 
   units.party2.dead = true; sim:advance(0.3)
-  assert(not badge:IsShown() and not cross(C.healerMarks, plate), "a dead teammate shows neither, like the cross")
+  assert(not badgeOn(C, plate) and not cross(C.healerMarks, plate), "a dead teammate shows neither, like the cross")
   units.party2.dead = nil; sim:advance(0.3)
-  assert(badge:IsShown(), "back once alive")
+  assert(badgeOn(C, plate), "back once alive")
 
   sim.env.HighgroundDB.teamIconPlates = false; sim:advance(1.1)
-  assert(not badge:IsShown(), "Team icons on nameplates off hides plate badges")
+  assert(not badgeOn(C, plate), "Team icons on nameplates off hides plate badges")
   assert(cross(C.healerMarks, plate), "and the cross returns")
   sim.env.HighgroundDB.teamIconPlates = nil
   sim.env.HighgroundDB.teamIcons = false; sim:advance(1.1)

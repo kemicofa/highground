@@ -4,15 +4,17 @@ local Read, Call = ns.Util.read, ns.Util.call
 
 ---------------------------------------------------------------------------
 -- Team icons: the group leader gives teammates an icon so they are easy to
--- find, above all in a battleground among strangers. An icon is a class
--- icon or one of Highground's symbols; none of them means anything to
--- Highground. Teammates with the same icon get their own outline colour.
--- Only the leader of your own group changes icons, and never in a match:
--- the game blocks addon messages there, so teammates wouldn't see it.
--- The leader's client sends them to the group (core/TeamIconShare.lua);
--- everyone keeps them per region until they leave the group, so they last
--- through a /reload and into a battleground. An automatic rule can give
--- everyone else an icon (core/TeamIconRules.lua).
+-- find, above all in a battleground among strangers. The leader picks a
+-- role icon or one of Highground's other symbols; none of them means
+-- anything to Highground. Teammates with the same icon get their own
+-- outline colour. Only the leader of your own group changes icons, and
+-- never in a match: the game blocks addon messages there, so teammates
+-- wouldn't see it. The leader's client sends them to the group
+-- (core/TeamIconShare.lua); everyone keeps them per region until they
+-- leave the group, so they last through a /reload and into a battleground.
+-- Everyone else gets their role icon automatically, or their class icon
+-- when the role is unknown, as each player chooses
+-- (core/TeamIconRules.lua).
 -- Drawn by ui/TeamIconMarks.lua; the window and picker: ui/TeamIcons.lua.
 ---------------------------------------------------------------------------
 Core.TEAM_ICON_SHEET = "Interface\\AddOns\\Highground\\assets\\teamicons\\TeamIcons.tga"
@@ -74,7 +76,8 @@ end
 -- The sheet cell (0-15) of a symbol; nil for a class icon.
 function Core.TeamIconCell(icon) return CELL[icon] end
 
--- "none" is a hand mark meaning no icon, even with an automatic rule.
+-- "none" is a hand mark meaning no icon, not even an automatic one. Class
+-- icons are only automatic, but older leaders may still send them.
 function Core.ValidTeamIcon(icon)
   if CELL[icon] or icon == "none" then return true end
   Core.TeamIconClasses()
@@ -87,8 +90,11 @@ function Core.TeamIconName(icon)
   if Core.ValidTeamIcon(icon) then return ns.Util.ClassName(icon) end
 end
 
--- The icon a command names: a symbol or class in English ("tank",
--- "squadA", "warrior"), any case; nil when there is none.
+-- Whether the leader may give this icon: a symbol or "none".
+function Core.PickableTeamIcon(icon) return CELL[icon] ~= nil or icon == "none" end
+
+-- The icon a command names: a symbol in English ("tank", "squadA"), any
+-- case, or "none"; nil when there is none.
 function Core.TeamIconFromText(text)
   if type(text) ~= "string" or text == "" then return end
   local want = text:lower()
@@ -96,33 +102,38 @@ function Core.TeamIconFromText(text)
   for _, id in ipairs(SYMBOLS) do
     if id:lower() == want then return id end
   end
-  for _, class in ipairs(Core.TeamIconClasses()) do
-    if class:lower() == want then return class end
-  end
 end
 
--- Every icon's command name: classes, roles, then the others.
+-- Every icon's command name: roles, then the others.
 function Core.TeamIconChoices()
   local codes = {}
-  for _, class in ipairs(Core.TeamIconClasses()) do codes[#codes + 1] = class:lower() end
   for _, id in ipairs(SYMBOLS) do codes[#codes + 1] = id:lower() end
   return codes
 end
 
 ---------------------------------------------------------------------------
 -- Saved icons
---   teamIcons = { marks = { [key] = { icon, color, t } }, rule = "class"|"role"|nil,
+--   teamIcons = { marks = { [key] = { icon, color, t } }, home = { [key] = true },
 --     rev = n, from = leader key, t = time(), offered = true once the quick panel appeared }
--- marks are the leader's hand marks; rule gives everyone else an icon.
--- rev counts the leader's changes; from is whoever set them last.
+-- marks are the leader's hand marks. home is your own group as it was
+-- outside a match: in a battleground everyone else is a stranger. rev
+-- counts the leader's changes; from is whoever set them last. Older
+-- versions also kept the leader's automatic rule, now unused.
 ---------------------------------------------------------------------------
 local EMPTY = {}
-Core.TEAM_ICON_RULES = { class = true, role = true }
 
 local function Store()
   local s = ns.Scope.Saved("teamIcons", "social")
   if type(s.marks) ~= "table" then s.marks = {} end
+  if type(s.home) ~= "table" then s.home = {} end
   return s
+end
+
+-- Player key -> true for your own group's members (core/TeamIconRules.lua
+-- keeps it current outside a match).
+function Core.TeamIconHome()
+  if not Core.db then return EMPTY end
+  return Store().home
 end
 
 -- Player key -> { icon, color, t }: the hand marks. Read-only for callers.
@@ -131,21 +142,10 @@ function Core.TeamIconMarks()
   return Store().marks
 end
 
--- The automatic rule: "class", "role" or nil.
-function Core.TeamIconRule()
-  local rule = Core.db and Store().rule
-  if Core.TEAM_ICON_RULES[rule] then return rule end
-end
-
-local RULE_NAMES = { class = "highground.teamicons.class.41ff35", role = "highground.teamicons.role.c3f104" }
-function Core.TeamIconRuleName(rule)
-  return RULE_NAMES[rule] and ns.Locale:Get(RULE_NAMES[rule])
-end
-
--- What the leader sends: change count, rule and hand marks.
+-- What the leader sends: change count and hand marks.
 function Core.TeamIconState()
   local s = Store()
-  return tonumber(s.rev) or 0, Core.TeamIconRule(), s.marks
+  return tonumber(s.rev) or 0, s.marks
 end
 
 local function Changed()
@@ -164,9 +164,9 @@ local function Edited()
 end
 
 -- The group leader's icons arrived: they replace yours.
-function Core.ReplaceTeamIcons(from, rule, marks)
+function Core.ReplaceTeamIcons(from, marks)
   local s = Store()
-  s.marks, s.rule, s.from, s.t = marks, Core.TEAM_ICON_RULES[rule] and rule or nil, from, time()
+  s.marks, s.rule, s.from, s.t = marks, nil, from, time()
   Changed()
 end
 
@@ -237,11 +237,12 @@ function Core.TeamIconMember(unit)
   if member then return key, member end
 end
 
--- Give a teammate an icon, "none" (no icon, even with a rule), or clear
--- their hand mark (icon nil). Returns true, else nil and why: a lock
--- (Core.TeamIconLock), "unit" (no player in your group) or "icon".
+-- Give a teammate an icon, "none" (no icon, not even an automatic one), or
+-- clear their hand mark (icon nil) so they get their automatic icon.
+-- Returns true, else nil and why: a lock (Core.TeamIconLock), "unit" (no
+-- player in your group) or "icon".
 function Core.SetTeamIcon(unit, icon)
-  if icon ~= nil and not Core.ValidTeamIcon(icon) then return nil, "icon" end
+  if icon ~= nil and not Core.PickableTeamIcon(icon) then return nil, "icon" end
   local lock = Core.TeamIconLock()
   if lock then return nil, lock end
   local key = Core.TeamIconMember(unit)
@@ -251,17 +252,7 @@ function Core.SetTeamIcon(unit, icon)
   return true
 end
 
--- Choose the automatic rule: "class", "role" or nil (off).
-function Core.SetTeamIconRule(rule)
-  if rule ~= nil and not Core.TEAM_ICON_RULES[rule] then return nil, "rule" end
-  local lock = Core.TeamIconLock()
-  if lock then return nil, lock end
-  Store().rule = rule
-  Edited()
-  return true
-end
-
--- Clear every icon: hand marks and the automatic rule.
+-- Clear every hand mark: teammates get their automatic icons.
 function Core.ClearTeamIcons()
   local lock = Core.TeamIconLock()
   if lock then return nil, lock end
@@ -278,8 +269,8 @@ function Core.SetTeamIconOffered() Store().offered = true end
 
 local function Forget()
   local s = Store()
-  local had = next(s.marks) ~= nil or s.rule ~= nil
-  wipe(s.marks)
+  local had = next(s.marks) ~= nil or next(s.home) ~= nil
+  wipe(s.marks); wipe(s.home)
   s.rule, s.from, s.t, s.offered = nil, nil, nil, nil
   if had then Changed() end
 end

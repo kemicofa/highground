@@ -3,9 +3,9 @@ local Core, Commands = ns.Core, ns.Commands
 
 -- Team icon commands (core/TeamIcons.lua, ui/TeamIcons.lua).
 -- /hg icon [NAME] [ICON|none|clear]: give a group member an icon; none
--- hides it even under an automatic rule, clear gives back the automatic
--- icon. Without an icon, open the picker. The member is the one named,
--- else under the mouse, else your target.
+-- hides it, automatic icon too; clear gives back the automatic icon.
+-- Without an icon, open the picker. The member is the one named, else
+-- under the mouse, else your target.
 function Commands.icon(arg, msg, say)
   local rest = msg:match("^%S+%s+(.-)%s*$") or ""
   local last = rest:match("(%S+)$")
@@ -31,18 +31,33 @@ function Commands.icon(arg, msg, say)
   local who = Core.DisplayName(Core.FullUnitName(unit))
   if icon and icon ~= "none" then
     say(ns.Locale:Format("highground.display.name_now_has_the_icon_team_icon.f55bd4", { name = who, icon = Core.TeamIconName(icon) }))
-  elseif clear and Core.TeamIconRule() then
+  elseif clear then
     say(ns.Locale:Format("highground.display.name_gets_the_automatic_team_icon_now.aa0688", { name = who }))
   else
     say(ns.Locale:Format("highground.display.name_has_no_team_icon_now.17a3a9", { name = who }))
   end
 end
 
-local RULES = { off = true, class = true, role = true }
+-- Your automatic icon switches (Battlegrounds > Settings > Targets).
+local SWITCHES = {
+  auto = { key = "teamIconAuto", value = "highground.display.automatic_role_icons_value.9ec931", usage = "highground.display.use_hg_icons_auto_on_or_off.14f8a2" },
+  everyone = { key = "teamIconStrangers", value = "highground.display.icons_for_the_whole_battleground_team_value.fa9157", usage = "highground.display.use_hg_icons_everyone_on_or_off.e84367" },
+}
 
--- /hg icons: the Team icons window; test: its sample; clear: every icon;
--- auto off|class|role: the automatic rule; panel: show or hide the quick
--- panel (ui/TeamIconPanel.lua).
+local function Switch(name, value, say)
+  local s = SWITCHES[name]
+  if value == "on" or value == "off" then
+    Core.SetFeature(s.key, value == "on")
+  elseif value ~= "" then
+    return say(ns.Locale:Get(s.usage))
+  end
+  local on = Core.On(s.key)
+  say(ns.Locale:Format(s.value, { value = ns.Locale:Get(on and "shared.copy.on.db3d40" or "shared.copy.off.ad5048") }))
+end
+
+-- /hg icons: the Team icons window; test: its sample; clear: every icon
+-- from the leader; auto on|off and everyone on|off: your automatic icon
+-- switches; panel: show or hide the quick panel (ui/TeamIconPanel.lua).
 function Commands.icons(arg, msg, say)
   if arg == "test" then
     if ns.TeamIcons.IsSample() then
@@ -58,12 +73,9 @@ function Commands.icons(arg, msg, say)
     local shown = ns.TeamIconPanel.Toggle()
     return say(ns.Locale:Get(shown and "highground.display.team_icons_quick_panel_shown.8bddaf" or "highground.display.team_icons_quick_panel_hidden.18714a"))
   elseif arg:match("^auto") then
-    local rule = arg:match("^auto%s+(%S+)$") or ""
-    if not RULES[rule] then return say(ns.Locale:Get("highground.display.use_hg_icons_auto_off_class_or.b77ca6")) end
-    local ok, why = Core.SetTeamIconRule(rule ~= "off" and rule or nil)
-    if not ok then return say(ns.TeamIcons.WhyText(why)) end
-    return say(rule == "off" and ns.Locale:Get("highground.display.automatic_team_icons_off.547723")
-      or ns.Locale:Format("highground.display.automatic_team_icons_rule.2fa1da", { rule = Core.TeamIconRuleName(rule) }))
+    return Switch("auto", arg:match("^auto%s*(.-)%s*$") or "", say)
+  elseif arg:match("^everyone") then
+    return Switch("everyone", arg:match("^everyone%s*(.-)%s*$") or "", say)
   end
   ns.TeamIcons.Open()
 end

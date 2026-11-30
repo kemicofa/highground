@@ -2,28 +2,33 @@ local _, ns = ...
 local Core, Kit, Theme = ns.Core, ns.Kit, ns.Theme
 
 ---------------------------------------------------------------------------
--- Team icons window (/hg icons): the automatic rule, then one row per
--- group member with their icon. The group leader clicks a row to choose
--- an icon in the picker (ui/TeamIconPicker.lua); everyone else sees the
--- icons and why they can't change them. The picker also opens at the
+-- Team icons window (/hg icons): your automatic icon switches, then one
+-- row per group member with their icon. The group leader clicks a row to
+-- choose an icon in the picker (ui/TeamIconPicker.lua); everyone else sees
+-- the icons and why they can't change them. The picker also opens at the
 -- cursor from the Set team icon key and /hg icon. /hg icons test shows
--- sample teammates whose icons and rule stay in the window.
+-- sample teammates, two of them outside your group, whose icons and
+-- switches stay in the window.
 ---------------------------------------------------------------------------
 local W = { items = {}, units = {}, list = {}, sampleResolved = {} }
 ns.TeamIcons = W
 local ROW, GAP, BADGE, LIST_BOTTOM = 30, 4, 22, 76
 local Picker = ns.TeamIconPicker
+W.ROW, W.GAP, W.BADGE = ROW, GAP, BADGE
 
--- Sample teammates: two with the same icon show the second outline colour.
+-- Sample teammates: two with the same icon show the second outline colour;
+-- Thornik's spec is unknown, so he gets his class icon. Sylra and Vex are
+-- outside your group, as strangers are in a battleground.
 local function Samples()
   local marks = {}
   local list = {
     { key = "sample:Brann", name = "Brann", class = "WARRIOR", role = "tank", icon = "flag" },
     { key = "sample:Lunara", name = "Lunara", class = "PRIEST", role = "healer", icon = "healer" },
-    { key = "sample:Thornik", name = "Thornik", class = "SHAMAN", role = "healer", icon = "healer" },
-    { key = "sample:Sylra", name = "Sylra", class = "DRUID", role = "caster", icon = "DRUID" },
+    { key = "sample:Mirra", name = "Mirra", class = "PALADIN", role = "healer", icon = "healer" },
+    { key = "sample:Thornik", name = "Thornik", class = "SHAMAN" },
     { key = "sample:Kael", name = "Kael", class = "MAGE", role = "caster", icon = "squadA" },
-    { key = "sample:Vex", name = "Vex", class = "ROGUE", role = "melee" },
+    { key = "sample:Sylra", name = "Sylra", class = "DRUID", role = "caster", stranger = true },
+    { key = "sample:Vex", name = "Vex", class = "ROGUE", role = "melee", stranger = true },
   }
   for _, item in ipairs(list) do
     if item.icon then Core.MarkTeamIcon(marks, item.key, item.icon) end
@@ -31,21 +36,25 @@ local function Samples()
   return list, marks
 end
 
--- The rule, hand marks and icons on show: the sample's or your group's.
-local function Rule()
-  if W.sample then return W.sampleRule end
-  return Core.TeamIconRule()
+-- Automatic icon switches: the sample's own, or your settings.
+local SWITCHES = { auto = "teamIconAuto", everyone = "teamIconStrangers" }
+local function Switch(name)
+  if W.sample then return W.sampleSwitches[name] end
+  return Core.On(SWITCHES[name])
 end
+
+-- The hand marks and icons on show: the sample's or your group's.
 local function HandMarks()
   if W.sample then return W.sampleMarks end
   return Core.TeamIconMarks()
 end
 function W.Icons()
   if not W.sample then return Core.TeamIconsResolved() end
-  local rule = W.sampleRule
+  local auto, everyone = Switch("auto"), Switch("auto") and Switch("everyone")
   wipe(W.list)
   for i, item in ipairs(W.samples) do
-    W.list[i] = { key = item.key, auto = rule == "class" and item.class or rule == "role" and item.role or nil }
+    W.list[i] = { key = item.key, stranger = item.stranger,
+      auto = auto and (everyone or not item.stranger) and (item.role or item.class) or nil }
   end
   return Core.ResolveTeamIcons(W.sampleResolved, W.sampleMarks, W.list)
 end
@@ -56,20 +65,24 @@ function W.Lock()
   return Core.TeamIconLock()
 end
 
-local function Items()
-  wipe(W.items)
-  if W.sample then
-    for _, item in ipairs(W.samples) do W.items[#W.items + 1] = item end
-    return W.items
-  end
-  for _, unit in ipairs(Core.TeamUnits(W.units)) do
+-- Your group's members as rows: unit, key, name and class.
+function W.Members(out, units)
+  wipe(out)
+  for _, unit in ipairs(Core.TeamUnits(units)) do
     local key = Core.TeamKey(unit)
     local _, class = ns.Util.call(UnitClass, unit)
     if key then
-      W.items[#W.items + 1] = { unit = unit, key = key, name = Core.DisplayName(Core.FullUnitName(unit)),
+      out[#out + 1] = { unit = unit, key = key, name = Core.DisplayName(Core.FullUnitName(unit)),
         class = Core.plain(class) and class or nil }
     end
   end
+  return out
+end
+
+local function Items()
+  if not W.sample then return W.Members(W.items, W.units) end
+  wipe(W.items)
+  for _, item in ipairs(W.samples) do W.items[#W.items + 1] = item end
   return W.items
 end
 
@@ -81,10 +94,11 @@ function W.WhyText(why)
 end
 
 -- Open the picker for a row's teammate (or a sample) beside anchor, or at
--- the cursor. A choice is saved and sent like /hg icon.
-function W.OpenPicker(target, anchor)
+-- the cursor; others: only the special icons (the quick panel). A choice is
+-- saved and sent like /hg icon.
+function W.OpenPicker(target, anchor, others)
   local current = W.Icons()[target.key]
-  Picker.Open(target.name, current and not current.auto and current.icon or nil, Rule() ~= nil, function(icon)
+  Picker.Open(target.name, current and not current.auto and current.icon or nil, function(icon)
     if target.sample then
       Core.MarkTeamIcon(W.sampleMarks, target.key, icon)
       W.Refresh()
@@ -92,7 +106,7 @@ function W.OpenPicker(target, anchor)
       local ok, why = Core.SetTeamIcon(target.unit, icon)
       if not ok then ns.Util.Say(W.WhyText(why)) end
     end
-  end, anchor)
+  end, anchor, others)
 end
 
 -- The player under the mouse, else your target.
@@ -155,76 +169,87 @@ function W.PlatesNotice(parent)
   return n
 end
 
--- Change the automatic rule from the window: "off", "class" or "role".
-local function SetRule(key)
-  local rule = key ~= "off" and key or nil
+-- Turn an automatic icon switch on or off from the window: the same
+-- setting as Battlegrounds > Settings > Targets and /hg icons auto|everyone.
+local function SetSwitch(name, on)
   if W.sample then
-    W.sampleRule = rule
+    W.sampleSwitches[name] = on
     return W.Refresh()
   end
-  local ok, why = Core.SetTeamIconRule(rule)
-  if not ok then ns.Util.Say(W.WhyText(why)); W.Refresh() end
+  Core.SetFeature(SWITCHES[name], on)
+end
+
+-- A member row's badge, name and note. A leader's icon shows its name; an
+-- automatic one says so, and whether its player is outside your group.
+function W.PaintRow(row, item, icons)
+  row.item = item
+  local c = item.class and ns.Util.ClassColor(item.class)
+  local name = item.name or "?"
+  row:SetText(c and c.colorStr and ("|c" .. c.colorStr .. name .. "|r") or name)
+  local icon = icons[item.key]
+  if icon then
+    Core.PaintTeamIcon(row.badge, icon.icon, icon.color)
+    row.badge:Show()
+    local label = Core.TeamIconName(icon.icon) or ""
+    if icon.stranger then
+      row.note:SetText(ns.Locale:Format("highground.teamicons.icon_automatic_outside_your_group.d7aac5", { icon = label }))
+    elseif icon.auto then
+      row.note:SetText(ns.Locale:Format("highground.teamicons.icon_automatic.107c7d", { icon = label }))
+    else
+      row.note:SetText(label)
+    end
+  else
+    row.badge:Hide()
+    row.note:SetText(ns.Locale:Get("highground.teamicons.no_icon.95553b"))
+  end
+end
+
+-- A clickable member row with a badge on the left and a note on the right.
+function W.MemberRow(body, height, badge, onClick)
+  local row = Kit.Button(body, "", 200, height, { onClick = onClick })
+  row.badge = Core.MakeTeamIcon(row, badge)
+  row.badge:SetPoint("LEFT", Theme.Space("md"), 0)
+  row.note = Theme.Text(row, "body", "textMuted")
+  row.note:SetPoint("RIGHT", -Theme.Space("md"), 0); row.note:SetJustifyH("RIGHT")
+  row.label:ClearAllPoints()
+  row.label:SetPoint("LEFT", Theme.Space("md") * 2 + badge, 0)
+  row.label:SetPoint("RIGHT", row.note, "LEFT", -Theme.Space("md"), 0)
+  row.label:SetJustifyH("LEFT")
+  return row
 end
 
 ---------------------------------------------------------------------------
 -- Window
 ---------------------------------------------------------------------------
-local RULES = {
-  { key = "off", label = { key = "highground.teamicons.off.e3de5a" } },
-  { key = "class", label = { key = "highground.teamicons.class.41ff35" },
-    tooltip = { key = "highground.teamicons.every_teammate_without_an_icon_from_the.cd98bd" } },
-  { key = "role", label = { key = "highground.teamicons.role.c3f104" },
-    tooltip = { key = "highground.teamicons.every_teammate_without_an_icon_from_the.eb2c47" } },
-}
 
 local function Build()
   if W.win then return W.win end
   local w = ns.Localization.BindWidget(Kit.Dialog("HighgroundTeamIcons", { title = ns.Locale:Get("highground.teamicons.team_icons.c632c4"),
-    sub = ns.Locale:Get("highground.teamicons.the_group_leader_gives_teammates_icons_so.94af71"),
+    sub = ns.Locale:Get("highground.teamicons.the_group_leader_gives_teammates_icons_so.4d972d"),
     width = 400, height = 500, savedKey = "teamIcons",
     onClose = function() W.sample = false; Picker.Hide() end }),
-    { title = "highground.teamicons.team_icons.c632c4", sub = "highground.teamicons.the_group_leader_gives_teammates_icons_so.94af71" })
+    { title = "highground.teamicons.team_icons.c632c4", sub = "highground.teamicons.the_group_leader_gives_teammates_icons_so.4d972d" })
   W.win = w
-  w.ruleLabel = Theme.Text(w.content, "label", "textMuted")
-  w.ruleLabel:SetPoint("TOPLEFT"); w.ruleLabel:SetJustifyH("LEFT")
-  ns.Localization.Bind(w.ruleLabel, "highground.teamicons.automatic_icons.8850b6")
-  w.rule = Kit.Segmented(w.content, { choices = RULES, value = "off", onChange = function(_, key) SetRule(key) end })
-  w.rule:SetPoint("TOPLEFT", w.ruleLabel, "BOTTOMLEFT", 0, -Theme.Space("xs"))
-  w.rule:Layout(360)
+  w.auto = Kit.Toggle(w.content, ns.Locale:Get("shared.battlegrounds.automatic_role_icons.f2a622"), { width = 360,
+    onChange = function(_, on) SetSwitch("auto", on) end })
+  ns.Localization.Bind(w.auto.label, "shared.battlegrounds.automatic_role_icons.f2a622")
+  w.auto:SetPoint("TOPLEFT")
+  w.everyone = Kit.Toggle(w.content, ns.Locale:Get("shared.battlegrounds.icons_for_the_whole_battleground_team.1567ad"), { width = 340,
+    onChange = function(_, on) SetSwitch("everyone", on) end })
+  ns.Localization.Bind(w.everyone.label, "shared.battlegrounds.icons_for_the_whole_battleground_team.1567ad")
+  w.everyone:SetPoint("TOPLEFT", w.auto, "BOTTOMLEFT", 20, 0)
   w.area = Kit.ScrollArea(w.content)
-  w.area:SetPoint("TOPLEFT", w.rule, "BOTTOMLEFT", 0, -Theme.Space("md")); w.area:SetPoint("BOTTOMRIGHT", 0, LIST_BOTTOM)
+  w.area:SetPoint("TOPLEFT", w.everyone, "BOTTOMLEFT", -20, -Theme.Space("md")); w.area:SetPoint("BOTTOMRIGHT", 0, LIST_BOTTOM)
   w.list = Kit.VirtualList(w.area, { rowHeight = ROW, gap = GAP, inset = 2, max = 40,
     create = function(body)
-      local row = Kit.Button(body, "", 200, ROW, { onClick = function(self)
+      return W.MemberRow(body, ROW, BADGE, function(self)
         if self.item and not W.Lock() then
           W.OpenPicker({ key = self.item.key, unit = self.item.unit, name = self.item.name, sample = W.sample }, self)
         end
-      end })
-      row.badge = Core.MakeTeamIcon(row, BADGE)
-      row.badge:SetPoint("LEFT", Theme.Space("md"), 0)
-      row.note = Theme.Text(row, "body", "textMuted")
-      row.note:SetPoint("RIGHT", -Theme.Space("md"), 0); row.note:SetJustifyH("RIGHT")
-      row.label:ClearAllPoints()
-      row.label:SetPoint("LEFT", Theme.Space("md") * 2 + BADGE, 0)
-      row.label:SetPoint("RIGHT", row.note, "LEFT", -Theme.Space("md"), 0)
-      row.label:SetJustifyH("LEFT")
-      return row
+      end)
     end,
     render = function(row, item)
-      row.item = item
-      local c = item.class and ns.Util.ClassColor(item.class)
-      local name = item.name or "?"
-      row:SetText(c and c.colorStr and ("|c" .. c.colorStr .. name .. "|r") or name)
-      local icon = W.Icons()[item.key]
-      if icon then
-        Core.PaintTeamIcon(row.badge, icon.icon, icon.color)
-        row.badge:Show()
-        local label = Core.TeamIconName(icon.icon) or ""
-        row.note:SetText(icon.auto and ns.Locale:Format("highground.teamicons.icon_automatic.107c7d", { icon = label }) or label)
-      else
-        row.badge:Hide()
-        row.note:SetText(ns.Locale:Get("highground.teamicons.no_icon.95553b"))
-      end
+      W.PaintRow(row, item, W.Icons())
       if W.Lock() then row:Disable() else row:Enable() end
     end })
   w.empty = Theme.Text(w.content, "body", "textMuted")
@@ -234,7 +259,7 @@ local function Build()
     width = 200, confirm = { key = "highground.teamicons.click_again_to_clear.074ed4" }, timeout = 4,
     onConfirm = function()
       if W.sample then
-        wipe(W.sampleMarks); W.sampleRule = nil; W.Refresh()
+        wipe(W.sampleMarks); W.Refresh()
       else
         local ok, why = Core.ClearTeamIcons()
         if not ok then ns.Util.Say(W.WhyText(why)) end
@@ -272,9 +297,11 @@ function W.Refresh()
     w.platesHeight = plates
     w.area:SetPoint("BOTTOMRIGHT", 0, plates > 0 and LIST_BOTTOM + plates + Theme.Space("md") or LIST_BOTTOM)
   end
-  w.rule:SetValue(Rule() or "off", true)
-  for _, choice in ipairs(RULES) do w.rule:SetEnabled(choice.key, not lock) end
-  w.clear:SetEnabled(not lock and (next(HandMarks()) ~= nil or Rule() ~= nil))
+  -- Your own switches: never locked.
+  w.auto:SetChecked(Switch("auto"), true)
+  w.everyone:SetChecked(Switch("everyone"), true)
+  w.everyone:SetEnabled(Switch("auto"))
+  w.clear:SetEnabled(not lock and next(HandMarks()) ~= nil)
   w.list:SetItems(items)
   w.list:Render()
   if lock and not W.sample then Picker.Hide() end
@@ -284,7 +311,10 @@ Core.RefreshTeamIcons = W.Refresh
 function W.Open(sample)
   local w = Build()
   W.sample = sample and true or false
-  if W.sample then W.samples, W.sampleMarks = Samples(); W.sampleRule = nil end
+  if W.sample then
+    W.samples, W.sampleMarks = Samples()
+    W.sampleSwitches = { auto = true, everyone = true }
+  end
   Kit.Windows.Show(w)
   W.Refresh()
 end

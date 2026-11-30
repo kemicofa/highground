@@ -3,32 +3,25 @@ local Core, Kit, Theme = ns.Core, ns.Kit, ns.Theme
 
 ---------------------------------------------------------------------------
 -- Team icons quick panel: when you lead a newly formed group, a small panel
--- offers automatic icons for everyone: Class icons, Role icons, or Remove
--- all (core/TeamIcons.lua). While the game hides friendly nameplates, it
--- also offers to show them, like the Team icons window. X closes it, and
--- so does entering a battleground or arena. It appears once per group
+-- lists its members so you can give each a special icon (Flag carrier,
+-- Caller, Squad A and so on: the picker without role icons). Members you
+-- don't pick get their role icon automatically (core/TeamIconRules.lua).
+-- Remove all clears your icons. While the game hides friendly nameplates,
+-- it also offers to show them, like the Team icons window. X closes it,
+-- and so does entering a battleground or arena. It appears once per group
 -- (Core.TeamIconOffered); /hg icons panel and the Team icons window's
 -- Quick panel button bring it back. The "Quick panel when you lead a group"
 -- switch stops it appearing.
 ---------------------------------------------------------------------------
 local Panel = {}
 ns.TeamIconPanel = Panel
-local WIDTH, KEY = 320, "teamIconPanel"
+local WIDTH, KEY, VISIBLE = 320, "teamIconPanel", 6
 local f
-
-local function Apply(fn, ...)
-  local ok, why = fn(...)
-  if not ok then ns.Util.Say(ns.TeamIcons.WhyText(why)) end
-end
-
-local function Button(key, onClick)
-  local b = Kit.Button(f, ns.Locale:Get(key), 1, nil, { onClick = onClick })
-  ns.Localization.Bind(b, key)
-  return b
-end
+local items, units = {}, {}
 
 local function Build()
   if f then return f end
+  local W = ns.TeamIcons
   f = CreateFrame("Frame", "HighgroundTeamIconPanel", UIParent, "BackdropTemplate")
   Panel.frame = f
   f:SetFrameStrata("MEDIUM")
@@ -50,45 +43,60 @@ local function Build()
   f.text = Theme.Text(f, "body", "textMuted")
   f.text:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -gap); f.text:SetPoint("RIGHT", -md, 0)
   f.text:SetJustifyH("LEFT"); f.text:SetWordWrap(true)
-  ns.Localization.Bind(f.text, "highground.teamicons.give_everyone_in_your_group_an_icon.6a3a62")
-  local third = (WIDTH - md * 2 - gap * 2) / 3
-  f.class = Button("highground.teamicons.class_icons.cbf1ae", function() Apply(Core.SetTeamIconRule, "class") end)
-  f.role = Button("highground.teamicons.role_icons.3a8deb", function() Apply(Core.SetTeamIconRule, "role") end)
-  f.remove = Button("highground.teamicons.remove_all.4100ef", function() Apply(Core.ClearTeamIcons) end)
-  for i, b in ipairs({ f.class, f.role, f.remove }) do
-    b:SetWidth(third)
-    b:SetPoint("TOPLEFT", f.text, "BOTTOMLEFT", (i - 1) * (third + gap), -md)
-  end
+  ns.Localization.Bind(f.text, "highground.teamicons.give_teammates_a_special_icon_to_find.11fcbd")
+  f.area = Kit.ScrollArea(f)
+  f.area:SetPoint("TOPLEFT", f.text, "BOTTOMLEFT", 0, -md); f.area:SetPoint("RIGHT", -md, 0)
+  f.list = Kit.VirtualList(f.area, { rowHeight = W.ROW, gap = W.GAP, inset = 2, max = 40,
+    create = function(body)
+      return W.MemberRow(body, W.ROW, W.BADGE, function(self)
+        if self.item and not Core.TeamIconLock() then
+          W.OpenPicker({ key = self.item.key, unit = self.item.unit, name = self.item.name }, self, true)
+        end
+      end)
+    end,
+    render = function(row, item)
+      W.PaintRow(row, item, Core.TeamIconsResolved())
+      if Core.TeamIconLock() then row:Disable() else row:Enable() end
+    end })
+  f.remove = Kit.Button(f, ns.Locale:Get("highground.teamicons.remove_all.4100ef"), 120, nil,
+    { onClick = function()
+      local ok, why = Core.ClearTeamIcons()
+      if not ok then ns.Util.Say(W.WhyText(why)) end
+    end })
+  ns.Localization.Bind(f.remove, "highground.teamicons.remove_all.4100ef")
+  f.remove:SetPoint("TOPLEFT", f.area, "BOTTOMLEFT", 0, -md)
   f.status = Theme.Text(f, "body", "textMuted")
-  f.status:SetPoint("TOPLEFT", f.class, "BOTTOMLEFT", 0, -gap); f.status:SetPoint("RIGHT", -md, 0)
+  f.status:SetPoint("TOPLEFT", f.remove, "BOTTOMLEFT", 0, -gap); f.status:SetPoint("RIGHT", -md, 0)
   f.status:SetJustifyH("LEFT"); f.status:SetWordWrap(true)
-  f.plates = ns.TeamIcons.PlatesNotice(f)
-  f.plates:SetPoint("TOPLEFT", f.status, "BOTTOMLEFT", 0, -Theme.Space("md"))
-  f.plates:SetPoint("TOPRIGHT", f.status, "BOTTOMRIGHT", 0, -Theme.Space("md"))
+  f.plates = W.PlatesNotice(f)
+  f.plates:SetPoint("TOPLEFT", f.status, "BOTTOMLEFT", 0, -md)
+  f.plates:SetPoint("TOPRIGHT", f.status, "BOTTOMRIGHT", 0, -md)
   f:SetWidth(WIDTH)
   Kit.PlaceWindow(f, KEY, { "TOP", "TOP", 0, -140 })
   return f
 end
 
--- Buttons follow who may change icons; the line under them says what is on.
+-- Rows follow the group and who may change icons; the line under them
+-- says why you can't.
 function Panel.Refresh()
   if not (f and f:IsShown()) then return end
-  local lock, rule = Core.TeamIconLock(), Core.TeamIconRule()
-  f.class:SetEnabled(not lock); f.role:SetEnabled(not lock)
-  f.remove:SetEnabled(not lock and (rule ~= nil or next(Core.TeamIconMarks()) ~= nil))
-  Kit.Paint(f.class, rule == "class" and "selected" or "surface")
-  Kit.Paint(f.role, rule == "role" and "selected" or "surface")
-  if lock then
-    f.status:SetText(Core.TeamIconLockText(lock))
-  elseif rule then
-    f.status:SetText(ns.Locale:Format("highground.display.automatic_team_icons_rule.2fa1da", { rule = Core.TeamIconRuleName(rule) }))
-  else
-    f.status:SetText(ns.Locale:Get("highground.display.automatic_team_icons_off.547723"))
-  end
+  local W = ns.TeamIcons
+  local lock = Core.TeamIconLock()
+  W.Members(items, units)
+  local shown = math.max(1, math.min(#items, VISIBLE))
+  f.area:SetHeight(shown * (W.ROW + W.GAP))
+  f.list:SetItems(items)
+  f.list:Render()
+  f.remove:SetEnabled(not lock and next(Core.TeamIconMarks()) ~= nil)
+  f.status:SetText(lock and Core.TeamIconLockText(lock) or "")
+  f.status:SetShown(lock ~= nil)
+  if lock then ns.TeamIconPicker.Hide() end
+  local md, gap = Theme.Space("md"), Theme.Space("xs")
   local plates = f.plates.Update()
-  f:SetHeight(math.ceil(Theme.Space("md") * 2 + f.title:GetStringHeight() + f.text:GetStringHeight()
-    + f.class:GetHeight() + f.status:GetStringHeight() + Theme.Space("xs") * 2 + Theme.Space("md")
-    + (plates > 0 and plates + Theme.Space("md") or 0)))
+  f:SetHeight(math.ceil(md * 2 + f.title:GetStringHeight() + gap + f.text:GetStringHeight() + md
+    + f.area:GetHeight() + md + f.remove:GetHeight()
+    + (lock and gap + f.status:GetStringHeight() or 0)
+    + (plates > 0 and plates + md or 0)))
 end
 
 function Panel.Show()

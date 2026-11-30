@@ -20,6 +20,7 @@ local onPlate = {} -- [nameplate] = its badge
 local SIZE, LIFT, LIFT_CAPPING = 28, 6, 24 -- lifts as the healer cross
 local CLASS_INSET = 0.86 -- a class icon fits inside the ring
 local FRAME_SCALE = 0.6
+local STRANGER_SCALE = 0.75 -- strangers' automatic icons, beside your group's
 local EMPTY = {}
 
 function Core.MakeTeamIcon(parent, size)
@@ -35,7 +36,8 @@ function Core.MakeTeamIcon(parent, size)
   return b
 end
 
--- Draw an icon with its outline colour on a badge.
+-- Draw an icon with its outline colour on a badge; without a colour (a
+-- stranger's automatic icon) the outline hides.
 function Core.PaintTeamIcon(b, icon, color)
   if b.iconID ~= icon then
     b.iconID = icon
@@ -53,7 +55,15 @@ function Core.PaintTeamIcon(b, icon, color)
       Kit.ClassIcon(b.icon, icon)
     end
   end
-  Theme.Tint(b.ring, Core.TeamIconColor(color))
+  b.ring:SetShown(color ~= nil)
+  if color then Theme.Tint(b.ring, Core.TeamIconColor(color)) end
+end
+
+-- A live badge's icon, outline and size: strangers' icons are smaller.
+local function Paint(b, mark, scale)
+  Core.PaintTeamIcon(b, mark.icon, mark.color)
+  scale = (scale or 1) * (mark.stranger and STRANGER_SCALE or 1)
+  if b:GetScale() ~= scale then b:SetScale(scale) end
 end
 
 local function HideBadge(b)
@@ -113,7 +123,7 @@ local function UpdatePlates(marks, on)
       Core.teamIconPlates[used + 1] = b
       if Place(b, plate) then
         used = used + 1
-        Core.PaintTeamIcon(b, mark.icon, mark.color)
+        Paint(b, mark)
         b:Show()
         onPlate[plate] = b
       end
@@ -160,7 +170,6 @@ local function UpdateFrame(name, marks)
   if not mark then return HideBadge(b) end
   if not b then
     b = Core.MakeTeamIcon()
-    b:SetScale(FRAME_SCALE)
     Core.teamIconFrames[name] = b
   end
   if b.anchor ~= frame then
@@ -169,7 +178,7 @@ local function UpdateFrame(name, marks)
     Core.LayOverFrame(b, frame)
     b.anchor = frame
   end
-  Core.PaintTeamIcon(b, mark.icon, mark.color)
+  Paint(b, mark, FRAME_SCALE)
   b:Show()
 end
 

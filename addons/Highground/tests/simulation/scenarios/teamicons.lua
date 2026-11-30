@@ -28,6 +28,7 @@ local function party(sim, leader)
   local frame = sim.env.CreateFrame("Button", "CompactPartyFrameMember2", sim.env.UIParent)
   frame.unit = "party1"
   frame:SetFrameStrata("LOW"); frame:SetFrameLevel(5)
+  sim:event("GROUP_ROSTER_UPDATE") -- the party formed: your own group
   return units, frame
 end
 
@@ -48,6 +49,7 @@ test("The group leader gives teammates icons; the same icon gets its own outline
   local sim = new("retail", nil, forever)
   local C = sim.ns.Core
   local _, frame = party(sim)
+  sim.env.HighgroundDB.teamIconAuto = false -- the leader's icons alone
   -- Badges find teammates' plates from their group tokens, without reading
   -- a nameplate's identity: WoW Forever keeps some of it secret.
   for _, name in ipairs({ "UnitIsFriend", "UnitIsPlayer" }) do
@@ -81,11 +83,11 @@ test("The group leader gives teammates icons; the same icon gets its own outline
   equal(marks[C.CanonUnit("party1")].color, 1, "the first keeps the first colour")
   equal(marks[C.CanonUnit("party2")].color, 2, "the second gets the next")
   equal(badgeOn(C, sim.plates.nameplate6).ring.wbToken, "teamIcon2", "drawn in that colour")
-  assert(C.SetTeamIcon("party2", "PRIEST"), "a class icon")
-  equal(marks[C.CanonUnit("party2")].color, 1, "the only priest icon: the first colour again")
-  assert(badgeOn(C, sim.plates.nameplate6).icon.texture ~= C.TEAM_ICON_SHEET, "class icons come from the game")
+  equal(select(2, C.SetTeamIcon("party2", "PRIEST")), "icon", "class icons are only automatic")
+  assert(C.SetTeamIcon("party2", "caller"), "another icon")
+  equal(marks[C.CanonUnit("party2")].color, 1, "the only caller: the first colour again")
   frame.unit = "party2"; sim:advance(1.1)
-  equal(C.teamIconFrames.CompactPartyFrameMember2.iconID, "PRIEST", "a frame moved to another member follows within a second")
+  equal(C.teamIconFrames.CompactPartyFrameMember2.iconID, "caller", "a frame moved to another member follows within a second")
   frame.unit = "party1"; sim:advance(1.1)
 
   equal(select(2, C.SetTeamIcon("party1", "nothing")), "icon", "an unknown icon is refused")
@@ -131,6 +133,7 @@ test("In a match a team icon replaces the green healer cross, in the cross's pla
   local sim = new("retail")
   local C = sim.ns.Core
   local units, frame = party(sim)
+  sim.env.HighgroundDB.teamIconAuto = false -- no automatic Healer icon yet
   units.party2.role = "HEALER"
   frame.unit = "party2"
   local plate = sim.plates.nameplate6
@@ -145,7 +148,7 @@ test("In a match a team icon replaces the green healer cross, in the cross's pla
   local where = { at(mark) }
 
   -- The leader's icons, sent before the match.
-  C.ReplaceTeamIcons(C.TeamKey("player"), nil, { [C.CanonUnit("party2")] = { icon = "squadA", color = 1, t = 0 } })
+  C.ReplaceTeamIcons(C.TeamKey("player"), { [C.CanonUnit("party2")] = { icon = "squadA", color = 1, t = 0 } })
   sim:advance(0.3)
   local badge = badgeOn(C, plate)
   assert(badge, "the healer's icon shows")
@@ -178,6 +181,65 @@ test("In a match a team icon replaces the green healer cross, in the cross's pla
   sim.env.HighgroundDB.teamIcons = false; sim:advance(1.1)
   equal(#shown(C.teamIconPlates) + #shown(C.teamIconFrames), 0, "Team icons off hides them all")
   assert(cross(C.frameHealerMarks, frame), "the frame's cross returns too")
+
+  -- Automatic role icons: your group's healer gets the Healer icon there.
+  sim.env.HighgroundDB.teamIcons = nil
+  C.ReplaceTeamIcons(C.TeamKey("player"), {})
+  sim:command("icons auto on"); sim:advance(1.1)
+  badge = badgeOn(C, plate)
+  equal(badge and badge.iconID, "healer", "the automatic Healer icon")
+  assert(badge.ring:IsShown(), "with an outline: a member of your group")
+  assert(not cross(C.healerMarks, plate), "in place of the cross")
+  sim:assertHealthy()
+end)
+
+-- A battleground's raid: your party (Brann, a warrior tank, and Lunara, a
+-- priest) and two strangers: Vex, a rogue, and Orin, a priest who heals.
+local function battleground(sim, units)
+  units.party1.role = "TANK"
+  sim:join()
+  sim.raid, sim.members = true, 5
+  sim.env.IsInRaid = function() return true end
+  sim.units.raid1, sim.units.raid2, sim.units.raid3 = sim.units.player, units.party1, units.party2
+  sim.units.raid4 = { name = "Vex", classID = 4, guid = "Player-1-04" }
+  sim.units.raid5 = { name = "Orin", classID = 5, role = "HEALER", guid = "Player-1-05" }
+  sim.units.nameplate7, sim.units.nameplate8 = sim.units.raid4, sim.units.raid5
+  sim.plates.nameplate7 = sim.env.CreateFrame("Frame", nil, sim.env.UIParent)
+  sim.plates.nameplate8 = sim.env.CreateFrame("Frame", nil, sim.env.UIParent)
+  sim:event("GROUP_ROSTER_UPDATE")
+  sim:advance(1.1)
+  return units
+end
+
+test("In a battleground, strangers get smaller automatic icons without an outline; their healers keep the cross", function()
+  local sim = new("retail")
+  local C = sim.ns.Core
+  local units = party(sim)
+  assert(C.SetTeamIcon("party2", "caller"), "the leader's icon, set before the match")
+  battleground(sim, units)
+  local icons = C.TeamIconsResolved()
+  local brann, lunara, vex, orin = C.CanonUnit("raid2"), C.CanonUnit("raid3"), C.CanonUnit("raid4"), C.CanonUnit("raid5")
+  equal(icons[brann].icon, "tank", "your group: role icons")
+  assert(icons[brann].color and not icons[brann].stranger, "with an outline colour")
+  equal(icons[lunara].icon, "caller", "the leader's icon wins over the role in a match")
+  equal(icons[vex].icon, "melee", "a stranger gets their role icon too")
+  assert(icons[vex].stranger and icons[vex].color == nil, "as a stranger, without an outline colour")
+  equal(icons[orin], nil, "a stranger who heals gets no icon")
+  local badge = badgeOn(C, sim.plates.nameplate7)
+  assert(badge and not badge.ring:IsShown(), "the stranger's badge has no outline")
+  assert(badge:GetScale() < badgeOn(C, sim.plates.nameplate5):GetScale(), "and is smaller than your group's")
+  local crossed
+  for _, m in ipairs(C.healerMarks) do if m:IsShown() and m.anchor == sim.plates.nameplate8 then crossed = true end end
+  assert(crossed, "the stranger healer keeps the green cross")
+
+  sim:command("icons everyone off"); sim:advance(1.1)
+  assert(last(sim):find("Icons for the whole battleground team: OFF", 1, true), "/hg icons everyone off says so")
+  equal(C.TeamIconsResolved()[vex], nil, "strangers lose their icons")
+  equal(C.TeamIconsResolved()[brann].icon, "tank", "your group keeps theirs")
+  assert(not badgeOn(C, sim.plates.nameplate7), "and the stranger's badge goes")
+  sim:command("icons auto off"); sim:advance(1.1)
+  equal(C.TeamIconsResolved()[brann], nil, "Automatic role icons off: no automatic icons")
+  equal(C.TeamIconsResolved()[lunara].icon, "caller", "the leader's icons stay")
   sim:assertHealthy()
 end)
 
@@ -199,11 +261,13 @@ test("/hg icon, the picker and the Team icons window set the same icons", functi
   sim.units.mouseover = sim.units.party1
   sim.env.Highground_TeamIcon()
   assert(W.PickerShown(), "the key opens the picker for the member under the mouse")
-  local mage
-  for _, b in ipairs(sim.ns.TeamIconPicker.frame.buttons) do if b.icon == "MAGE" then mage = b end end
-  assert(mage, "class icons are offered")
-  mage:Click()
-  equal(C.TeamIconMarks()[C.CanonUnit("party1")].icon, "MAGE", "a click sets it")
+  local caller
+  for _, b in ipairs(sim.ns.TeamIconPicker.frame.buttons) do
+    assert(C.TeamIconCell(b.icon), "no class icons: those are only automatic")
+    if b.icon == "caller" then caller = b end
+  end
+  caller:Click()
+  equal(C.TeamIconMarks()[C.CanonUnit("party1")].icon, "caller", "a click sets it")
   assert(not W.PickerShown(), "and closes the picker")
 
   sim:command("icons")
@@ -215,8 +279,12 @@ test("/hg icon, the picker and the Team icons window set the same icons", functi
   brann:Click()
   assert(W.PickerShown(), "a row opens the picker")
   sim.ns.TeamIconPicker.frame.none:Click()
-  equal(C.TeamIconMarks()[C.CanonUnit("party1")], nil, "No icon clears it")
-  assert(not brann.badge:IsShown(), "the open window follows")
+  equal(C.TeamIconMarks()[C.CanonUnit("party1")].icon, "none", "No icon hides it")
+  assert(not brann.badge:IsShown(), "even the automatic one: the open window follows")
+  brann:Click()
+  sim.ns.TeamIconPicker.frame.automatic:Click()
+  equal(C.TeamIconMarks()[C.CanonUnit("party1")], nil, "Automatic clears the leader's icon")
+  assert(brann.note:GetText():find("automatic", 1, true), "and the row shows the automatic icon")
 
   sim:command("icons clear")
   equal(next(C.TeamIconMarks()), nil, "/hg icons clear clears every icon")
@@ -233,12 +301,20 @@ test("/hg icons test shows sample teammates without saving their icons", functio
   local W = sim.ns.TeamIcons
   sim:command("icons test")
   assert(W.IsSample(), "the sample opens without a group")
-  equal(#W.items, 6, "six sample teammates")
+  equal(#W.items, 7, "seven sample teammates")
   local rows = shown(W.win.list.rows)
-  rows[6]:Click()
+  rows[4]:Click()
   sim.ns.TeamIconPicker.frame.buttons[1]:Click()
-  assert(W.sampleMarks[rows[6].item.key], "a sample row takes an icon")
-  equal(W.sampleMarks["sample:Thornik"].color, 2, "the second healer has the second colour")
+  assert(W.sampleMarks[rows[4].item.key], "a sample row takes an icon")
+  equal(W.sampleMarks["sample:Mirra"].color, 2, "the second healer has the second colour")
+  W.sampleMarks[rows[4].item.key] = nil; W.Refresh()
+  equal(W.Icons()["sample:Thornik"].icon, "SHAMAN", "an unknown spec shows the class icon")
+  local vex = W.Icons()["sample:Vex"]
+  assert(vex.icon == "melee" and vex.stranger, "a player outside your group gets a stranger's icon")
+  assert(rows[7].note:GetText():find("outside your group", 1, true), "and the row says so")
+  W.win.everyone:Click()
+  equal(W.Icons()["sample:Vex"], nil, "the sample's switches change the sample")
+  equal(sim.ns.Core.On("teamIconStrangers"), true, "not your settings")
   equal(next(sim.ns.Scope.Saved("teamIcons", "social").marks or {}), nil, "nothing is saved")
   sim:command("icons test")
   assert(not W.win:IsShown(), "running it again stops the sample")

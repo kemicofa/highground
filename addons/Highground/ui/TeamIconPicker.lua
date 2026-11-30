@@ -2,11 +2,11 @@ local _, ns = ...
 local Core, Kit, Theme = ns.Core, ns.Kit, ns.Theme
 
 ---------------------------------------------------------------------------
--- Team icon picker: class, role and other icons, then No icon, Automatic
--- and Cancel. One at a time, beside a Team icons row or at the cursor
--- (ui/TeamIcons.lua). It only reports the choice: an icon, "none" (no icon
--- even with an automatic rule) or nil (back to the automatic icon, or no
--- icon without a rule).
+-- Team icon picker: role and other icons (the quick panel shows only the
+-- others), then No icon, Automatic and Cancel. One at a time, beside a
+-- Team icons row or at the cursor (ui/TeamIcons.lua). It only reports the
+-- choice: an icon, "none" (no icon, not even an automatic one) or nil
+-- (back to the automatic icon). Class icons are only automatic.
 ---------------------------------------------------------------------------
 local Picker = {}
 ns.TeamIconPicker = Picker
@@ -40,9 +40,8 @@ local function IconButton(parent)
 end
 
 local SECTIONS = {
-  { title = "highground.teamicons.class.41ff35", icons = function() return Core.TeamIconClasses() end },
-  { title = "highground.teamicons.role.c3f104", icons = function() return Core.TEAM_ICON_ROLES end },
-  { title = "highground.teamicons.other.6e6a6f", icons = function() return Core.TEAM_ICON_OTHERS end },
+  { title = "highground.teamicons.role.c3f104", icons = Core.TEAM_ICON_ROLES, role = true },
+  { title = "highground.teamicons.other.6e6a6f", icons = Core.TEAM_ICON_OTHERS },
 }
 
 local function Button(key, width, onClick)
@@ -68,45 +67,65 @@ local function Build()
   P.title:SetPoint("TOPLEFT", md, -md)
   P.title:SetPoint("RIGHT", -md, 0)
   P.title:SetJustifyH("LEFT")
-  P.buttons = {}
-  local y = -md - 20
+  P.buttons, P.sections = {}, {}
   for _, section in ipairs(SECTIONS) do
     local caption = Kit.Caption(P, ns.Locale:Get(section.title))
     Kit.OnLocale(caption, function(fs) fs:SetText(ns.Text.Upper(ns.Locale:Get(section.title))) end)
-    caption:SetPoint("TOPLEFT", md, y)
-    y = y - 16
-    local icons = section.icons()
-    for i, icon in ipairs(icons) do
+    local group = { caption = caption, buttons = {}, rows = math.ceil(#section.icons / COLUMNS), role = section.role }
+    for _, icon in ipairs(section.icons) do
       local b = IconButton(P)
       b.icon = icon
       Core.PaintTeamIcon(b.badge, icon, 1)
-      local col, row = (i - 1) % COLUMNS, math.floor((i - 1) / COLUMNS)
-      b:SetPoint("TOPLEFT", md + col * (CELL + PAD), y - row * (CELL + PAD))
+      group.buttons[#group.buttons + 1] = b
       P.buttons[#P.buttons + 1] = b
     end
-    y = y - math.ceil(#icons / COLUMNS) * (CELL + PAD) - Theme.Space("xs")
+    P.sections[#P.sections + 1] = group
   end
+  P.inner = inner
   local third = (inner - PAD * 2) / 3
-  P.none = Button("highground.teamicons.no_icon.95553b", third, function() Choose(P.auto and "none" or nil) end)
-  P.none:SetPoint("TOPLEFT", md, y - Theme.Space("xs"))
+  P.none = Button("highground.teamicons.no_icon.95553b", third, function() Choose("none") end)
   P.automatic = Button("highground.teamicons.automatic.ac9041", third, function() Choose(nil) end)
   P.automatic:SetPoint("LEFT", P.none, "RIGHT", PAD, 0)
   P.cancel = Button("highground.teamicons.cancel.77dfd2", third, function() P.onPick = nil; P:Hide() end)
   P.cancel:SetPoint("LEFT", P.automatic, "RIGHT", PAD, 0)
-  P:SetSize(inner + md * 2, -y + Theme.Space("xs") + P.none:GetHeight() + md)
   P:SetScript("OnHide", function() P.onPick = nil end)
   return P
 end
 
--- Open for a teammate: name, their current icon, whether an automatic
--- rule is on (enables Automatic), and onPick(choice). Beside anchor, or
--- at the cursor without one.
-function Picker.Open(name, current, auto, onPick, anchor)
+-- Lay out the sections on show: all, or the others alone.
+local function Layout(p, others)
+  local md = Theme.Space("md")
+  local y = -md - 20
+  for _, group in ipairs(p.sections) do
+    local show = not (others and group.role)
+    group.caption:SetShown(show)
+    for _, b in ipairs(group.buttons) do b:SetShown(show) end
+    if show then
+      group.caption:ClearAllPoints()
+      group.caption:SetPoint("TOPLEFT", md, y)
+      y = y - 16
+      for i, b in ipairs(group.buttons) do
+        local col, row = (i - 1) % COLUMNS, math.floor((i - 1) / COLUMNS)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", md + col * (CELL + PAD), y - row * (CELL + PAD))
+      end
+      y = y - group.rows * (CELL + PAD) - Theme.Space("xs")
+    end
+  end
+  p.none:ClearAllPoints()
+  p.none:SetPoint("TOPLEFT", md, y - Theme.Space("xs"))
+  p:SetSize(p.inner + md * 2, -y + Theme.Space("xs") + p.none:GetHeight() + md)
+end
+
+-- Open for a teammate: name, their current icon from the leader, and
+-- onPick(choice). Beside anchor, or at the cursor without one. others:
+-- only the special icons, for the quick panel.
+function Picker.Open(name, current, onPick, anchor, others)
   local p = Build()
-  p.onPick, p.auto = onPick, auto and true or false
+  p.onPick = onPick
   p.title:SetText(name or "")
+  Layout(p, others)
   for _, b in ipairs(p.buttons) do b.selected:SetShown(current ~= nil and current == b.icon) end
-  p.automatic:SetEnabled(p.auto)
   p:ClearAllPoints()
   if anchor then
     p:SetPoint("TOPLEFT", anchor, "TOPRIGHT", Theme.Space("sm"), 0)

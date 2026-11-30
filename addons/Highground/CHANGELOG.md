@@ -2,9 +2,11 @@
 
 Release versions match both addon TOC files. The latest version is listed first.
 
-## Unreleased
+## [3.5.0] - 2026-11-30
 
+- Restart the game after updating: 3.5.0 adds a new addon file, so `/reload` is not enough.
 - Battlegrounds: **Enemy list** in **Battlegrounds → Appearance** replaces **Enemies shown** and is chosen per battleground size: **All enemies, fixed order**, **All enemies, best first** or **Top targets** with how many to show, for example the 10 best targets in Epic battlegrounds. A list shorter than the team now always shows the best targets, best first; before, it showed the first enemies by name, whoever they were. The header reads **Top 10/40** while the list is cut, and rows still change places out of combat only. **Reorder enemy rows by priority** moved from **Target behavior** into this choice, and **Reset target tuning** keeps it. Also `/hg rows all|best|N`; the cogwheel offers **Show the top 5** and **Show the top 10**.
+- Battlegrounds: team icons above teammates' nameplates could fail to show. Highground now finds each teammate's nameplate through your group. Team icons and green healer crosses on raid and party frames no longer show on top of the world map or other windows covering those frames.
 
 ## [3.4.0] - 2026-11-30
 

@@ -1,4 +1,4 @@
-<!-- Highground 3.5.0 -->
+<!-- Highground 3.6.0 -->
 <!-- CurseForge project text. Update for every release; the build checks the version marker and summary length. -->
 
 # CurseForge description
@@ -25,7 +25,7 @@ Highground is a PvP addon for World of Warcraft Retail, WoW Forever and Cataclys
 ### ⚔️ Battlegrounds
 
 - **Enemy list:** all enemies or just the top targets, with kill priority and spec, which you can tag when the game hides it. Left-click to target, right-click to focus.
-- **Target, healer and team markers:** a sight over your recommended target, crosses over healers, and icons your group leader gives teammates.
+- **Target, healer and team markers:** a sight over your recommended target, crosses over healers, and role icons on teammates or icons your group leader picks.
 - **Objective timers:** graveyard waves, base capture countdowns and a win forecast; shift-click one to share it in chat.
 - **Flag carriers and map intel:** carrier health and debuffs, plus where enemies were last seen as circles on the map, shared with teammates.
 - **Quick callouts and history:** one-click calls to battleground chat, and saved results for every match.

@@ -16,7 +16,8 @@ ns.OptionsConfig = {
     appearance = ns.Localization.Define({ name = ns.Locale:Get("highground.hub.shared_appearance.78b3c9"), order = -0.5, stepper = false, hint = ns.Locale:Get("shared.options.theme_accessibility_and_shared_styling_affect_all.c32447") }, { name = "highground.hub.shared_appearance.78b3c9", hint = "shared.options.theme_accessibility_and_shared_styling_affect_all.c32447" }),
   },
   behavior = {},
-  -- Groups sort by their order on the General page.
+  -- Groups sort by their order on the General page. A switch is on until
+  -- turned off, unless it says off = true: then it is off until turned on.
   features = {
     ns.Localization.Define({ group = "Layout and sound", order = 1 }, { groupLabel = "shared.labels.layout_and_sound.c08724" }),
     ns.Localization.Define({ key = "minimap", label = ns.Locale:Get("preferences.minimap"), desc = ns.Locale:Get("preferences.minimap.description") }, { label = "preferences.minimap", desc = "preferences.minimap.description" }),
@@ -24,6 +25,7 @@ ns.OptionsConfig = {
   },
   weights = {},
   points = {},
+  offByDefault = {}, -- [key] = true for features with off = true
 }
 
 -- A feature's settings: pages and point aliases by key; behavior, weights
@@ -47,6 +49,7 @@ function ns.OptionsAdd(part)
     end
     for j, row in ipairs(block) do
       row.module = part.module
+      if row.key and row.off then C.offByDefault[row.key] = true end
       if ns.Modules and row.key then ns.Modules.featureOwners[row.key] = part.module end
       table.insert(C.features, at + j - 1, row)
     end

@@ -8,7 +8,8 @@ local Read, Call = ns.Util.read, ns.Util.call
 -- is on: Tank, Healer, Melee or Caster from what this client knows (the
 -- group role, team healers in core/HealerTags.lua, a known spec, else the
 -- class when all its damage specs are melee or all ranged), else the class
--- icon; nobody gets one outside a group. In a battleground, players outside
+-- icon; nobody gets one outside a group, nor in dungeons and raids unless
+-- "Automatic icons in dungeons and raids" is on. In a battleground, players outside
 -- your own group are strangers: they get automatic icons only with "Icons
 -- for the whole battleground team", drawn smaller and without an outline,
 -- and a stranger who heals keeps the green cross instead
@@ -70,10 +71,7 @@ local function AutoIcon(unit, key)
   return RoleIcon(unit, key, class) or class and Core.ValidTeamIcon(class) and class or nil
 end
 
-local function InMatch()
-  local _, kind = Call(IsInInstance)
-  return kind == "pvp" or kind == "arena"
-end
+local PVE = { party = true, raid = true, scenario = true }
 
 local function ByKey(a, b) return a.key < b.key end
 
@@ -144,13 +142,14 @@ function Core.TeamIconsResolved()
   dirty = false
   wipe(tokens)
   if not Core.db then wipe(resolved); return resolved end
-  local home, match = Core.TeamIconHome(), InMatch()
+  local _, kind = Call(IsInInstance)
+  local home, match = Core.TeamIconHome(), kind == "pvp" or kind == "arena"
   -- Your own group only: not a battleground's or a dungeon finder's.
   local own = not match and Read(IsInGroup, LE_PARTY_CATEGORY_HOME) == true
     and not (LE_PARTY_CATEGORY_INSTANCE and Read(IsInGroup, LE_PARTY_CATEGORY_INSTANCE) == true)
   if own then wipe(home) end
   Core.TeamUnits(units)
-  local autoOn = #units > 1 and Core.On("teamIconAuto")
+  local autoOn = #units > 1 and Core.On("teamIconAuto") and (not PVE[kind] or Core.On("teamIconPvE"))
   local everyone = autoOn and Core.On("teamIconStrangers")
   -- As ui/HealerMarks.lua decides whether teammates' crosses show.
   local crosses = Core.active and not Core.guidedTest and Core.On("healerMarks")

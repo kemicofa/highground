@@ -84,10 +84,10 @@ function Options.FeaturePage(key, owner, fill)
       for _, item in ipairs(items) do
         local cb, def = item.frame, item.option
         if def then
-          cb:SetChecked(Core.db[def.key] ~= false, true)
+          cb:SetChecked(Core.On(def.key), true)
           local parent, enabled = def.parent, ns.Modules.FeatureEnabled(def.key)
           while parent do
-            if Core.db[parent] == false then enabled = false end
+            if not Core.On(parent) then enabled = false end
             parent = byKey[parent] and byKey[parent].parent
           end
           cb:SetEnabled(enabled)

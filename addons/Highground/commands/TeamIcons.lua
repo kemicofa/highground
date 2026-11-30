@@ -41,6 +41,7 @@ end
 -- Your automatic icon switches (Battlegrounds > Settings > Targets).
 local SWITCHES = {
   auto = { key = "teamIconAuto", value = "highground.display.automatic_role_icons_value.9ec931", usage = "highground.display.use_hg_icons_auto_on_or_off.14f8a2" },
+  dungeons = { key = "teamIconPvE", value = "highground.display.automatic_icons_in_dungeons_and_raids_value.29e064", usage = "highground.display.use_hg_icons_dungeons_on_or_off.33be55" },
   everyone = { key = "teamIconStrangers", value = "highground.display.icons_for_the_whole_battleground_team_value.fa9157", usage = "highground.display.use_hg_icons_everyone_on_or_off.e84367" },
 }
 
@@ -56,7 +57,7 @@ local function Switch(name, value, say)
 end
 
 -- /hg icons: the Team icons window; test: its sample; clear: every icon
--- from the leader; auto on|off and everyone on|off: your automatic icon
+-- from the leader; auto, everyone and dungeons on|off: your automatic icon
 -- switches; panel: show or hide the quick panel (ui/TeamIconPanel.lua).
 function Commands.icons(arg, msg, say)
   if arg == "test" then
@@ -76,6 +77,8 @@ function Commands.icons(arg, msg, say)
     return Switch("auto", arg:match("^auto%s*(.-)%s*$") or "", say)
   elseif arg:match("^everyone") then
     return Switch("everyone", arg:match("^everyone%s*(.-)%s*$") or "", say)
+  elseif arg:match("^dungeons") then
+    return Switch("dungeons", arg:match("^dungeons%s*(.-)%s*$") or "", say)
   end
   ns.TeamIcons.Open()
 end

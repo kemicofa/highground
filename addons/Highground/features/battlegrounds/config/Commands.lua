@@ -111,6 +111,7 @@ C.Register("battlegrounds", "highground.modules.battlegrounds.2de13e", {
   C.Tool("icons", "battlegrounds.commands.open_team_icons_to_see_every_group.966421", "teamIcons", "battlegrounds.commands.open_team_icons.b1710e"),
   L("icons auto", "battlegrounds.commands.turn_automatic_role_icons_on_or_off.3f80dc", "battlegrounds-settings", "battlegrounds.commands.automatic_role_icons_switch.30f4ac", { usage = "on|off" }),
   L("icons everyone", "battlegrounds.commands.in_battlegrounds_give_players_outside_your_group.cd46fa", "battlegrounds-settings", "battlegrounds.commands.whole_battleground_team_switch.24a8e8", { usage = "on|off" }),
+  L("icons dungeons", "battlegrounds.commands.show_automatic_role_icons_in_dungeons_and.cc2573", "battlegrounds-settings", "battlegrounds.commands.automatic_icons_in_dungeons_and_raids_switch.0d2de0", { usage = "on|off" }),
   A("icons panel", "battlegrounds.commands.show_or_hide_the_team_icons_quick.6b023b", "battlegrounds.commands.toggle_the_quick_panel.e014d6"),
   A("icons clear", "battlegrounds.commands.clear_every_icon_the_group_leader_gave.2e0ed1", "battlegrounds.commands.clear_team_icons.d52437", ns.Localization.Define({ confirm = ns.Locale:Get("battlegrounds.commands.clear_every_team_icon.7b3333") }, { confirm = "battlegrounds.commands.clear_every_team_icon.7b3333" })),
   L("icons test", "battlegrounds.commands.start_or_stop_the_team_icons_sample.4b7bfa", "battlegrounds-previews", "battlegrounds.commands.team_icons_preview_controls.b8ce64"),

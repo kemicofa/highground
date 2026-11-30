@@ -4,7 +4,7 @@
 
 Highground is a World of Warcraft PvP addon for Retail, WoW Forever and Cataclysm Classic.
 
-- **Battlegrounds:** stable enemy rows with priority recommendations, optional priority sorting and suggested-target card, resurrection and capture timers, flag carriers, enemy positions on the map. Target recommendations are optional.
+- **Battlegrounds:** enemy list with priority recommendations, in fixed order, best first or as the top targets, and a suggested-target card, resurrection and capture timers, flag carriers, enemy positions on the map. Target recommendations are optional.
 - **Arena:** automatic opponent panels with target/focus clicks on Retail and Cataclysm Classic.
 - **Open world:** an optional list of nearby enemies.
 - **Bounties (alpha):** personal, guild, community and shared bounties, sighting alerts and a claims ledger. Optional suggestions identify recurring attackers against you and participating guildmates; enable **Bounty suggestions** in **Bounties → Settings**, then open them with `/hg bounty suggestions`.

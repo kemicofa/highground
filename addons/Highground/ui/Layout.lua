@@ -30,7 +30,7 @@ end
 function Core.TopDefault() return Core.FullTeam() >= 40 and 10 or 5 end
 
 -- count: the top targets shown (default: the current count, else the
--- size's default). Returns whether the list changed.
+-- size's default). Returns false for an unknown list or count.
 function Core.SetEnemyList(list, count)
   if list == "top" then
     count = tonumber(count) or (Core.TopTargets() and Core.db.rows or Core.TopDefault())

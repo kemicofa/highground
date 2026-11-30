@@ -86,7 +86,7 @@ test("priority sorting is optional, persists and defers secure rows in combat", 
   local again = new("cata", C.db, function(_, env) env.HighgroundCharDB = sim.env.HighgroundCharDB end)
   equal(again.ns.Core.O("prioritySort"), true, "explicit sorting choice survives reload")
   again.ns.Core.ResetTuning()
-  equal(again.ns.Core.O("prioritySort"), false, "reset restores stable ordering")
+  equal(again.ns.Core.O("prioritySort"), true, "resetting target tuning keeps the enemy list")
   sim:assertHealthy(); again:assertHealthy()
 end)
 
@@ -177,6 +177,53 @@ test("each size keeps its own enemy list and top targets stay best first", funct
   sim:leave()
   assert(CS.Select("bg40"))
   equal(C.EnemyList(), "top", "epic kept its list"); equal(C.db.rows, 10, "and its top ten")
+  sim:assertHealthy()
+end)
+
+test("the Appearance enemy list, the cogwheel and size previews show the same list", function()
+  local sim = new("cata")
+  local C, O, CS = sim.ns.Core, sim.ns.Options, sim.ns.CharacterSettings
+  sim.ns.Hub.Open("battlegrounds-appearance")
+  local page = O.byKey["battlegrounds-appearance"]
+  local count = page.topTargets
+  equal(page.enemyList:GetValue(), "fixed", "every enemy in place by default")
+  assert(count.off and not count.stepper.plus:IsEnabled(), "the count waits for Top targets")
+  page.enemyList:SetValue("top")
+  equal(C.db.rows, 5, "10v10 starts with the top five")
+  assert(not count.off and count.stepper.plus:IsEnabled(), "the count is usable")
+  count.stepper.plus:Click()
+  equal(C.db.rows, 6, "plus shows one more target")
+  for _ = 1, 5 do count.stepper.plus:Click() end
+  equal(C.db.rows, 9, "the count stops below the team")
+  equal(count.stepper.box:GetText(), "9", "and shows it")
+  count.reset:Click()
+  equal(C.db.rows, 5, "Default restores the size's count")
+  page.enemyList:SetValue("sorted")
+  equal(C.EnemyList(), "sorted", "best first"); assert(count.off, "the count waits again")
+
+  local labels = {}
+  for _, item in ipairs(sim.ns.PanelControls.Items("enemies")) do labels[item.text] = item end
+  assert(labels["Show the top 5"] and not labels["Show the top 10"], "10v10 offers only lists shorter than the team")
+  labels["Show the top 5"].run()
+  equal(C.EnemyList(), "top", "the cogwheel picks top targets"); equal(C.db.rows, 5, "five of them")
+  labels["Show all enemies"].run()
+  equal(C.EnemyList(), "sorted", "all enemies keeps the order choice")
+
+  assert(CS.Select("bg40"))
+  labels = {}
+  for _, item in ipairs(sim.ns.PanelControls.Items("enemies")) do labels[item.text] = item end
+  assert(labels["Show the top 10"], "epic offers the top ten")
+  labels["Show the top 10"].run()
+  assert(CS.TogglePreview())
+  sim:advance(1)
+  local shown = 0
+  for _, row in ipairs(C.rows) do if row:IsShown() then shown = shown + 1 end end
+  equal(shown, 10, "the epic preview lists the top ten")
+  assert(C.subtitle.text:find("Top 10/40", 1, true) == 1, "of its forty sample enemies: " .. C.subtitle.text)
+  for i = 2, 10 do
+    assert(C.rows[i - 1].entry.score >= C.rows[i].entry.score, "best first")
+  end
+  CS.StopPreview()
   sim:assertHealthy()
 end)
 

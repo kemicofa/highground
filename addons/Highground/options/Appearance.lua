@@ -277,9 +277,8 @@ page.opacity = Stepper("highground.appearance.background_opacity.f12e36", Core.B
   function() return Core.THEME.opacity.default end)
 Check("highground.appearance.frameless.d60b06", "highground.appearance.no_background_or_border_title_bars_hide.141944",
   Core.Frameless, Core.SetFrameless)
-elseif owner == "battlegrounds" then
-Stepper("highground.appearance.enemies_shown.f77aae", function() return Core.db.rows end,
-  function(value) Core.SetRows(value) end, 1, function(value) return tostring(value) end, function() return Core.MAX_ROWS end)
+elseif owner == "battlegrounds" and Options.EnemyListControls then -- nil until a restart adds its file
+  Options.EnemyListControls(page, { parent = P, x = CONTROL_X, Label = Label, Stepper = Stepper, Next = Next, refreshers = refreshers })
 elseif owner == "nearby" then
   local rows = Core.SettingDefs.option.nearbyRows -- -/+ stop at its limits; Default is its default
   page.nearbyRows = Stepper("highground.appearance.enemies_shown.f77aae", function() return Core.O("nearbyRows") end,

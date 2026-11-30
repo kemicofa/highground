@@ -193,6 +193,7 @@ options/AddonPages.lua
 options/General.lua
 options/SniperColors.lua
 options/AppearancePreview.lua
+options/EnemyList.lua
 options/Appearance.lua
 options/Scoring.lua
 options/Targeting.lua

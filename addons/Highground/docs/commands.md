@@ -94,7 +94,7 @@ Words in capitals are values; `a|b` means a choice. UI links open the relevant s
 | `/hg enemy opacity PCT` | Health bar opacity | Health bar opacity → `battlegrounds-appearance` |
 | `/hg enemy names PCT` | Unseen name brightness | Unseen name brightness → `battlegrounds-appearance` |
 | `/hg enemy hero on\|off` | Hero card | Hero card → `battlegrounds-appearance` |
-| `/hg rows N` | Set the number of enemies shown. | Choose enemy row count → `battlegrounds-appearance` |
+| `/hg rows all\|best\|N` | Show every enemy in fixed order (all), every enemy best first (best) or only the top N targets. | Enemy list → `battlegrounds-appearance` |
 | `/hg compact [on\|off]` | Toggle the slim one-line enemy layout. | Compact layout switch → `battlegrounds-settings` |
 | `/hg nameplates` | Show the game's nameplate settings that healer marks need. | Nameplate settings → `battlegrounds-settings` |
 | `/hg nameplates range YARDS` | Set how far away nameplates appear, in yards. | Nameplate range → `battlegrounds-settings` |

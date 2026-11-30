@@ -154,9 +154,13 @@ function Core.PanelWanted()
   return Core.PriorityOn() and (Core.testMode or Core.context ~= "world") or false
 end
 
--- Feature switches (config/Options.lua features): nil means on.
+-- Feature switches (config/Options.lua features): nil means on, except
+-- for switches marked off = true.
+local offByDefault = ns.OptionsConfig and ns.OptionsConfig.offByDefault or {}
 function Core.On(key)
-  return not (Core.db and Core.db[key] == false) and (not ns.Modules or ns.Modules.FeatureEnabled(key))
+  local value = Core.db and Core.db[key]
+  if value == nil and offByDefault[key] then return false end
+  return value ~= false and (not ns.Modules or ns.Modules.FeatureEnabled(key))
 end
 
 -- Share observations with teammates during a match. WoW Forever blocks

@@ -175,6 +175,25 @@ test("Automatic role icons: the role Highground knows, else the class; the leade
   sim:command("icons auto bogus")
   assert(sim.messages[#sim.messages]:find("/hg icons auto on", 1, true), "an unknown value is explained")
 
+  -- Dungeons and raids: Blizzard's raid frames show roles there already.
+  equal(C.On("teamIconPvE"), false, "Automatic icons in dungeons and raids starts off")
+  sim:command("icons auto on")
+  local inInstance = sim.env.IsInInstance
+  sim.env.IsInInstance = function() return true, "party" end
+  sim:event("PLAYER_ENTERING_WORLD", false, false)
+  equal(C.TeamIconsResolved()[lunara], nil, "so a dungeon shows no automatic icons")
+  local sylra = C.CanonUnit("party3")
+  C.MarkTeamIcon(C.TeamIconMarks(), sylra, "caller"); C.TeamIconsChanged()
+  equal(C.TeamIconsResolved()[sylra].icon, "caller", "the leader's icons still show")
+  sim:command("icons dungeons on")
+  assert(sim.messages[#sim.messages]:lower():find("automatic icons in dungeons and raids: on", 1, true), "/hg icons dungeons on says so")
+  assert(C.TeamIconsResolved()[lunara], "and brings them in")
+  sim:command("icons dungeons off")
+  sim:command("icons auto off")
+  C.MarkTeamIcon(C.TeamIconMarks(), sylra, nil)
+  sim.env.IsInInstance = inInstance
+  sim:event("PLAYER_ENTERING_WORLD", false, false)
+
   sim.env.IsInGroup = function() return false end
   sim.members = 1
   sim:event("GROUP_ROSTER_UPDATE")
@@ -190,6 +209,9 @@ test("Automatic role icons: the role Highground knows, else the class; the leade
   auto:Click()
   equal(C.On("teamIconAuto"), true, "and changes it")
   assert(W.win.everyone:IsEnabled(), "which enables the whole team")
+  equal(W.win.dungeons:GetChecked(), false, "dungeons and raids starts off in the window too")
+  W.win.dungeons:Click()
+  equal(C.On("teamIconPvE"), true, "and the window turns it on")
   assert(W.win.list.rows[1].note:GetText():find("automatic", 1, true), "rows say which icons are automatic")
   W.Close()
   sim:assertHealthy()

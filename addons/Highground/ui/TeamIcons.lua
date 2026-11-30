@@ -37,7 +37,7 @@ local function Samples()
 end
 
 -- Automatic icon switches: the sample's own, or your settings.
-local SWITCHES = { auto = "teamIconAuto", everyone = "teamIconStrangers" }
+local SWITCHES = { auto = "teamIconAuto", everyone = "teamIconStrangers", dungeons = "teamIconPvE" }
 local function Switch(name)
   if W.sample then return W.sampleSwitches[name] end
   return Core.On(SWITCHES[name])
@@ -170,7 +170,8 @@ function W.PlatesNotice(parent)
 end
 
 -- Turn an automatic icon switch on or off from the window: the same
--- setting as Battlegrounds > Settings > Targets and /hg icons auto|everyone.
+-- setting as Battlegrounds > Settings > Targets and
+-- /hg icons auto|everyone|dungeons.
 local function SetSwitch(name, on)
   if W.sample then
     W.sampleSwitches[name] = on
@@ -238,8 +239,12 @@ local function Build()
     onChange = function(_, on) SetSwitch("everyone", on) end })
   ns.Localization.Bind(w.everyone.label, "shared.battlegrounds.icons_for_the_whole_battleground_team.1567ad")
   w.everyone:SetPoint("TOPLEFT", w.auto, "BOTTOMLEFT", 20, 0)
+  w.dungeons = Kit.Toggle(w.content, ns.Locale:Get("shared.battlegrounds.automatic_icons_in_dungeons_and_raids.1a0aac"), { width = 340,
+    onChange = function(_, on) SetSwitch("dungeons", on) end })
+  ns.Localization.Bind(w.dungeons.label, "shared.battlegrounds.automatic_icons_in_dungeons_and_raids.1a0aac")
+  w.dungeons:SetPoint("TOPLEFT", w.everyone, "BOTTOMLEFT", 0, 0)
   w.area = Kit.ScrollArea(w.content)
-  w.area:SetPoint("TOPLEFT", w.everyone, "BOTTOMLEFT", -20, -Theme.Space("md")); w.area:SetPoint("BOTTOMRIGHT", 0, LIST_BOTTOM)
+  w.area:SetPoint("TOPLEFT", w.dungeons, "BOTTOMLEFT", -20, -Theme.Space("md")); w.area:SetPoint("BOTTOMRIGHT", 0, LIST_BOTTOM)
   w.list = Kit.VirtualList(w.area, { rowHeight = ROW, gap = GAP, inset = 2, max = 40,
     create = function(body)
       return W.MemberRow(body, ROW, BADGE, function(self)
@@ -301,6 +306,8 @@ function W.Refresh()
   w.auto:SetChecked(Switch("auto"), true)
   w.everyone:SetChecked(Switch("everyone"), true)
   w.everyone:SetEnabled(Switch("auto"))
+  w.dungeons:SetChecked(Switch("dungeons"), true)
+  w.dungeons:SetEnabled(Switch("auto"))
   w.clear:SetEnabled(not lock and next(HandMarks()) ~= nil)
   w.list:SetItems(items)
   w.list:Render()
@@ -313,7 +320,7 @@ function W.Open(sample)
   W.sample = sample and true or false
   if W.sample then
     W.samples, W.sampleMarks = Samples()
-    W.sampleSwitches = { auto = true, everyone = true }
+    W.sampleSwitches = { auto = true, everyone = true, dungeons = false }
   end
   Kit.Windows.Show(w)
   W.Refresh()

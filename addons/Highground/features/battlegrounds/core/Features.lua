@@ -16,6 +16,7 @@ EFFECTS.sniperAnimate = EFFECTS.sniperSkull
 -- Automatic team icons, and strangers' healers that keep the green cross.
 EFFECTS.teamIconAuto = function() if Core.TeamIconsChanged then Core.TeamIconsChanged() end end
 EFFECTS.teamIconStrangers = EFFECTS.teamIconAuto
+EFFECTS.teamIconPvE = EFFECTS.teamIconAuto
 EFFECTS.healerMarks = EFFECTS.teamIconAuto
 EFFECTS.quickCallsDestinations = EFFECTS.quickCalls
 EFFECTS.quickCallsRoutes = EFFECTS.quickCalls

@@ -60,10 +60,12 @@ function Core.PaintTeamIcon(b, icon, color)
 end
 
 -- A live badge's icon, outline and size: strangers' icons are smaller.
+-- Returns the scale, which offsets divide by to stay in screen points.
 local function Paint(b, mark, scale)
   Core.PaintTeamIcon(b, mark.icon, mark.color)
   scale = (scale or 1) * (mark.stranger and STRANGER_SCALE or 1)
   if b:GetScale() ~= scale then b:SetScale(scale) end
+  return scale
 end
 
 local function HideBadge(b)
@@ -75,11 +77,12 @@ end
 
 -- Where the healer cross would be: above the plate, higher over a capture
 -- bar (features/battlegrounds/ui/CapPlates.lua).
-local function Place(b, plate)
+local function Place(b, plate, scale)
   local lift = LIFT
   for _, bar in ipairs(Core.capPlates or EMPTY) do
     if bar.anchor == plate and bar:IsShown() then lift = LIFT_CAPPING; break end
   end
+  lift = lift / scale
   if b.anchor == plate and b.y == lift then return true end
   b:ClearAllPoints()
   if not pcall(b.SetPoint, b, "BOTTOM", plate, "TOP", 0, lift) then
@@ -121,9 +124,8 @@ local function UpdatePlates(marks, on)
     local b = plate and (Core.teamIconPlates[used + 1] or Core.MakeTeamIcon())
     if b then
       Core.teamIconPlates[used + 1] = b
-      if Place(b, plate) then
+      if Place(b, plate, Paint(b, mark)) then
         used = used + 1
-        Paint(b, mark)
         b:Show()
         onPlate[plate] = b
       end
@@ -151,12 +153,12 @@ local function Frame(name)
   return _G[name]
 end
 
-local function Anchor(b, name, frame)
+local function Anchor(b, name, frame, scale)
+  local inset = 4 / scale
   if PARTY[name] then
-    local inset = 4 / FRAME_SCALE
     return pcall(b.SetPoint, b, "CENTER", frame.Portrait or frame, "TOPLEFT", inset, -inset)
   end
-  return pcall(b.SetPoint, b, "LEFT", frame, "LEFT", 4 / FRAME_SCALE, 0)
+  return pcall(b.SetPoint, b, "LEFT", frame, "LEFT", inset, 0)
 end
 
 local function UpdateFrame(name, marks)
@@ -172,13 +174,13 @@ local function UpdateFrame(name, marks)
     b = Core.MakeTeamIcon()
     Core.teamIconFrames[name] = b
   end
-  if b.anchor ~= frame then
+  local scale = Paint(b, mark, FRAME_SCALE)
+  if b.anchor ~= frame or b.anchorScale ~= scale then
     b:ClearAllPoints()
-    if not Anchor(b, name, frame) then return HideBadge(b) end
+    if not Anchor(b, name, frame, scale) then return HideBadge(b) end
     Core.LayOverFrame(b, frame)
-    b.anchor = frame
+    b.anchor, b.anchorScale = frame, scale
   end
-  Paint(b, mark, FRAME_SCALE)
   b:Show()
 end
 

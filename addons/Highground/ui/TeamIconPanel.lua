@@ -95,7 +95,7 @@ function Panel.Refresh()
   local plates = f.plates.Update()
   f:SetHeight(math.ceil(md * 2 + f.title:GetStringHeight() + gap + f.text:GetStringHeight() + md
     + f.area:GetHeight() + md + f.remove:GetHeight()
-    + (lock and gap + f.status:GetStringHeight() or 0)
+    + gap + (lock and f.status:GetStringHeight() or 0)
     + (plates > 0 and plates + md or 0)))
 end
 

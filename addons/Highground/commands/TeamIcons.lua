@@ -31,7 +31,7 @@ function Commands.icon(arg, msg, say)
   local who = Core.DisplayName(Core.FullUnitName(unit))
   if icon and icon ~= "none" then
     say(ns.Locale:Format("highground.display.name_now_has_the_icon_team_icon.f55bd4", { name = who, icon = Core.TeamIconName(icon) }))
-  elseif clear then
+  elseif clear and Core.On("teamIconAuto") then
     say(ns.Locale:Format("highground.display.name_gets_the_automatic_team_icon_now.aa0688", { name = who }))
   else
     say(ns.Locale:Format("highground.display.name_has_no_team_icon_now.17a3a9", { name = who }))

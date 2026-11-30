@@ -19,7 +19,7 @@ local function party(sim, leader)
     party2 = { name = "Lunara", classID = 5, guid = "Player-1-02" },
   }
   for token, unit in pairs(units) do sim.units[token] = unit end
-  sim.env.IsInGroup = function() return true end
+  sim.env.IsInGroup = function(kind) return kind ~= sim.env.LE_PARTY_CATEGORY_INSTANCE end
   sim.env.UnitIsGroupLeader = function(unit) return unit == "player" and leader ~= false end
   sim.units.nameplate5 = units.party1
   sim.plates.nameplate5 = sim.env.CreateFrame("Frame", nil, sim.env.UIParent)
@@ -232,6 +232,12 @@ test("In a battleground, strangers get smaller automatic icons without an outlin
   for _, m in ipairs(C.healerMarks) do if m:IsShown() and m.anchor == sim.plates.nameplate8 then crossed = true end end
   assert(crossed, "the stranger healer keeps the green cross")
 
+  -- Without Highground running in this match, nobody draws the cross.
+  sim.ns.Core.SetActive(false)
+  equal(C.TeamIconsResolved()[orin] and C.TeamIconsResolved()[orin].icon, "healer", "so the stranger healer gets the Healer icon")
+  sim.ns.Core.SetActive(true)
+  equal(C.TeamIconsResolved()[orin], nil, "and loses it when the cross is back")
+
   sim:command("icons everyone off"); sim:advance(1.1)
   assert(last(sim):find("Icons for the whole battleground team: OFF", 1, true), "/hg icons everyone off says so")
   equal(C.TeamIconsResolved()[vex], nil, "strangers lose their icons")
@@ -240,6 +246,13 @@ test("In a battleground, strangers get smaller automatic icons without an outlin
   sim:command("icons auto off"); sim:advance(1.1)
   equal(C.TeamIconsResolved()[brann], nil, "Automatic role icons off: no automatic icons")
   equal(C.TeamIconsResolved()[lunara].icon, "caller", "the leader's icons stay")
+
+  -- A disconnect a day later: the leader's icons are stale, your group isn't.
+  sim:command("icons auto on")
+  sim.ns.Scope.Saved("teamIcons", "social").t = sim.env.time() - 2 * 86400
+  sim:event("PLAYER_ENTERING_WORLD", true, false); sim:advance(1.1)
+  equal(C.TeamIconsResolved()[lunara].auto, true, "stale leader's icons are dropped at login")
+  assert(not C.TeamIconsResolved()[brann].stranger, "but your group is still yours")
   sim:assertHealthy()
 end)
 

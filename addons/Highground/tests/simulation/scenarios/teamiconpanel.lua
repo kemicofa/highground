@@ -44,7 +44,7 @@ local function party(sim, leader)
   sim.members = 3
   sim.units.party1 = { name = "Brann", classID = 1, guid = "Player-1-01" }
   sim.units.party2 = { name = "Lunara", classID = 5, guid = "Player-1-02" }
-  sim.env.IsInGroup = function() return true end
+  sim.env.IsInGroup = function(kind) return kind ~= sim.env.LE_PARTY_CATEGORY_INSTANCE end
   sim.env.UnitIsGroupLeader = function(unit) return unit == (leader or "player") end
 end
 

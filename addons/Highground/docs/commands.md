@@ -129,7 +129,7 @@ Words in capitals are values; `a|b` means a choice. UI links open the relevant s
 | `/hg icons auto on\|off` | Turn automatic role icons on or off: teammates without an icon from the leader get their role icon, else their class icon. | Automatic role icons switch → `battlegrounds-settings` |
 | `/hg icons everyone on\|off` | In battlegrounds, give players outside your group automatic icons too, or only your group. | Whole battleground team switch → `battlegrounds-settings` |
 | `/hg icons panel` | Show or hide the Team icons quick panel: give each group member a special icon. | Toggle the quick panel |
-| `/hg icons clear` | Clear every team icon in your group. Group leader only, outside matches. | Clear team icons |
+| `/hg icons clear` | Clear every icon the group leader gave in your group. Group leader only, outside matches. | Clear team icons |
 | `/hg icons test` | Start or stop the Team icons sample. | Team icons preview controls → `battlegrounds-previews` |
 | `/hg points` | Print overridden scoring values in chat. | Show scoring overrides |
 | `/hg points NAME VALUE\|reset` | Set or reset any scoring value. | Edit a scoring value |

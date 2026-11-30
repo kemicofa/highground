@@ -262,3 +262,5 @@ ns.Util.Events({
 }, "character settings")
 
 CS.Listen(function() if ns.Options.RefreshScopeBars then ns.Options.RefreshScopeBars() end end)
+-- Each size has its own team icon switches (core/TeamIconRules.lua).
+CS.Listen(function() if Core.TeamIconsChanged then Core.TeamIconsChanged() end end)

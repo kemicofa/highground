@@ -94,17 +94,18 @@ local function Markers()
 end
 
 -- Team icons: friendly sample plates with the badges the live markers
--- draw (ui/TeamIconMarks.lua). Two healers share an icon, each with their
--- own outline colour.
+-- draw (ui/TeamIconMarks.lua): the leader's icon, an automatic role icon,
+-- and a stranger's smaller one without an outline.
 local function TeamIcons()
   return E.Page("targeting:teamicons", ns.Locale:Get("highground.teamicons.team_icons.c632c4"), function(p)
-    E.Text(p, "intro", ns.Locale:Get("highground.coachtargeting.brann_carries_the_flag_lunara_and_thornik.d2957b"))
+    E.Text(p, "intro", ns.Locale:Get("highground.coachtargeting.brann_carries_the_flag_from_your_group.053e80"))
     E.Panel(p, "scene", 150, function(f)
       local marks = {}
       f.plates = {}
-      for i, sample in ipairs({ { "Brann", "WARRIOR", "flag" }, { "Lunara", "PRIEST", "healer" }, { "Thornik", "SHAMAN", "healer" } }) do
+      for i, sample in ipairs({ { "Brann", "WARRIOR", "flag" }, { "Lunara", "PRIEST", "healer" }, { "Vex", "ROGUE", "melee", true } }) do
         local key = "sample:" .. sample[1]
         Core.MarkTeamIcon(marks, key, sample[3])
+        if sample[4] then marks[key].color = nil end
         local plate = CreateFrame("Frame", nil, f, "BackdropTemplate")
         Theme.Backdrop(plate)
         plate.fill = Theme.Fill(plate, "ARTWORK", ns.Util.ClassColor(sample[2]), 0.5)
@@ -113,6 +114,7 @@ local function TeamIcons()
         plate.badge = Core.MakeTeamIcon(f)
         plate.badge:SetPoint("BOTTOM", plate, "TOP", 0, 6)
         Core.PaintTeamIcon(plate.badge, marks[key].icon, marks[key].color)
+        if sample[4] then plate.badge:SetScale(0.75) end
         plate.badge:Show()
         f.plates[i] = plate
       end

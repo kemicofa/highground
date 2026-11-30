@@ -108,6 +108,8 @@ function Core.SetActive(on)
     return
   end
   Core.active = on
+  -- Strangers' healers show the cross only while active (core/TeamIconRules.lua).
+  if Core.TeamIconsChanged then Core.TeamIconsChanged() end
   if on then
     Core.UpdateMe()
     local bg = not Core.testMode and Core.context ~= "world"

@@ -16,7 +16,7 @@ local function party(sim, leader)
     party3 = { name = "Axel", classID = 1, guid = "Player-1-03" },
   }
   for token, unit in pairs(units) do sim.units[token] = unit end
-  sim.env.IsInGroup = function() return true end
+  sim.env.IsInGroup = function(kind) return kind ~= sim.env.LE_PARTY_CATEGORY_INSTANCE end
   sim.env.UnitIsGroupLeader = function(unit) return unit == leader end
   return units
 end
@@ -102,7 +102,7 @@ test("A raid's icons fit in several messages and arrive whole on a member's clie
   for i = 1, 30 do names[i] = "Teammate" .. string.char(64 + (i - 1) % 26 + 1) .. i end
   for _, sim in ipairs({ leader, member }) do
     sim.raid, sim.members = true, 31
-    sim.env.IsInGroup = function() return true end
+    sim.env.IsInGroup = function(kind) return kind ~= sim.env.LE_PARTY_CATEGORY_INSTANCE end
     sim.env.IsInRaid = function() return true end
     sim.units.raid31 = sim.units.player
     for i, name in ipairs(names) do sim.units["raid" .. i] = { name = name, classID = 1 + i % 9, guid = "Player-1-" .. i } end
@@ -144,6 +144,22 @@ test("Automatic role icons: the role Highground knows, else the class; the leade
   sim:event("GROUP_ROSTER_UPDATE")
   equal(C.TeamIconsResolved()[C.CanonUnit("party3")].icon, "DRUID", "a druid's damage specs are mixed: the class icon")
 
+  -- A priest seen as Holy, then unmarked by hand: no longer a healer.
+  units.party2.role = nil
+  sim.ns.Scope.Saved("healerTags", "social")[lunara] = { healer = true, by = "inspect", spec = 257, t = 1 }
+  C.TeamIconsChanged()
+  equal(C.TeamIconsResolved()[lunara].icon, "healer", "Holy: the Healer icon")
+  sim.ns.Scope.Saved("healerTags", "social")[lunara] = { healer = false, by = "hand", spec = 257, t = 2 }
+  C.TeamIconsChanged()
+  assert(C.TeamIconsResolved()[lunara].icon ~= "healer", "unmarked by hand: not the Healer icon")
+
+  -- Each battleground size keeps its own switches.
+  sim.env.HighgroundDB.teamIconAuto = false
+  sim.ns.CharacterSettings.Changed()
+  equal(C.TeamIconsResolved()[brann], nil, "another size's switches apply at once")
+  sim.env.HighgroundDB.teamIconAuto = nil
+  sim.ns.CharacterSettings.Changed()
+
   C.SetTeamIcon("party1", "flag")
   equal(C.TeamIconsResolved()[brann].icon, "flag", "the leader's icon beats the role")
   C.SetTeamIcon("party1", "none")
@@ -158,6 +174,14 @@ test("Automatic role icons: the role Highground knows, else the class; the leade
   assert(sim.messages[#sim.messages]:find("Automatic role icons: OFF", 1, true), "/hg icons auto tells the state")
   sim:command("icons auto bogus")
   assert(sim.messages[#sim.messages]:find("/hg icons auto on", 1, true), "an unknown value is explained")
+
+  sim.env.IsInGroup = function() return false end
+  sim.members = 1
+  sim:event("GROUP_ROSTER_UPDATE")
+  equal(next(C.TeamIconsResolved()), nil, "alone, nobody gets an automatic icon")
+  sim.env.IsInGroup = function(kind) return kind ~= sim.env.LE_PARTY_CATEGORY_INSTANCE end
+  sim.members = 4
+  sim:event("GROUP_ROSTER_UPDATE")
 
   sim:command("icons")
   local auto = W.win.auto

@@ -267,10 +267,12 @@ end
 function Core.TeamIconOffered() return Core.db ~= nil and Store().offered == true end
 function Core.SetTeamIconOffered() Store().offered = true end
 
-local function Forget()
+-- keepHome: you are still in the group home remembers.
+local function Forget(keepHome)
   local s = Store()
-  local had = next(s.marks) ~= nil or next(s.home) ~= nil
-  wipe(s.marks); wipe(s.home)
+  local had = next(s.marks) ~= nil or not keepHome and next(s.home) ~= nil
+  wipe(s.marks)
+  if not keepHome then wipe(s.home) end
   s.rule, s.from, s.t, s.offered = nil, nil, nil, nil
   if had then Changed() end
 end
@@ -283,11 +285,15 @@ local function Left(category)
   Forget()
 end
 
--- At login: icons from more than a day ago belong to another session.
+-- At login: icons from more than a day ago belong to another session. Your
+-- group stays your own while you are in it, as after a disconnect in a
+-- battleground; out of a group (another character, say) it is forgotten.
 local function Prune()
   if not Core.db then return end
   local s, now = Store(), time()
-  if now - (tonumber(s.t) or 0) > Core.TEAM_ICON_MAX_AGE then return Forget() end
+  local grouped = Read(IsInGroup, LE_PARTY_CATEGORY_HOME) == true
+  if not grouped then wipe(s.home) end
+  if now - (tonumber(s.t) or 0) > Core.TEAM_ICON_MAX_AGE then return Forget(grouped) end
   for key, m in pairs(s.marks) do
     if type(m) ~= "table" or not Core.ValidTeamIcon(m.icon) then s.marks[key] = nil end
   end

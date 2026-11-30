@@ -86,6 +86,14 @@ end
 for i = 1, 5 do FRAME_NAMES[#FRAME_NAMES + 1] = "CompactPartyFrameMember" .. i end
 Core.GROUP_FRAMES = FRAME_NAMES -- team icons use them too (ui/TeamIconMarks.lua)
 local FRAME_SCALE = 0.45
+local FRAME_LIFT = 10 -- levels above the frame, clear of its bars and icons
+
+-- A mark on a raid or party frame takes the frame's strata, just above its
+-- level, so the world map and windows that cover the frame cover it too.
+function Core.LayOverFrame(m, frame)
+  m:SetFrameStrata(frame:GetFrameStrata())
+  m:SetFrameLevel(frame:GetFrameLevel() + FRAME_LIFT)
+end
 
 local function ShowFrameMark(index, frame)
   local m = Core.frameHealerMarks[index]
@@ -98,6 +106,7 @@ local function ShowFrameMark(index, frame)
   if m.anchor ~= frame then
     m:ClearAllPoints()
     if not pcall(m.SetPoint, m, "RIGHT", frame, "RIGHT", -4 / FRAME_SCALE, 0) then return false end
+    Core.LayOverFrame(m, frame)
     m.anchor = frame
   end
   m:Show()

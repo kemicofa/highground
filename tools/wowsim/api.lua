@@ -175,13 +175,13 @@ return function(sim, env)
       return list
     end,
   }
-  -- As in the game, your target's token also finds its nameplate.
+  -- As in the game, any token of a unit (target, party1) finds its nameplate.
   env.C_NamePlate = { GetNamePlateForUnit = function(token)
-    local plate = sim.plates[token]
-    if plate or token ~= "target" or sim.units.target == nil then return plate end
+    local plate, unit = sim.plates[token], sim.units[token]
+    if plate or unit == nil then return plate end
     for i = 1, 40 do
       local other = "nameplate" .. i
-      if sim.plates[other] and sim.units[other] == sim.units.target then return sim.plates[other] end
+      if sim.plates[other] and sim.units[other] == unit then return sim.plates[other] end
     end
   end }
   -- Game settings as strings; nil for a name this client lacks. Friendly

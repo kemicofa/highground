@@ -2,7 +2,7 @@
 
 Release versions match both addon TOC files. The latest version is listed first.
 
-## Unreleased
+## [3.6.1] - 2026-11-30
 
 - Battlegrounds: automatic team icons no longer show in dungeons and raids, where Blizzard's raid frames already show roles; icons your group leader gives still do. Turn them back on with **Automatic icons in dungeons and raids** under **Automatic role icons** in **Battlegrounds → Settings → Targets**, in the Team icons window, or with `/hg icons dungeons on`.
 

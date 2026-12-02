@@ -36,6 +36,7 @@ ns.OptionsAdd({
       ns.Localization.Define({ key = "nearbyFeed", parent = "nearbyShare", label = ns.Locale:Get("feed.label"), desc = ns.Locale:Get("feed.desc") }, { label = "feed.label", desc = "feed.desc" }),
       ns.Localization.Define({ key = "nearbyTrack", parent = "nearby", label = ns.Locale:Get("tracking.label"), desc = ns.Locale:Get("tracking.desc") }, { label = "tracking.label", desc = "tracking.desc" }),
       ns.Localization.Define({ key = "nearbyHeat", parent = "nearbyMap", label = ns.Locale:Get("nearby.heat.label"), desc = ns.Locale:Get("nearby.heat.desc") }, { label = "nearby.heat.label", desc = "nearby.heat.desc" }),
+      ns.Localization.Define({ key = "nearbyHeatAll", parent = "nearbyHeat", off = true, label = ns.Locale:Get("nearby.heat.all_label"), desc = ns.Locale:Get("nearby.heat.all_desc") }, { label = "nearby.heat.all_label", desc = "nearby.heat.all_desc" }),
       ns.Localization.Define({ key = "nearbyMarks", parent = "nearby", label = ns.Locale:Get("marks.label"), desc = ns.Locale:Get("marks.desc") }, { label = "marks.label", desc = "marks.desc" }),
       ns.Localization.Define({ key = "nearbyCalls", parent = "nearby", label = ns.Locale:Get("calls.label"), desc = ns.Locale:Get("calls.desc") }, { label = "calls.label", desc = "calls.desc" }),
     },

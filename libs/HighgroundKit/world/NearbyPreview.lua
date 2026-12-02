@@ -42,7 +42,9 @@ end
 -- The heatmap's crowd (world/Heat.lua), placed around you like the rows:
 -- a raid around the fresh samples with a few beside it, a group by the
 -- guild's and some stragglers. Kills: your side winning by the raid, the
--- enemy winning by the guild's group, an even fight to the south.
+-- enemy winning by the guild's group, an even fight to the south. The
+-- sighting-only squares appear when Show all activity is enabled, using
+-- the same filter as live data; switching modes never changes these samples.
 Nearby.HEAT_SAMPLES = {
   { x = 0.452, y = 0.405, ago = 1 }, { x = 0.46, y = 0.42, ago = 5 }, { x = 0.468, y = 0.41, ago = 10 },
   { x = 0.476, y = 0.43, ago = 15 }, { x = 0.484, y = 0.415, ago = 20 }, { x = 0.492, y = 0.44, ago = 30 },

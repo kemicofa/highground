@@ -192,7 +192,7 @@ end
 
 Commands.options = Commands.config
 
--- /hg nearby [on | off | map on|off | heat on|off | layers all|mine | share on|off | share guild on|off |
+-- /hg nearby [on | off | map on|off | heat on|off | heat all on|off | layers all|mine | share on|off | share guild on|off |
 -- fights on|off | tracking on|off | track NAME | untrack NAME | tracked | watch on|off |
 -- mark TYPE|clear | marks on|off | marks world on|off | calls on|off | feed on|off |
 -- test | clear | forget]: the open-world enemy list and its world features (libs/world/).
@@ -200,6 +200,7 @@ local NEARBY_SWITCHES = {
   ["on"] = "nearby", ["off"] = "nearby",
   ["map on"] = "nearbyMap", ["map off"] = "nearbyMap",
   ["heat on"] = "nearbyHeat", ["heat off"] = "nearbyHeat",
+  ["heat all on"] = "nearbyHeatAll", ["heat all off"] = "nearbyHeatAll",
   ["share on"] = "nearbyShare", ["share off"] = "nearbyShare",
   ["share guild on"] = "nearbyShareGuild", ["share guild off"] = "nearbyShareGuild",
   ["tracking on"] = "nearbyTrack", ["tracking off"] = "nearbyTrack",

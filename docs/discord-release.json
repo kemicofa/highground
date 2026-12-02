@@ -1,9 +1,10 @@
 {
   "releases": {
-    "Highground": "3.6.1"
+    "Highground": "3.7.0"
   },
   "changes": [
-    "Team icons: automatic role icons no longer show in dungeons and raids, where Blizzard's raid frames already show roles. Icons your group leader gives still do. Turn them back on with /hg icons dungeons on."
+    "Enemy heatmap now shows only areas where either side recorded kills in the last hour, hiding sighting-only heat.",
+    "Enable Show all activity in Nearby → Settings → Enemy heatmap, or use /hg nearby heat all on, to include sightings without kills."
   ],
   "notice": ""
 }

@@ -2,6 +2,11 @@
 
 Release versions match both addon TOC files. The latest version is listed first.
 
+## [3.7.0] - 2026-12-02
+
+- Nearby: the **Enemy heatmap** shows only areas where either side recorded kills in the last hour. Areas with sightings but no kills stay hidden by default.
+- Enable **Show all activity** under **Nearby → Settings → Enemy heatmap**, or use `/hg nearby heat all on`, to include sightings without kills again. `/hg nearby heat all off` returns to fights only.
+
 ## [3.6.1] - 2026-11-30
 
 - Battlegrounds: automatic team icons no longer show in dungeons and raids, where Blizzard's raid frames already show roles; icons your group leader gives still do. Turn them back on with **Automatic icons in dungeons and raids** under **Automatic role icons** in **Battlegrounds → Settings → Targets**, in the Team icons window, or with `/hg icons dungeons on`.

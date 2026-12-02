@@ -1,4 +1,4 @@
-<!-- Highground 3.6.1 -->
+<!-- Highground 3.7.0 -->
 <!-- CurseForge project text. Update for every release; the build checks the version marker and summary length. -->
 
 # CurseForge description
@@ -39,7 +39,7 @@ Highground is a PvP addon for World of Warcraft Retail, WoW Forever and Cataclys
 ### 🌍 Open world
 
 - **Nearby enemies:** hostile players seen by you, your group, your guild or other Highground users, with a live count and stealth alerts.
-- **Enemy heatmap:** the world map shades where enemies were seen and who won the fights there in the last hour.
+- **Enemy heatmap:** find recent fights on the world map, with faction colours and both sides’ kill counts.
 - **Tracking and marks:** track an enemy to hear where they turn up, and mark gankers or calls for help on the map.
 - **Kill order in world fights:** in a party or raid, Nearby ranks the enemies around you by kill order, with health and healer markers.
 - **Enemy journal:** who killed you and who you killed, with notes, muting and tracked and bounty filters.

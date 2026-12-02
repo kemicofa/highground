@@ -7,8 +7,9 @@ local function equal(actual, expected, why) t.equal(actual, expected, why or "va
 
 local HILLSBRAD, ARATHI, KINGDOMS = 1424, 1417, 1415
 
-local function setup(client, build)
-  return new(client, nil, function(s, env)
+-- Density/geometry cases exercise the opt-in full activity view.
+local function setupAll(client, build)
+  local sim = new(client, nil, function(s, env)
     env.GetBuildInfo = function() return "x", "1", "Nov 18 2026", build end
     env.IsInGuild = function() return true end
     env.IsInGroup = function(category)
@@ -21,6 +22,8 @@ local function setup(client, build)
     s.units.player.position = { x = 0.5, y = 0.4 }
     s.grouped = true
   end)
+  sim:command("nearby heat all on")
+  return sim
 end
 
 local function plate(sim, name, token)
@@ -59,7 +62,7 @@ for _, case in ipairs({ { "cata", 40402 }, { "retail", 120100 }, { "retail", 160
   local client, build = unpack(case)
 
   test(build .. ": heat counts each enemy once at its latest spot and fades out", function()
-    local sim = setup(client, build)
+    local sim = setupAll(client, build)
     plate(sim, "Close")
     group(sim, "Near", 0.51, 0.41)
     group(sim, "Apart", 0.2, 0.7)
@@ -95,7 +98,7 @@ for _, case in ipairs({ { "cata", 40402 }, { "retail", 120100 }, { "retail", 160
   end)
 
   test(build .. ": an enemy raid is full strength, in the enemy faction's colour", function()
-    local sim = setup(client, build)
+    local sim = setupAll(client, build)
     group(sim, "Lone", 0.1, 0.1)
     for i = 1, 8 do group(sim, "Raider" .. i, 0.71, 0.61, 0) end
     local cells = heat(sim)
@@ -121,7 +124,7 @@ for _, case in ipairs({ { "cata", 40402 }, { "retail", 120100 }, { "retail", 160
   end)
 
   test(build .. ": the continent map gathers its zones' heat", function()
-    local sim = setup(client, build)
+    local sim = setupAll(client, build)
     sim.env.C_Map.GetMapRectOnMap = function(from, to)
       if from == HILLSBRAD and to == KINGDOMS then return 0.4, 0.5, 0.3, 0.4 end
     end
@@ -135,7 +138,7 @@ for _, case in ipairs({ { "cata", 40402 }, { "retail", 120100 }, { "retail", 160
   end)
 
   test(build .. ": switches, instances, the preview and clear", function()
-    local sim = setup(client, build)
+    local sim = setupAll(client, build)
     group(sim, "Near", 0.51, 0.41)
     sim:command("nearby heat off")
     assert(not sim.ns.Core.On("nearbyHeat"))
@@ -179,7 +182,7 @@ for _, case in ipairs({ { "cata", 40402 }, { "retail", 120100 }, { "retail", 160
   end)
 
   test(build .. ": the open map draws heat as soft cells under the enemy pins", function()
-    local sim = setup(client, build)
+    local sim = setupAll(client, build)
     local map = sim.env.WorldMapFrame
     map:SetMapID(HILLSBRAD)
     group(sim, "Near", 0.51, 0.41)
@@ -227,7 +230,7 @@ for _, case in ipairs({ { "cata", 40402 }, { "retail", 120100 }, { "retail", 160
   local client, build = unpack(case)
 
   test(build .. ": kills mark which side is winning a square", function()
-    local sim = setup(client, build)
+    local sim = setupAll(client, build)
     local H, crests = sim.ns.WorldHeat, sim.ns.Timers.FACTION_ICON
     group(sim, "Near", 0.51, 0.41)
     equal(badge(sim), nil, "enemies only: no badge")
@@ -257,7 +260,7 @@ for _, case in ipairs({ { "cata", 40402 }, { "retail", 120100 }, { "retail", 160
   end)
 
   test(build .. ": an open map reuses its heat until the data changes", function()
-    local sim = setup(client, build)
+    local sim = setupAll(client, build)
     local H = sim.ns.WorldHeat
     -- The world map's own builds; the zone map (Shift+M) is closed.
     sim.env.BattlefieldMapFrame:Hide()
@@ -299,7 +302,7 @@ end
 -- Everyone's kills from the users channel feed the heatmap, not the feed list.
 for _, build in ipairs({ 120100, 16001 }) do
   test(build .. ": kills reach everyone as a coarse square and add to their heatmap", function()
-    local sim = setup("retail", build)
+    local sim = setupAll("retail", build)
     local F = sim.ns.WorldFeed
     sim.ns.Peers.ChannelID = function() return 7 end
     sim.ns.Peers.CHANNEL = sim.ns.Peers.CHANNEL or "HighgroundUsersPvP"
@@ -320,7 +323,7 @@ for _, build in ipairs({ 120100, 16001 }) do
 end
 
 test("without a zone map, the preview still shows on the map being viewed", function()
-  local sim = setup("retail", 16001)
+  local sim = setupAll("retail", 16001)
   sim.grouped = false
   sim.mapID = nil
   sim:advance(1.1)
@@ -331,7 +334,7 @@ test("without a zone map, the preview still shows on the map being viewed", func
 end)
 
 test("Nearby settings show the Enemy heatmap switch under World map sightings", function()
-  local sim = setup("retail", 16001)
+  local sim = setupAll("retail", 16001)
   sim:command("config nearby")
   local box
   for _, cb in ipairs(sim.ns.Options.featureBoxes or {}) do
@@ -349,7 +352,7 @@ test("Nearby settings show the Enemy heatmap switch under World map sightings", 
 end)
 
 test("a busy realm keeps the newest sightings up to the cap", function()
-  local sim = setup("retail", 16001)
+  local sim = setupAll("retail", 16001)
   local H = sim.ns.WorldHeat
   for i = 1, H.MAX + 50 do
     sim:advance(0.1)
@@ -365,7 +368,7 @@ end)
 -- Everyone's squares from other zones add heat only; Cataclysm has no users channel.
 for _, build in ipairs({ 120100, 16001 }) do
   test(build .. ": everyone's sightings from any zone add heat, not rows", function()
-    local sim = setup("retail", build)
+    local sim = setupAll("retail", build)
     local N = sim.ns.Nearby
     sim.ns.Peers.ChannelID = function() return 7 end
     local function hear(text)

@@ -13,7 +13,7 @@ local SHARDING = 1
 -- phase mark says of that member (nil: on your layer); s.where[unit]: the
 -- member's map.
 local function setup(build, client)
-  return new(client or "retail", nil, function(s, env)
+  local sim = new(client or "retail", nil, function(s, env)
     env.GetBuildInfo = function() return "x", "1", "Nov 18 2026", build end
     env.IsInGuild = function() return true end
     env.IsInGroup = function(category)
@@ -27,6 +27,9 @@ local function setup(build, client)
     s.units.party1 = { name = "Ally", realm = "Realm" }
     s.grouped, s.members = true, 2
   end)
+  -- Geometry/layer assertions include sighting-only squares.
+  sim:command("nearby heat all on")
+  return sim
 end
 
 -- The party member's map, read per unit.

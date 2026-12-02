@@ -8,7 +8,7 @@ local function equal(actual, expected, why) t.equal(actual, expected, why or "va
 local HILLSBRAD, KINGDOMS = 1424, 1415
 
 local function setup()
-  return new("retail", nil, function(s, env)
+  local sim = new("retail", nil, function(s, env)
     env.GetBuildInfo = function() return "x", "1", "Nov 18 2026", 16001 end
     env.IsInGuild = function() return true end
     s.mapID, s.mapName, s.area = HILLSBRAD, "Hillsbrad Foothills", "Tarren Mill"
@@ -17,6 +17,9 @@ local function setup()
     -- Yards across: Hillsbrad's squares stop at 100 yards (32 across).
     s.mapSizes = { [HILLSBRAD] = { 3200, 2133 }, [KINGDOMS] = { 37650, 25100 } }
   end)
+  -- Geometry/layer assertions include sighting-only squares.
+  sim:command("nearby heat all on")
+  return sim
 end
 
 -- A group member's sighting at x, y (0-1) of Hillsbrad.

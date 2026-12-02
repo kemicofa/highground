@@ -17,7 +17,8 @@ local Heat = ns.WorldHeat
 -- the coarse square's). A square is the enemy faction's colour, or yours
 -- where your side killed more, at full strength with an enemy raid
 -- (`nearbyRaidSize`) within RAID_YARDS. A square with kills gets a badge:
--- the leading side's crest and both sides' kills.
+-- the leading side's crest and both sides' kills. Only squares with kills
+-- show by default; `nearbyHeatAll` also shows sighting-only squares.
 -- Open world only. Event-driven, no tickers: an open map rebuilds its
 -- items at most every 2 seconds, every 10 while nothing changes, and at
 -- once when a zoom step changes its squares, rewriting the same item
@@ -258,7 +259,7 @@ local function Near(cell, reach, k, ratio)
   return total
 end
 
-local function Build(c, mapID, preview, n, ratio, yards)
+local function Build(c, mapID, preview, n, ratio, yards, all)
   now = GetTime()
   repeat
     fx, fy = 1 / n, ratio / n
@@ -284,27 +285,29 @@ local function Build(c, mapID, preview, n, ratio, yards)
   local k = math.ceil(reach / fx)
   for idx, i in ipairs(order) do
     local cell = cells[idx]
-    local heat = math.min(1, Near(cell, reach, k, ratio) / hot)
-    local size = Heat.BLOB * fx
-    if yards then size = math.max(size, Heat.SPREAD * cell.reach / cell.sw / yards) end
     local ours, theirs = cell.ours, cell.theirs
-    local h = Item(pool, "heat", i)
-    h.x, h.y, h.heat, h.size, h.hit = cell.x, cell.y, heat, math.min(0.25, size), fx
-    h.ring = ours > theirs and mine or enemy
-    -- Fades to nothing over the window.
-    h.alpha = (1 - (now - cell.latest) / Heat.WINDOW) * (Heat.ALPHA_LOW + (Heat.ALPHA_HIGH - Heat.ALPHA_LOW) * heat)
-    h.count, h.ours, h.theirs, h.latest = cell.count, ours, theirs, cell.latest
-    items[#items + 1] = h
-    -- The fight badge: who leads here, and both sides' kills.
-    if ours + theirs > 0 then
-      local f = Item(pool, "fight", i)
-      local lead = ours > theirs and myCrest or theirs > ours and enemyCrest
-      if f.ours ~= ours or f.theirs ~= theirs then f.label = ours .. "–" .. theirs end
-      f.x, f.y, f.size, f.labelColor = cell.x, cell.y, 22, "mapLabel"
-      f.icon = lead and crests[lead] or "Interface\\Icons\\Ability_DualWield"
-      f.ring = ours > theirs and mine or theirs > ours and enemy or "mapMark"
-      f.count, f.ours, f.theirs, f.latest = cell.count, ours, theirs, cell.latest
-      items[#items + 1] = f
+    if all or ours + theirs > 0 then
+      local heat = math.min(1, Near(cell, reach, k, ratio) / hot)
+      local size = Heat.BLOB * fx
+      if yards then size = math.max(size, Heat.SPREAD * cell.reach / cell.sw / yards) end
+      local h = Item(pool, "heat", i)
+      h.x, h.y, h.heat, h.size, h.hit = cell.x, cell.y, heat, math.min(0.25, size), fx
+      h.ring = ours > theirs and mine or enemy
+      -- Fades to nothing over the window.
+      h.alpha = (1 - (now - cell.latest) / Heat.WINDOW) * (Heat.ALPHA_LOW + (Heat.ALPHA_HIGH - Heat.ALPHA_LOW) * heat)
+      h.count, h.ours, h.theirs, h.latest = cell.count, ours, theirs, cell.latest
+      items[#items + 1] = h
+      -- The fight badge: who leads here, and both sides' kills.
+      if ours + theirs > 0 then
+        local f = Item(pool, "fight", i)
+        local lead = ours > theirs and myCrest or theirs > ours and enemyCrest
+        if f.ours ~= ours or f.theirs ~= theirs then f.label = ours .. "–" .. theirs end
+        f.x, f.y, f.size, f.labelColor = cell.x, cell.y, 22, "mapLabel"
+        f.icon = lead and crests[lead] or "Interface\\Icons\\Ability_DualWield"
+        f.ring = ours > theirs and mine or theirs > ours and enemy or "mapMark"
+        f.count, f.ours, f.theirs, f.latest = cell.count, ours, theirs, cell.latest
+        items[#items + 1] = f
+      end
     end
   end
   return items
@@ -331,6 +334,7 @@ function Heat.Pins(mapID, _, _, _, _, owner)
   end
   local t = GetTime()
   local raid, faction = Core.O("nearbyRaidSize"), Util.read(UnitFactionGroup, "player")
+  local all = Core.On("nearbyHeatAll")
   local layers = Layer.epoch * 2 + (Layer.All() and 1 or 0)
   local n, ratio, yards = Heat.Grid(mapID, owner)
   local cache = caches[owner or Heat]
@@ -352,11 +356,11 @@ function Heat.Pins(mapID, _, _, _, _, owner)
     if c.pool then wipe(c.pool) end
     c.at = -math.huge
   end
-  if c.preview ~= preview or c.raid ~= raid or c.faction ~= faction or c.layers ~= layers
+  if c.preview ~= preview or c.raid ~= raid or c.faction ~= faction or c.layers ~= layers or c.all ~= all
     or t - c.at >= (c.rev == rev and Heat.STALE or Heat.REBUILD) then
-    c.result = Build(c, mapID, preview, n, ratio, yards)
+    c.result = Build(c, mapID, preview, n, ratio, yards, all)
     c.at, c.rev, c.preview, c.raid, c.faction, c.layers = t, rev, preview, raid, faction, layers
-    c.n, c.ratio = n, ratio
+    c.n, c.ratio, c.all = n, ratio, all
   end
   return c.result
 end

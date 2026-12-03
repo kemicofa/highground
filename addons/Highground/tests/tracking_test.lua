@@ -169,7 +169,7 @@ for _, case in ipairs({ { "cata", 40402 }, { "retail", 120100 }, { "retail", 160
     sim:assertHealthy()
   end)
 
-  test(build .. ": tracked enemies are listed from any zone and pinned apart on the map", function()
+  test(build .. ": tracked shared sightings remain map-only and pinned apart", function()
     local sim = setup(client, build)
     local N, W = sim.ns.Nearby, sim.ns.WorldMap
     sim:command("nearby track Bob")
@@ -177,8 +177,7 @@ for _, case in ipairs({ { "cata", 40402 }, { "retail", 120100 }, { "retail", 160
     N.Update()
     local row
     for _, r in ipairs(N.rows) do if r:IsShown() and r.who == "Bob" then row = r end end
-    assert(row, "listed though seen in another zone")
-    assert(row.sub.text:find("^Tracked"), "marked tracked")
+    equal(row, nil, "tracking does not bypass the personal encounter requirement")
     for _, r in ipairs(N.rows) do assert(not (r:IsShown() and r.who == "Other"), "untracked enemies of other zones stay off the list") end
     local pins = W.Pins(ARATHI)
     local tracked, others = nil, 0

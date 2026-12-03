@@ -275,8 +275,7 @@ function Commands.nearby(arg, msg, say)
     say(ns.Locale:Get("journal.forgotten"))
     return
   end
-  local n = 0
-  for _ in pairs(ns.Nearby and ns.Nearby.seen or {}) do n = n + 1 end
+  local n = ns.Nearby and #ns.Nearby.List(GetTime()) or 0
   say(ns.Locale:Format("highground.settings.nearby_enemies_value2_n_remembered_hg_nearby.874130", { value2 = (Core.On("nearby") and "on" or "OFF"), n = n }))
   if ns.WorldShare then say(ns.WorldShare.Status()) end
   if ns.Tracking then say(ns.Tracking.Status()) end

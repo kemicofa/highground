@@ -71,7 +71,7 @@ for _, case in ipairs({ { "cata", 40402 }, { "retail", 120100 }, { "retail", 160
     sim:assertHealthy()
   end)
 
-  test(build .. ": received sightings are listed with who saw them, without sound or journal entry", function()
+  test(build .. ": received sightings stay on the map until personally encountered", function()
     local sim = setup(client, build)
     local N = sim.ns.Nearby
     local sounds = #sim.sounds
@@ -81,9 +81,8 @@ for _, case in ipairs({ { "cata", 40402 }, { "retail", 120100 }, { "retail", 160
     assert(e, "your realm's enemy keeps its short name")
     equal(e.by, "Ally-Realm"); equal(e.via, "group")
     equal(e.guild, "Night Watch"); equal(e.r, 28)
-    local r = row(sim, "Ganker")
-    assert(r, "listed in your zone")
-    equal(r.sub.text, "Lv 60 · Seen by Ally")
+    assert(not row(sim, "Ganker"), "shared-only sightings stay off Nearby")
+    assert(#sim.ns.WorldMap.Pins(HILLSBRAD) > 0, "shared sightings still reach the map")
     equal(#sim.sounds, sounds, "someone else's sighting makes no sound")
     assert(not sim.ns.NearbyHistory.Get("Ganker-Realm"), "not an encounter of yours")
     -- Another zone: kept for the map, not listed.
@@ -98,7 +97,7 @@ for _, case in ipairs({ { "cata", 40402 }, { "retail", 120100 }, { "retail", 160
     equal(e.by, nil, "your own sighting replaces the shared one")
     assert(#sim.sounds > sounds, "the first sighting of your own sounds")
     assert(sim.ns.NearbyHistory.Get("Ganker-Realm"), "now in the journal")
-    equal(r.sub.text, "Lv 60")
+    equal(row(sim, "Ganker").sub.text, "Lv 60")
     sim:assertHealthy()
   end)
 
@@ -211,7 +210,7 @@ for _, case in ipairs({ { "cata", 40402 }, { "retail", 120100 }, { "retail", 160
     sim:assertHealthy()
   end)
 
-  test(build .. ": the preview lists a shared sample and pins samples around you", function()
+  test(build .. ": the preview keeps shared samples on the map and personal samples in the list", function()
     local sim = setup(client, build)
     sim.grouped = false
     local N, W = sim.ns.Nearby, sim.ns.WorldMap
@@ -221,7 +220,8 @@ for _, case in ipairs({ { "cata", 40402 }, { "retail", 120100 }, { "retail", 160
     for _, r in ipairs(N.rows) do
       if r:IsShown() and r.sub.text:find("Seen by Guildmate", 1, true) then found = true end
     end
-    assert(found, "a sample row shows who shared it")
+    assert(not found, "shared-only samples stay off the list")
+    assert(row(sim, "Sneakypete") and row(sim, "Bloodfang"), "personal and tracked personal samples remain")
     local near
     for _, p in ipairs(W.Pins(HILLSBRAD)) do
       if p.sortKey and math.abs(p.x - 0.5) < 0.05 and math.abs(p.y - 0.4) < 0.05 then near = true end
@@ -288,9 +288,9 @@ for _, build in ipairs({ 120100, 16001 }) do
     hear("1:" .. HILLSBRAD .. ":Rover-Realm,MAGE,60,2250,2250,100,3,")
     N.Update()
     local e = N.seen.Rover
-    assert(e and e.via == "world", "everyone's sightings from your zone are listed")
+    assert(e and e.via == "world", "everyone's sightings from your zone are retained for the map")
     local r = row(sim, "Rover")
-    equal(r and r.sub.text, "Lv 60 · Reported by Scout")
+    equal(r, nil, "everyone's shared reports stay off the personal list")
     hear("1:" .. ARATHI .. ":Elsewhere-Realm,MAGE,60,2250,2250,100,3,")
     equal(N.seen.Elsewhere, nil, "other zones are dropped")
     hear("1:" .. HILLSBRAD .. ":Trader-Realm,MAGE,60,2250,2250,100,3,", "Trade")

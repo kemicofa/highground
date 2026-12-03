@@ -120,7 +120,7 @@ function Nearby.PaintFight(r, e, now, fighting)
   local entry = fighting and not Nearby.preview and Entry(e)
   local f = fighting and (Nearby.preview and e.fight or entry) or nil
   if f and not r.hp then Parts(r) end
-  local secs = math.floor(now - e.last)
+  local secs = math.floor(now - (e.personalLast or e.last))
   if not r.hp then return Nearby.PaintAge(r, secs) end
   local rank = f and rankOf[e]
   local kill = f and Core.PriorityOn() and (Nearby.preview and f.kill or entry ~= nil and entry == Core.killNow)

@@ -149,7 +149,7 @@ function C.NearbySteps()
     { id = "memory", title = ns.Locale:Get("highground.coachsamples.faded_means_last_seen_earlier.c06c8f"), text = ns.Locale:Get("highground.coachsamples.holyhands_is_an_older_sighting_being_on.8aaf10"),
       enter = Panel, target = function() return Row("Holyhands") end, context = function() return Nearby.win end },
     { id = "shared", title = ns.Locale:Get("guide.nearby.shared.title"), text = ns.Locale:Get("guide.nearby.shared.text"),
-      enter = Panel, target = function() return Row("Ironhide") end, context = function() return Nearby.win end,
+      enter = Panel, target = function() return Nearby.win end, context = function() return Nearby.win end,
       feature = "nearbyShare", settingLabel = ns.Locale:Get("nearby.world.share_label") },
     { id = "layers", title = ns.Locale:Get("guide.nearby.layers.title"), text = ns.Locale:Get("guide.nearby.layers.text"),
       enter = Panel, target = function() return Nearby.win end, context = function() return Nearby.win end },

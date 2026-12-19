@@ -99,6 +99,26 @@ t.test("enemy rows and the call key binding send the kill call as a macro, kept 
   sim.combat = false
 end)
 
+t.test("the call key binding's keys click the call button, changed out of combat only", function()
+  local sim = new("retail", {})
+  local env, keys, overrides = sim.env, { "F" }, {}
+  env.GetBindingKey = function(action) if action == "HIGHGROUND_CALL" then return unpack(keys) end end
+  env.ClearOverrideBindings = function() overrides = {} end
+  env.SetOverrideBindingClick = function(owner, _, key, button, mouse)
+    overrides[key] = owner == env[button] and button .. ":" .. mouse
+  end
+  sim:event("UPDATE_BINDINGS")
+  equal(overrides.F, "HighgroundCallButton:LeftButton", "the bound key clicks the secure button")
+  keys = { "G", "SHIFT-G" }
+  sim.combat = true
+  sim:event("UPDATE_BINDINGS")
+  equal(overrides.G, nil, "not in combat")
+  sim.combat = false
+  sim:event("PLAYER_REGEN_ENABLED")
+  equal(overrides.F, nil, "the old key is released after combat")
+  equal(overrides["SHIFT-G"], "HighgroundCallButton:LeftButton", "and the new keys are taken")
+end)
+
 t.test("without the share template, shift-click drafts the line in the chat box", function()
   local sim = new("cata", {}, widgets)
   sim:enemy("Foe")

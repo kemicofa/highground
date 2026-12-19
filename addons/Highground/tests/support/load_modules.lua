@@ -4,6 +4,7 @@ return function(subsystem, env, ns)
   setfenv(assert(loadfile("libs/core/Events.lua")), env)("Highground", ns)
   setfenv(assert(loadfile("libs/core/Saved.lua")), env)("Highground", ns)
   setfenv(assert(loadfile("libs/core/Comms.lua")), env)("Highground", ns)
+  setfenv(assert(loadfile("libs/core/Chat.lua")), env)("Highground", ns) -- shift-click shares
   ns.GAME, ns.Caps = ns.GAME or "retail", ns.Caps or {}
   if not ns.Api then -- moved game APIs (config/Client.lua); keep the fixture's capabilities
     local caps = ns.Caps

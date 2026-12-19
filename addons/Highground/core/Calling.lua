@@ -94,9 +94,11 @@ end
 -- The key binding keeps its name, HIGHGROUND_CALL (Bindings.xml), whose own
 -- action is addon code. Its keys click the call button instead; override
 -- bindings change out of combat only, so a change in combat waits.
-local boundKeys
-function Core.BindCallKeys()
-  if InCombatLockdown() then return end
+local boundKeys, waiting
+function Core.BindCallKeys(event)
+  if event == "PLAYER_REGEN_ENABLED" and not waiting then return end
+  waiting = InCombatLockdown()
+  if waiting then return end
   local keys = table.concat({ ns.Util.call(GetBindingKey, "HIGHGROUND_CALL") }, "\031")
   if keys == boundKeys then return end -- the override itself fires UPDATE_BINDINGS
   boundKeys = keys

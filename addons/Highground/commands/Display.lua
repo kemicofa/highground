@@ -61,7 +61,7 @@ if not ns.Modules.byKey.arena then Commands.arena = nil end
 function Commands.call(arg, msg, say)
   if Core.CALL_CHANNELS[arg] then
     Core.db.callChannel = arg
-    say(ns.Locale:Format("highground.display.calls_go_to_value2_press_enter_to.c765b4", { value2 = Core.CALL_CHANNELS[arg] }))
+    say(ns.Locale:Format("battlegrounds.calling.channel", { channel = Core.CALL_CHANNELS[arg] }))
   elseif arg == "" then
     Core.CallTarget()
   else

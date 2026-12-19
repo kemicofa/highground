@@ -53,7 +53,8 @@ test("diagnostic and display commands operate on the running addon", function()
     assert(#sim.messages > before, command .. " must produce feedback")
   end
   sim:command("call")
-  assert(sim.chatDraft:find("Enemy", 1, true), "call command prepares selected target")
+  local call = sim.chat[#sim.chat]
+  assert(call and call.text:find("Enemy", 1, true), "call command sends the selected target")
   sim:command("lock")
   equal(sim.env.HighgroundDB.locked, true, "lock saved")
   sim:command("unlock")

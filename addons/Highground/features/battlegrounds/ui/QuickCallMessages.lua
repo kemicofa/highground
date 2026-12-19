@@ -107,10 +107,11 @@ end
 
 -- Callouts are game macros on secure buttons (ui/QuickCalls.lua): a click
 -- sends like the player's own macro, also while the game blocks addon chat
--- during a match. Battleground chat only, never a premade party or raid.
+-- during a match (ns.Chat.Macro). Battleground chat only, never a premade
+-- party or raid.
 function Quick.Macro(text)
   if not (text and Quick.Enabled() and Quick.Live()) then return nil end
-  return "/i " .. text
+  return ns.Chat.Macro("/i ", text)
 end
 
 -- destinations, routes: the lists just read, if the caller has them.

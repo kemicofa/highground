@@ -24,8 +24,10 @@ for _, client in ipairs({ "cata", "retail" }) do
       sim:click("HighgroundHeroButton", "RightButton")
       equal(sim.units.target, sim.units.player, "focus restores the previous target")
       sim:click("HighgroundHeroButton", "LeftButton", true)
-      equal(sim.units.target, sim.units.player, "shift-click only prepares a call")
-      assert(sim.chatDraft:find("Enemy", 1, true), "call names the card's target")
+      equal(sim.units.target, sim.units.player, "shift-click only calls")
+      local call = sim.chat[#sim.chat]
+      assert(call and call.macro and call.text:find("Enemy", 1, true), "the call, sent as a macro, names the card's target")
+      equal(#sim.chat, 1, "once per click")
     end)
   end
 end

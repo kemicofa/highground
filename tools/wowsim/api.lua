@@ -223,6 +223,9 @@ return function(sim, env)
     end,
   }
   if sim.client ~= "cata" then
+    -- Templates the client ships, for C_XMLUtil.GetTemplateInfo checks.
+    local templates = { InsecureActionButtonTemplate = true, SecureActionButtonTemplate = true }
+    env.C_XMLUtil = { GetTemplateInfo = function(name) return templates[name] and { type = "Button" } or nil end }
     env.C_ChatInfo.InChatMessagingLockdown = function() return sim.chatLockdown == true end
     env.C_ChatInfo.AreOutgoingAddonChatMessagesRestricted = function() return sim.addonMessagesRestricted == true end
   end
@@ -331,8 +334,10 @@ return function(sim, env)
   env.GetGuildInfo = function(token) if token == "player" and sim.guild then return sim.guild, "Rank", sim.rank or 5 end end
   env.GetNumGuildMembers = function() return sim.guild and #(sim.roster or EMPTY) or 0 end
   env.GetGuildRosterInfo = function(i) local m = (sim.roster or EMPTY)[i]; if m then return m[1], "Rank", m[2] end end
+  -- Addon code's chat is dropped silently during chat lockdown (a match).
   env.SendChatMessage = function(text, channel)
     assert(type(text) == "string" and #text <= 255, "SendChatMessage: message longer than 255 bytes")
+    if sim.chatLockdown then sim.droppedChat = (sim.droppedChat or 0) + 1; return end
     sim.chat[#sim.chat + 1] = { text = text, channel = channel }
   end
   env.RaidWarningFrame = {}

@@ -1,20 +1,23 @@
 local _, ns = ...
 local Core = ns.Core
 
--- Target calling. Addons can't send chat during a PvP match (chat messaging
--- lockdown), so we PRE-FILL your chat box and you press Enter: the message is
--- then sent by you, not by addon code.
+-- Target calls and shift-click shares. During a match the game drops chat
+-- sent by addon code, and a chat box addon code filled sends nothing on
+-- Enter. Clicks on the enemy rows, the hero card, the timers and the call
+-- key binding run a game macro instead (ns.Chat.WireShare): the player's
+-- own message, sent at once, like the quick callouts.
 Core.CALL_CHANNELS = { s = "/s ", i = "/i ", raid = "/raid ", y = "/y ", party = "/p " }
+local CHAT_TYPES = { s = "SAY", i = "INSTANCE_CHAT", raid = "RAID", y = "YELL", party = "PARTY" }
 -- Core.callEntry is the current call target, set by Render.
 -- Core.killNow is the sticky live target (see PickKillNow).
 
-function Core.CallTarget(e)
-  if Core.guidedTest then return end
-  e = e or Core.callEntry
-  if not e then
-    ns.Util.Say(ns.Locale:Get("highground.calling.no_kill_target_to_call.ce45a3"))
-    return
-  end
+function Core.CallChannel()
+  return Core.CALL_CHANNELS[Core.db.callChannel] or "/s "
+end
+
+-- The call for entry e. lasting leaves out "defensive down", which expires
+-- while a protected button keeps its macro through combat.
+function Core.CallText(e, lasting)
   local name = Core.ShortName(e)
   local who = Core.ClassName(e)
   local extra = ""
@@ -23,25 +26,87 @@ function Core.CallTarget(e)
     extra = ns.Locale:Format("highground.calling.orb_value1.9ffb19", { value1 = string.format("%d", stacks or 30) })
   elseif e.carrier then
     extra = stacks and ns.Locale:Format("highground.calling.flag_carrier_stacks_stacks.6750d7", { stacks = string.format("%d", stacks) }) or ns.Locale:Get("highground.calling.flag_carrier.6cbcf8")
-  elseif e.burnedAt and GetTime() - e.burnedAt < Core.O("goWindow") then
+  elseif not lasting and e.burnedAt and GetTime() - e.burnedAt < Core.O("goWindow") then
     extra = ns.Locale:Get("highground.calling.defensive_down_go.56bc07")
   end
-  local msg = ns.Locale:Format("highground.calling.rt8_kill_name_who_extra_rt8.36ac69", { marker = "{rt8}", name = string.format("%s", name), who = string.format("%s", who), extra = string.format("%s", extra) })
-  local open = (ChatFrameUtil and ChatFrameUtil.OpenChat) or ChatFrame_OpenChat
-  if open then
-    open((Core.CALL_CHANNELS[Core.db.callChannel] or "/s ") .. msg)
+  return ns.Locale:Format("highground.calling.rt8_kill_name_who_extra_rt8.36ac69", { marker = "{rt8}", name = string.format("%s", name), who = string.format("%s", who), extra = string.format("%s", extra) })
+end
+
+-- "/s {rt8} Kill ..." for entry e, or nil (no entry, or the guide).
+function Core.CallMacro(e, lasting)
+  if not e or Core.guidedTest then return nil end
+  return ns.Chat.Macro(Core.CallChannel(), Core.CallText(e, lasting))
+end
+
+-- A timer or forecast line on the call channel.
+function Core.ShareMacro(text)
+  return ns.Chat.Macro(Core.CallChannel(), text)
+end
+
+-- /hg call: addon code, so it sends only outside a match.
+function Core.CallTarget(e)
+  if Core.guidedTest then return end
+  e = e or Core.callEntry
+  if not e then
+    ns.Util.Say(ns.Locale:Get("highground.calling.no_kill_target_to_call.ce45a3"))
+  elseif ns.Chat.Locked() then
+    ns.Util.Say(ns.Locale:Get("battlegrounds.calling.locked"))
+  else
+    ns.Api.SendChatMessage(Core.CallText(e), CHAT_TYPES[Core.db.callChannel] or "SAY")
   end
 end
--- Shift-click shares (timers, forecast, flag carriers) use the same
--- channel. Text goes into the chat box you're typing in, or opens one.
+
+-- Clients without a secure share button (no chat lockdown there) draft
+-- shares in the chat box, where the player presses Enter.
 function Core.ShareInChat(text)
-  local ok, problem = ns.Chat.Draft(text, Core.CALL_CHANNELS[Core.db.callChannel] or "/s ")
+  local ok, problem = ns.Chat.Draft(text, Core.CallChannel())
   if not ok then
-    ns.Util.Say(problem == "full" and ns.Locale:Get("battlegrounds.share.full") or ns.Locale:Get("shared.share.chat_is_not_available.20aba3"))
+    ns.Util.Say(problem == "full" and ns.Locale:Get("battlegrounds.share.full")
+      or problem == "locked" and ns.Locale:Get("shared.chat.locked") or ns.Locale:Get("shared.share.chat_is_not_available.20aba3"))
   end
   return ok
 end
 Highground_Call = function()
   Core.CallTarget()
 end
-ns.Localization.Define(_G, { BINDING_NAME_HIGHGROUND_CALL = "highground.calling.call_kill_target_in_chat_press_enter.1771a4" })
+
+-- Key binding and /click HighgroundCallButton: calls the current kill target.
+local callButton = CreateFrame("Button", "HighgroundCallButton", UIParent, "SecureActionButtonTemplate")
+callButton:RegisterForClicks("AnyDown", "AnyUp")
+callButton:SetAttribute("useOnKeyDown", false) -- act on release: key bindings, /click and mouse
+callButton:SetAttribute("type", "macro")
+ns.Chat.WireShare(callButton, function() return Core.CallMacro(Core.callEntry) end, function()
+  if not Core.callEntry and not Core.guidedTest then ns.Util.Say(ns.Locale:Get("highground.calling.no_kill_target_to_call.ce45a3")) end
+end, "macrotext")
+ns.Localization.Define(_G, { BINDING_NAME_HIGHGROUND_CALL = "battlegrounds.calling.binding" })
+
+-- Protected buttons keep their macro through combat: just before it starts,
+-- give the call button, the hero card and the enemy rows their current call.
+function Core.ArmCalls()
+  if InCombatLockdown() then return end
+  callButton:SetAttribute("macrotext", Core.CallMacro(Core.callEntry, true) or "")
+  if Core.heroBtn then Core.heroBtn:SetAttribute("shift-macrotext1", Core.CallMacro(Core.heroBtn.entry, true) or "") end
+  for _, r in ipairs(Core.rows or {}) do
+    if r:IsShown() then r:SetAttribute("shift-macrotext1", Core.CallMacro(r.entry, true) or "") end
+  end
+end
+
+-- The key binding keeps its name, HIGHGROUND_CALL (Bindings.xml), whose own
+-- action is addon code. Its keys click the call button instead; override
+-- bindings change out of combat only, so a change in combat waits.
+local boundKeys, waiting
+function Core.BindCallKeys(event)
+  if event == "PLAYER_REGEN_ENABLED" and not waiting then return end
+  waiting = InCombatLockdown()
+  if waiting then return end
+  local keys = table.concat({ ns.Util.call(GetBindingKey, "HIGHGROUND_CALL") }, "\031")
+  if keys == boundKeys then return end -- the override itself fires UPDATE_BINDINGS
+  boundKeys = keys
+  ns.Util.call(ClearOverrideBindings, callButton)
+  for key in keys:gmatch("[^\031]+") do
+    ns.Util.call(SetOverrideBindingClick, callButton, false, key, "HighgroundCallButton", "LeftButton")
+  end
+end
+
+ns.Util.Events({ PLAYER_REGEN_DISABLED = Core.ArmCalls, PLAYER_LOGIN = Core.BindCallKeys,
+  UPDATE_BINDINGS = Core.BindCallKeys, PLAYER_REGEN_ENABLED = Core.BindCallKeys }, "kill calls", "battlegrounds")

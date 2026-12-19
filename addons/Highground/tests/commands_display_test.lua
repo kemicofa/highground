@@ -35,7 +35,7 @@ t.test("/hg call chooses the chat channel, keeps it on bad input and uses it for
   local db = sim.env.HighgroundDB
   local out = run(sim, "call raid")
   equal(db.callChannel, "raid", "channel saved")
-  assert(has(out, "calls go to /raid "), "channel confirmed")
+  assert(has(out, "Calls and shared timers go to /raid "), "channel confirmed")
   out = run(sim, "call shout")
   equal(db.callChannel, "raid", "unknown channel ignored")
   assert(has(out, "= channel"), "usage printed")
@@ -44,8 +44,20 @@ t.test("/hg call chooses the chat channel, keeps it on bad input and uses it for
   sim:enemy("Caller")
   sim:join()
   run(sim, "call")
-  assert(sim.chatDraft:find("^/raid {rt8} KILL Caller"), "call drafted in the chosen channel: " .. tostring(sim.chatDraft))
+  local line = sim.chat[#sim.chat]
+  assert(line and line.channel == "RAID" and line.text:find("^{rt8} KILL Caller"), "call sent on the chosen channel: " .. tostring(line and line.text))
+  equal(sim.chatDraft, nil, "nothing left in the chat box")
   equal(reload(sim).ns.Core.db.callChannel, "raid", "channel survives reload")
+end)
+
+t.test("/hg call explains the row and key binding during a match, where addon chat is dropped", function()
+  local sim = new("retail", {})
+  sim:enemy("Caller")
+  sim:join()
+  sim.chatLockdown = true
+  local out = run(sim, "call")
+  equal(#sim.chat, 0, "nothing sent")
+  assert(has(out, "Shift-click the enemy row"), "the working ways are named")
 end)
 
 t.test("/hg mark sets the raid icon, ignores out-of-range icons and explains the button", function()

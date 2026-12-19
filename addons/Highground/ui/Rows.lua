@@ -11,9 +11,8 @@ function Core.CreateRow(i)
   r:RegisterForClicks("AnyDown", "AnyUp")
   r:SetAttribute("type1", "macro")
   r:SetAttribute("type2", "macro")
-  -- Shift+click = call in chat (PostClick) without targeting: an empty macro.
+  -- Shift+click = call in chat without targeting (core/Calling.lua).
   r:SetAttribute("shift-type1", "macro")
-  r:SetAttribute("shift-macrotext1", "")
   Core.WrapRestore(r)
   r:Hide()
 
@@ -182,11 +181,7 @@ function Core.CreateRow(i)
 
   r:SetScript("OnEnter", Core.ShowTooltip)
   r:SetScript("OnLeave", GameTooltip_Hide)
-  r:SetScript("PostClick", function(self, button, down)
-    if not down and button == "LeftButton" and IsShiftKeyDown() and self.entry then
-      Core.CallTarget(self.entry)
-    end
-  end)
+  ns.Chat.WireShare(r, function(self) return Core.CallMacro(self.entry) end)
   Core.LayoutRow(r, i, false)
   return r
 end
@@ -206,7 +201,6 @@ Core.heroBtn:SetAttribute("useOnKeyDown", false) -- mouse, keybind and /click al
 Core.heroBtn:SetAttribute("type1", "macro")
 Core.heroBtn:SetAttribute("type2", "macro")
 Core.heroBtn:SetAttribute("shift-type1", "macro")
-Core.heroBtn:SetAttribute("shift-macrotext1", "")
 Core.WrapRestore(Core.heroBtn)
 Core.hero.hover = Theme.Fill(Core.hero, "BORDER", "overlaySubtle")
 Core.hero.hover:SetAllPoints()
@@ -220,9 +214,5 @@ Core.heroBtn:SetScript("OnLeave", function()
   Core.hero.hover:Hide()
   GameTooltip_Hide()
 end)
-Core.heroBtn:SetScript("PostClick", function(self, button, down)
-  if not down and button == "LeftButton" and IsShiftKeyDown() and self.entry then
-    Core.CallTarget(self.entry)
-  end
-end)
+ns.Chat.WireShare(Core.heroBtn, function(self) return Core.CallMacro(self.entry) end)
 Core.LayoutHero(false)

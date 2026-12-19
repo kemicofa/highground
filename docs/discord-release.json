@@ -3,8 +3,9 @@
     "Highground": "3.7.0"
   },
   "changes": [
+    "New in the beta: shift-click shares and kill calls send at once, also during a match, where pressing Enter sent nothing. Timers and the forecast send out of combat; in combat the game blocks it.",
     "Enemy heatmap now shows only areas where either side recorded kills in the last hour, hiding sighting-only heat.",
     "Enable Show all activity in Nearby → Settings → Enemy heatmap, or use /hg nearby heat all on, to include sightings without kills."
   ],
-  "notice": ""
+  "notice": "This is a beta: on CurseForge or Wago, allow beta files for Highground to get it. /reload is enough after updating."
 }

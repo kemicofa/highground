@@ -75,7 +75,7 @@ local function Info(m)
   return ns.Locale:Format("battlegrounds.objectives.value1_sc_a_s_r_value3_sc.03c152", a)
 end
 
--- One chat line for shift-click (Timers.Share): the forecast, then the
+-- One chat line for shift-click (Timers.ShareFrame): the forecast, then the
 -- bases needed and the defended result when the panel shows them. Everyone
 -- sees the score already.
 local function ChatText(m)
@@ -152,7 +152,7 @@ function Timers.ForecastWindow()
   local w = Timers.MakeWindow((ns.FRAME_PREFIX or "Highground") .. "ForecastFrame", ns.Locale:Get("battlegrounds.forecast.forecast.1c77ff"),
     "forecastPoint", { "TOP", "TOP", -Timers.THEME.timers.spacing, -150 })
   ns.Localization.Bind(w.title, "battlegrounds.forecast.forecast.1c77ff")
-  local b = CreateFrame("Frame", nil, w)
+  local b = Timers.ShareFrame(w, ChatText) -- shift-click shares the forecast
   Hud.Surface(b, "BACKGROUND"):SetAllPoints()
   b.edge = ns.Kit.Outline(b, "border")
   b.crest = b:CreateTexture(nil, "ARTWORK")
@@ -170,9 +170,6 @@ function Timers.ForecastWindow()
   b:EnableMouse(true)
   b:SetScript("OnEnter", ShowTip)
   b:SetScript("OnLeave", GameTooltip_Hide)
-  b:SetScript("OnMouseUp", function(self, button)
-    if button == "LeftButton" and IsShiftKeyDown() and self.data then Timers.Share(ChatText(self.data)) end
-  end)
   w.block = b
   w.relayout = function() Layout(w) end
   Layout(w)

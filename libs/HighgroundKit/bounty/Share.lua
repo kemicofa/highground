@@ -93,6 +93,7 @@ function Share.Draft(payload)
   local ok, problem = Chat.Draft("[HGB:" .. payload .. "]")
   if ok then return true end
   return nil, problem == "full" and ns.Locale:Get("shared.share.not_enough_room_in_the_chat_draft.7812ee")
+    or problem == "locked" and ns.Locale:Get("shared.chat.locked")
     or ns.Locale:Get("shared.share.chat_is_not_available.20aba3")
 end
 

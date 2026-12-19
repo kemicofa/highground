@@ -23,6 +23,9 @@ return function(sim, env)
       end
     end
   end
+  -- Chat slash commands a macro line can send on: the player's own message.
+  local CHANNELS = { ["/i"] = "INSTANCE_CHAT", ["/instance"] = "INSTANCE_CHAT", ["/s"] = "SAY", ["/say"] = "SAY",
+    ["/y"] = "YELL", ["/yell"] = "YELL", ["/p"] = "PARTY", ["/party"] = "PARTY", ["/raid"] = "RAID", ["/ra"] = "RAID" }
   local function macro(text)
     for line in text:gmatch("[^\n]+") do
       local command, argument = line:match("^(/%S+)%s*(.-)%s*$")
@@ -36,8 +39,8 @@ return function(sim, env)
         if sim.lastTarget then target(sim.lastTarget) end
       elseif command == "/cleartarget" then
         target(nil)
-      elseif command == "/i" or command == "/instance" then
-        sim.chat[#sim.chat + 1] = { text = argument, channel = "INSTANCE_CHAT", macro = true }
+      elseif CHANNELS[command] then
+        sim.chat[#sim.chat + 1] = { text = argument, channel = CHANNELS[command], macro = true }
       else
         error("Unsupported simulated macro: " .. line)
       end
@@ -67,7 +70,7 @@ return function(sim, env)
   end
   function sim:click(frame, button, shift, upOnly)
     frame = type(frame) == "string" and assert(env[frame]) or frame
-    assert(frame.secure, "Click fixture expects a secure action button")
+    assert(frame.secure or frame.insecureAction, "Click fixture expects a secure action button")
     assert(frame:IsVisible() and frame.enabled ~= false and frame.mouseEnabled ~= false, "Button is not clickable")
     button, self.shift = button or "LeftButton", shift or false
     local function phase(down)
@@ -77,7 +80,8 @@ return function(sim, env)
       wrapper(frame, button, down)
       local useDown = frame.attrs.useOnKeyDown
       if useDown == nil then useDown = self.useOnKeyDown ~= false end
-      if down == useDown then
+      -- InsecureActionButtonTemplate: "if not InCombatLockdown() then ...".
+      if down == useDown and not (frame.insecureAction and self.combat) then
         local kind = modified(frame, "type", button)
         if kind == "macro" then
           local text = modified(frame, "macrotext", button)

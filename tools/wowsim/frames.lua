@@ -28,7 +28,10 @@ return function(sim, env)
     local frame = { kind = kind or "Frame", name = name, parent = parent, children = {},
       scripts = {}, hooks = {}, events = {}, attrs = {}, shown = true, alpha = 1,
       width = 600, height = 400, scale = 1, points = {}, frameLevel = 1,
-      secure = template and template:find("SecureActionButtonTemplate", 1, true) ~= nil }
+      secure = template and template:find("SecureActionButtonTemplate", 1, true) ~= nil,
+      -- Blizzard's InsecureActionButtonTemplate: secure actions out of
+      -- combat only, on a frame that stays unprotected.
+      insecureAction = template and template:find("InsecureActionButtonTemplate", 1, true) ~= nil }
     setmetatable(frame, meta)
     if not (template and template:find("BackdropTemplate", 1, true)) and kind ~= "GameTooltip" then
       for _, method in ipairs(BACKDROP) do frame[method] = false end

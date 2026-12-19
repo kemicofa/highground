@@ -1,5 +1,6 @@
 -- Shift-click sharing (timers/Objectives.lua, Forecast.lua, core/Calling.lua):
--- one chat line in the chat box on the callout channel.
+-- one chat line on the callout channel, sent as the player's own macro
+-- (also during a match); clients without the share template draft it.
 -- Run from addons/Highground: luajit tests/battleground_share_test.lua
 local t = dofile("../../tools/harness.lua")("battleground sharing")
 local new = dofile("../../tools/wowsim/battleground/runtime.lua")
@@ -22,13 +23,83 @@ local function widgets(sim, env)
   }
 end
 
+-- A click where the client has no share template: the button's own
+-- PreClick and PostClick, without a secure action.
 local function shiftUp(sim, frame, button)
   sim.shift = true
-  frame:GetScript("OnMouseUp")(frame, button or "LeftButton")
+  button = button or "LeftButton"
+  frame:GetScript("PreClick")(frame, button, false)
+  frame:GetScript("PostClick")(frame, button, false)
   sim.shift = false
 end
 
-t.test("shift-click puts the forecast and timer rows in the chat box on the callout channel", function()
+local function last(sim)
+  local line = sim.chat[#sim.chat]
+  return line and (line.channel .. " " .. line.text .. (line.macro and "" or " (addon)"))
+end
+
+t.test("shift-click sends the forecast and timer rows on the callout channel, also during a match", function()
+  local sim = new("retail", {}, widgets)
+  sim:enemy("Foe")
+  sim:join(93, 529, "Arathi Basin")
+  local T, env = sim.ns.Timers, sim.env
+  T.ShowForecast({ winner = "A", left = 300, frac = 0.6, A = 900, H = 1000, max = 1500, heldWinner = "H", heldLeft = 400 })
+  local b = T.foreWin.block
+  sim.chatLockdown = true
+  sim:click(b, "LeftButton")
+  sim:click(b, "RightButton", true)
+  equal(#sim.chat, 0, "a plain click or a right shift-click sends nothing")
+  sim:click(b, "LeftButton", true)
+  equal(last(sim), "SAY Forecast: Alliance wins in 5:00 · If defended: Horde wins in 6:40",
+    "the forecast on the default callout channel, sent by the game macro the addon can't be blocked from")
+  equal(#sim.chat, 1, "once per click")
+  equal(sim.chatDraft, nil, "the chat box is untouched")
+  sim:command("call i")
+  local res = T.Windows()
+  T.ShowRows(res, {
+    T.Tag({ color = "accent", team = "A", place = "Stables", text = "Stables", left = 12, total = 30 }, "YOU"),
+    T.Tag({ color = "accent", team = "A", text = "Waiting for a graveyard timer" }, "RES"),
+  })
+  sim:click(res.rows[1], "LeftButton", true)
+  equal(last(sim), "INSTANCE_CHAT Alliance res at Stables in 12s", "a timer row on the chosen channel")
+  sim:click(res.rows[2], "LeftButton", true)
+  equal(#sim.chat, 2, "nothing for the waiting placeholder")
+  sim.combat = true
+  T.ShowRows(res, { T.Tag({ color = "accent", team = "A", place = "Farm", text = "Farm", left = 20, total = 30 }, "YOU") })
+  sim:click(res.rows[1], "LeftButton", true)
+  equal(#sim.chat, 2, "in combat the game blocks the share")
+  assert(sim.messages[#sim.messages]:find("out of combat only", 1, true), "and the player is told why")
+  sim.combat = false
+  sim:click(res.rows[1], "LeftButton", true)
+  equal(last(sim), "INSTANCE_CHAT Alliance res at Farm in 20s", "the row moved in combat and shares its new line after")
+  b:GetScript("OnEnter")(b)
+  assert(table.concat(env.GameTooltip.lines, "\n"):find("Shift-click to share in chat", 1, true), "the tooltip says how")
+end)
+
+t.test("enemy rows and the call key binding send the kill call as a macro, kept through combat", function()
+  local sim = new("retail", {})
+  sim:enemy("Caller")
+  sim:join()
+  sim:advance(1)
+  local Core = sim.ns.Core
+  local row = Core.rows[1]
+  sim.chatLockdown = true
+  row.entry.burnedAt = sim.env.GetTime()
+  sim:click(row, "LeftButton", true)
+  equal(last(sim), "SAY {rt8} KILL Caller (MAGE1 MAGE) - defensive down, GO {rt8}", "shift-click sends the current call during a match")
+  equal(sim.units.target, nil, "without targeting")
+  sim:click("HighgroundCallButton", "LeftButton")
+  equal(#sim.chat, 2, "the key binding's button sends the same call")
+  sim:event("PLAYER_REGEN_DISABLED")
+  sim.combat = true
+  sim:click(row, "LeftButton", true)
+  sim:click("HighgroundCallButton", "LeftButton")
+  equal(last(sim), "SAY {rt8} KILL Caller (MAGE1 MAGE) {rt8}", "in combat the call armed as combat started, without the expiring part")
+  equal(#sim.chat, 4, "both still send")
+  sim.combat = false
+end)
+
+t.test("without the share template, shift-click drafts the line in the chat box", function()
   local sim = new("cata", {}, widgets)
   sim:enemy("Foe")
   sim:join(93, 529, "Arathi Basin")
@@ -36,7 +107,7 @@ t.test("shift-click puts the forecast and timer rows in the chat box on the call
   sim.widgetText[1893], sim.widgetText[1894] = "Bases: 3  Resources: 900/1500", "Bases: 2  Resources: 1000/1500"
   sim:advance(0.5)
   local b = T.foreWin.block
-  b:GetScript("OnMouseUp")(b, "LeftButton")
+  b:GetScript("PreClick")(b, "LeftButton", false); b:GetScript("PostClick")(b, "LeftButton", false)
   shiftUp(sim, b, "RightButton")
   equal(sim.chatDraft, nil, "a plain click or a right shift-click shares nothing")
   shiftUp(sim, b)
@@ -93,13 +164,14 @@ t.test("shift-click puts the forecast and timer rows in the chat box on the call
   assert(sim.messages[#sim.messages]:find("Not enough room", 1, true), "and the player is told")
 end)
 
-t.test("the battleground preview prints a shared sample instead of opening chat", function()
-  local sim = new("cata", {})
+t.test("the battleground preview prints a shared sample instead of sending", function()
+  local sim = new("retail", {})
   local T = sim.ns.Timers
   sim:command("bg test")
   assert(T.previewing and T.foreWin:IsShown(), "preview shows the forecast")
-  shiftUp(sim, T.foreWin.block)
-  shiftUp(sim, T.resWin.rows[1])
+  sim:click(T.foreWin.block, "LeftButton", true)
+  sim:click(T.resWin.rows[1], "LeftButton", true)
+  equal(#sim.chat, 0, "nothing is sent")
   equal(sim.chatDraft, nil, "nothing reaches the chat box")
   assert(sim.messages[#sim.messages]:find("Sample, not sent: Alliance res at Stables in 12s", 1, true),
     "the sample line is printed: " .. tostring(sim.messages[#sim.messages]))

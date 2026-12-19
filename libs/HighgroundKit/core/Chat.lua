@@ -33,11 +33,71 @@ function Chat.LeaveOtherChannels(base, keep)
   end
 end
 
+-- True during a match: the game drops chat sent by addon code, including a
+-- chat box addon code filled (Enter then sends nothing).
+function Chat.Locked()
+  return C_ChatInfo ~= nil and Util.read(C_ChatInfo.InChatMessagingLockdown) == true
+end
+
+---------------------------------------------------------------------------
+-- Messages sent with a click. A game macro run by a secure button is the
+-- player's own message, so it also sends during a match (quick callouts).
+---------------------------------------------------------------------------
+-- One macro line, channel ("/s ") then text: no line breaks or escape
+-- codes, cut to 255 bytes on a character boundary. nil for no text.
+function Chat.Macro(channel, text)
+  if type(text) ~= "string" or Util.secret(text) then return nil end
+  text = Util.Trim((text:gsub("[%c|]", " ")))
+  if text == "" then return nil end
+  local line = (channel or "/s ") .. text
+  if #line > MAX_CHAT then line = (line:sub(1, MAX_CHAT):gsub("[\192-\255][\128-\191]*$", "")) end
+  return line
+end
+
+-- Blizzard's InsecureActionButtonTemplate runs its macro out of combat
+-- only, but its frame stays free to move and hide in combat. Clients
+-- without it have no chat lockdown; their callers draft the text instead.
+local function HasTemplate(name)
+  return C_XMLUtil ~= nil and Util.call(C_XMLUtil.GetTemplateInfo, name) ~= nil
+end
+Chat.SHARE_TEMPLATE = HasTemplate("InsecureActionButtonTemplate") and "InsecureActionButtonTemplate" or nil
+
+-- Writes button's macro attribute from macro(self) ("/s text" or nil) just
+-- before a click runs it: out of combat PreClick may, also on protected
+-- buttons. In combat a protected button keeps its last macro and the
+-- insecure template does nothing. attr: "shift-macrotext1" (shift-left
+-- click, the default) or "macrotext" (any click: key bindings, /click).
+-- after(self) runs once per such click, after the action.
+function Chat.WireShare(button, macro, after, attr)
+  attr = attr or "shift-macrotext1"
+  local shift = attr == "shift-macrotext1"
+  local function Wanted(mouse) return not shift or mouse == "LeftButton" and IsShiftKeyDown() end
+  button:SetAttribute(attr, "")
+  button:SetScript("PreClick", function(self, mouse)
+    if Wanted(mouse) and not InCombatLockdown() then self:SetAttribute(attr, macro(self) or "") end
+  end)
+  button:SetScript("PostClick", function(self, mouse, down)
+    if not down and after and Wanted(mouse) then after(self) end
+  end)
+end
+
+-- A button on parent sending macro(self) on shift-left click (WireShare).
+function Chat.ShareButton(parent, macro, after)
+  local button = CreateFrame("Button", nil, parent, Chat.SHARE_TEMPLATE)
+  button:RegisterForClicks("AnyDown", "AnyUp")
+  button:SetAttribute("useOnKeyDown", false) -- act on release, like the enemy rows' hero card
+  button:SetAttribute("shift-type1", "macro")
+  Chat.WireShare(button, macro, after)
+  return button
+end
+
 -- Append to the player's draft or open one, on channel ("/i ") when given.
 -- The player still chooses the channel and presses Enter. Failures return
--- nil and "full" / "unavailable".
+-- nil and "full" / "locked" (a match: Enter would send nothing) /
+-- "unavailable".
 function Chat.Draft(token, channel)
   if #token > MAX_CHAT then return nil, "full" end
+  if Chat.Locked() then return nil, "locked" end
   local active = ChatFrameUtil and ChatFrameUtil.GetActiveWindow or ChatEdit_GetActiveWindow
   local edit = active and active()
   if edit then

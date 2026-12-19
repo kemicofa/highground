@@ -294,7 +294,7 @@ local MEANINGS = ns.Localization.Define({}, {
 function Timers.RowFrame(w, i)
   local r = w.rows[i]
   if r then return r end
-  r = CreateFrame("Frame", nil, w)
+  r = Timers.ShareFrame(w, function(row) return w.chatText and w.chatText(row) end) -- shift-click shares (battlegrounds)
   Hud.Surface(r, "BACKGROUND"):SetAllPoints()
   r.flash = Theme.Fill(r, "BORDER", "accent")
   r.flash:SetAllPoints(); r.flash:SetAlpha(0)
@@ -333,7 +333,6 @@ function Timers.RowFrame(w, i)
   end
   r:SetScript("OnEnter", r.ShowTip)
   r:SetScript("OnLeave", GameTooltip_Hide)
-  r:SetScript("OnMouseUp", Timers.ShareClick) -- shift-click shares w.chatText(row) (battlegrounds)
   w.rows[i] = r
   return r
 end

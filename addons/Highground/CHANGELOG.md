@@ -2,8 +2,11 @@
 
 Release versions match both addon TOC files. The latest version is listed first.
 
-## [3.7.0] - 2026-12-02
+## [3.7.0] - 2026-12-19
 
+- This is a beta: CurseForge and Wago offer it only to players who allow beta or alpha files for Highground. It adds the next entry to the 3.7.0 alpha. `/reload` is enough after updating.
+- Battlegrounds: shift-click shares and kill calls now send at once instead of filling your chat box, so they also work during a match, where pressing Enter sent nothing. Shift-click a timer or the win forecast out of combat to send it on your callout channel (`/hg call s|i|raid|party|y`); in combat the game blocks it and Highground tells you. Shift-click an enemy row or the hero card, or press **Call kill target in chat** (Key Bindings → AddOns), to call that enemy; in combat it sends the call as it was when combat began. In a macro, use `/click HighgroundCallButton`. `/hg call` sends only outside a match.
+- Bounty and profile chat links can't be shared during a match; Highground now says so instead of leaving a link that won't send.
 - Nearby: the **Enemy heatmap** shows only areas where either side recorded kills in the last hour. Areas with sightings but no kills stay hidden by default.
 - Enable **Show all activity** under **Nearby → Settings → Enemy heatmap**, or use `/hg nearby heat all on`, to include sightings without kills again. `/hg nearby heat all off` returns to fights only.
 

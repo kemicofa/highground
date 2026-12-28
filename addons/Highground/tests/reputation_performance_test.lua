@@ -271,4 +271,29 @@ for _, guild in ipairs({ true, false }) do
   end)
 end
 
+t.test("member sync skips the private report digest in both directions", function()
+  local owner = F.new("Owner")
+  local W, c = F.W(owner), F.community(owner)
+  local target = F.target(owner)
+  local r = assert(W.Submit(c, target, { toxic = true }, "Incident"))
+  local copies, original = 0, W.ReportWire
+  W.ReportWire = function(report) copies = copies + 1; return original(report) end
+  W.StartSnapshot(c, "Member-Realm", W.NewID(), {})
+  t.equal(copies, 0, "a member snapshot avoids copying private notes")
+  local digest = W.Digest(c)
+  copies = 0
+  W.StartSnapshot(c, "Moderator-Realm", W.NewID(), {}, digest)
+  t.equal(copies, 1, "moderator compares notes when a digest is supplied")
+  W.StartSnapshot(c, "Moderator-Realm", W.NewID(), {})
+  t.equal(copies, 2, "an initial moderator snapshot only copies the note once")
+  local job = W.jobs[c.id .. ":Moderator-Realm"]
+  t.equal(job.records[1].value.id, r.id, "snapshot includes the report")
+  local member = F.new("Member", { native = owner.native })
+  local M, mc = F.W(member), F.community(member)
+  mc.synced, M.requests = true, {}
+  M.Digest = function() error("members cannot request private reports") end
+  assert(M.RequestPeer(mc, "Owner-Realm", true))
+  owner:assertHealthy(); member:assertHealthy()
+end)
+
 t.finish("Reputation performance: " .. t.tests .. " scenarios, " .. t.failures .. " failures")

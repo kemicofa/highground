@@ -118,4 +118,113 @@ test("a new report after retention needs a fresh review", function()
   s:assertHealthy()
 end)
 
+test("successive decisions cover the remaining members and any amended reports", function()
+  local s = F.new("Owner")
+  local W, c, target = F.W(s), F.community(s), F.target(s)
+  for i = 1, W.MAX_MEMBERS do
+    local id = W.NewID()
+    c.reports[id] = { id = id, account = string.format("account%020d", i),
+      by = "Member" .. string.char(97 + math.floor(i / 676), 97 + math.floor(i / 26) % 26, 97 + i % 26) .. "-Realm",
+      target = W.Copy(target), categories = { toxic = true }, note = "", revision = 100, at = W.Now() }
+  end
+  W.Changed(c)
+  local first = assert(W.Decide(c, target, "dismiss", {}, "Reviewed"))
+  local row = W.FindCase(c, target)
+  assert(row.pending > 0 and row.pending < W.MAX_MEMBERS / 2)
+  local amended = row.reports[next(first.reviewed)]
+  amended.revision = amended.revision + 1
+  W.Changed(c)
+  local second = assert(W.Decide(c, target, "dismiss", {}, "Reviewed"))
+  equal(W.FindCase(c, target).pending, 0, "a second review reaches the rest of the list")
+  equal(second.reviewed[amended.account], amended.revision, "amendments also get priority")
+  assert(#s.ns.Codec.Pack(second) <= W.MAX_RECORD)
+  local again = F.new("Owner", { database = W.Copy(W.db), native = s.native })
+  local A = F.W(again)
+  equal(A.FindCase(A.Get(c.id), target).pending, 0, "both parts survive a reload")
+  s:assertHealthy(); again:assertHealthy()
+end)
+
+test("a few hundred long but valid account IDs can exceed one record", function()
+  local s = F.new("Owner")
+  local W, c, target = F.W(s), F.community(s), F.target(s)
+  local op = W.Copy(assert(W.Decide(c, target, "dismiss", {}, "Reviewed")))
+  for i = 1, 400 do op.reviewed[string.format("%080d", i)] = 1 end
+  assert(W.ValidOperation(c, op) and #s.ns.Codec.Pack(op) > W.MAX_RECORD)
+  W.FitOperation(op, W.MAX_RECORD)
+  assert(#s.ns.Codec.Pack(op) <= W.MAX_RECORD, "fit by encoded bytes regardless of report count")
+  assert(W.Count(op.reviewed) > 0)
+  s:assertHealthy()
+end)
+
+test("a reviewed proposal need not be resent after the delivery receipt was lost", function()
+  local s = F.new("Member", { native = F.native("Owner") })
+  local W, c, target = F.W(s), F.community(s), F.target(s)
+  local r = assert(W.Submit(c, target, { toxic = true }, "Incident"))
+  local author = "Owner-Realm"
+  local op = { id = author .. ":1", by = author, sequence = 1, clock = 1, at = W.Now(), target = W.Copy(target),
+    kind = "dismiss", categories = {}, note = "Handled", clears = {}, reviewed = { [r.account] = r.revision } }
+  assert(W.MergeOperation(c, op, author))
+  assert(W.db.pending[r.id], "no delivery receipt")
+  s.now = s.now + (W.REPORT_DAYS + 1) * 86400
+  W.PruneReports(c)
+  equal(c.reports[r.id], nil, "old reviewed note expired")
+  equal(W.db.pending[r.id], nil, "the old note is no longer waiting to be sent")
+  local nextReport = assert(W.Submit(c, target, { scamming = true }, "New incident"))
+  assert(W.db.pending[nextReport.id] and W.FindCase(c, target).pending == 1)
+  s:assertHealthy()
+end)
+
+test("a member's fresh report reaches a reviewer whose cleanup runs later", function()
+  local native = F.native("Owner")
+  local owner, member = F.new("Owner", { native = native }), F.new("Member", { native = native })
+  local W, M, c = F.W(owner), F.W(member), F.community(owner)
+  local mc = F.join(owner, member, c)
+  local target = F.target(member)
+  local first = assert(M.Submit(mc, target, { toxic = true }, "Earlier incident"))
+  F.pump({ owner, member }, 10)
+  assert(c.reports[first.id] and not M.db.pending[first.id], "first report received")
+  local decision = assert(W.Decide(c, target, "dismiss", {}, "Resolved"))
+  F.pump({ owner, member }, 15)
+  assert(mc.operations[decision.id], "member received the review")
+  local elapsed = (W.REPORT_DAYS + 1) * 86400
+  member.now, owner.now = member.now + elapsed, owner.now + elapsed
+  M.PruneReports(mc)
+  local fresh = assert(M.Submit(mc, target, { scamming = true }, "New incident"))
+  assert(fresh.id ~= first.id and fresh.revision > first.revision)
+  local early = W.Copy(fresh); early.at = first.at
+  owner.now = owner.now - elapsed
+  equal(W.MergeReport(c, early, M.Me()), false, "an unexpired report cannot be replaced by a new ID")
+  owner.now = owner.now + elapsed
+  local review = W.Copy(c); review.operations = {}
+  equal(W.MergeReport(review, fresh, M.Me()), false, "old unreviewed report still protects one vote")
+  assert(W.MergeReport(c, fresh, M.Me()), "new revision replaces the expired vote before local cleanup")
+  equal(W.Count(c.reports), 1, "there is still only one vote")
+  equal(W.FindCase(c, target).pending, 1, "new incident awaits review")
+  equal(W.MergeReport(c, first, M.Me()), false, "replay of the retired vote is ignored")
+  W.PruneReports(c)
+  F.pump({ owner, member }, 160)
+  equal(M.db.pending[fresh.id], nil, "normal retry obtained a moderator receipt")
+  equal(W.FindCase(c, target).pending, 1, "a retry does not increase the count")
+  assert(W.Decide(c, target, "dismiss", {}, "Investigated"))
+  F.pump({ owner, member }, 100)
+  equal(M.FindCase(mc, target).pending, 0, "a new decision reaches the member")
+  owner:assertHealthy(); member:assertHealthy()
+end)
+
+test("two copies of the same revision cannot acknowledge different report notes", function()
+  local s = F.new("Owner")
+  local W, c = F.W(s), F.community(s)
+  local report = assert(W.Submit(c, F.target(s), { toxic = true }, "Reviewed note"))
+  local copy = W.ReportWire(report)
+  assert(W.MergeReport(c, copy, W.Me()), "a matching retry can be acknowledged")
+  copy.note = "Another note"
+  equal(W.MergeReport(c, copy, W.Me()), false, "a conflicting revision was not received")
+  copy.note, copy.categories.other = report.note, true
+  equal(W.MergeReport(c, copy, W.Me()), false, "a category was added")
+  copy.categories.toxic = nil
+  equal(W.MergeReport(c, copy, W.Me()), false, "a category was swapped")
+  equal(c.reports[report.id].note, "Reviewed note", "the first version is retained")
+  s:assertHealthy()
+end)
+
 t.finish("Reputation model: " .. t.tests .. " scenarios")

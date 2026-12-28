@@ -43,13 +43,15 @@ Communities and older guild addons use small discovery whispers to native modera
 
 Updated addons automatically check sharing compatibility. A known incompatible version explains why a transfer cannot start; clients without compatibility announcements retain existing behavior.
 
-Reports go to moderators. Approved explanations, decisions and revocations are shared with members. Historical decisions remain valid after a moderator steps down; new decisions require current native permissions. Transfers are chunked, retried and staged before activation. A pending proposal is cleared only after a native moderator who was sent that revision acknowledges it. There is no server-hosted database; queued reports need the reporting character online to send.
+Reports go to moderators. Approved explanations, decisions and revocations are shared with members. Historical decisions remain valid after a moderator steps down. New decisions require current native permissions. Transfers are chunked, retried and staged before activation. A proposal shows as received once a native moderator who was sent that revision acknowledges it. Queued reports need the reporting character online to send.
 
 One generated reporting identity spans characters in this installation. It is not a Blizzard account identifier: resetting saved data or using another installation can bypass deduplication, but one character still counts once per reported player. Notes should contain only information intended for the recipient group. Previously received copies cannot be remotely erased.
 
 The data addon owns reports, moderation history, pending deliveries and feature preferences. It stores native organization IDs as references, without duplicating their membership or permissions. Data is written by WoW on logout/reload. Back up `HighgroundReputationData.lua` before resetting it.
 
-Each organization retains up to 2,000 reports, at most 50 from one character; reviewed reports are dropped after 180 days. A decision covers as many reports as fit one message, and any others stay in **Proposals**. At 4,000 moderation records, decisions that can no longer change a case (an older ban, revocation or dismissal of the same player) are dropped; the current decision and revocations that still apply stay. If none can go, the history refuses changes. Battle.net chat, chat bubbles and third-party chat windows are outside the standard player-chat filters.
+Each organization retains up to 2,000 reports, at most 50 from one character. Reviewed reports expire after 180 days, including queued copies with missing receipts. A new report about the same player then returns to **Proposals**. If one decision cannot cover every report in a single message, the remaining reports stay in **Proposals** and come first on the next decision.
+
+At 4,000 moderation records, decisions that can no longer change a case (an older ban, revocation or dismissal of the same player) are dropped. The current decision and revocations that still apply stay. If none can go, the history refuses changes. Battle.net chat, chat bubbles and third-party chat windows are outside the standard player-chat filters.
 
 ## Navigation and preview
 

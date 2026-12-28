@@ -49,8 +49,9 @@ function W.StartSnapshot(c, target, request, heads, reportDigest)
     return a.id < b.id
   end)
   for _, op in ipairs(ops) do records[#records + 1] = { type = "op", value = W.Copy(op) } end
-  local reports = W.Digest(c)
-  if W.CanModerate(c, target) and reportDigest ~= reports then
+  -- Members only receive decisions. Even for a moderator there is no
+  -- reason to encode the entire report store without a digest to compare.
+  if W.CanModerate(c, target) and (reportDigest == nil or reportDigest ~= W.Digest(c)) then
     for _, report in pairs(c.reports) do records[#records + 1] = { type = "report", value = W.ReportWire(report) } end
   end
   local key = c.id .. ":" .. target

@@ -271,7 +271,15 @@ function Panel.Copy(perCharacter)
     Host.Say(Locale:Get("macros.buildlogic.fix_the_errors_first.290d85")); Panel.Analyze(); return false
   end
   local name = Panel.Name()
-  local ok, msg = Win.Save(name, body, perCharacter)
+  local source = Panel.editing
+  local expected
+  if source and source.existing and source.name == name and source.perCharacter == perCharacter then
+    -- If the destination was deleted, the editor offers Save as a new
+    -- macro. Only an existing destination needs the original text.
+    expected = Macros.Find(name, perCharacter) and source.body or false
+  end
+  local ok, msg = Win.Save(name, body, perCharacter, expected)
+  if ok then Panel.editing = { existing = true, name = name, body = body, perCharacter = perCharacter } end
   -- The result stays beside Save, not only in chat, for this exact macro.
   Panel.outcome = { state = ok and "saved" or "failed", body = body, name = name, perCharacter = perCharacter,
     text = ok and Locale:Format("macros.buildlogic.saved_value2_to_value4_open_wow_macros.098fbc", { value2 = name,

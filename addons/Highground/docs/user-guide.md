@@ -376,9 +376,9 @@ Lines you type by hand survive recipe changes. **Manual edits** identifies text 
 
 ### My macros
 
-Your existing macros show their storage destination and flag problems as **Needs editing**. **Edit macro** opens the saved text in **Create**. **More** offers copying to the other destination, which asks before replacing other text under the same name there, and **Export macro**. **Export all** and **Import** appear on this tab. **Open WoW macros** opens Blizzard's window.
-
-Imports open a per-macro review: existing names start **Skipped**; choose **Replace / add**, **Skip** or **Rename**, then **Import selected**. Names, bodies and available slots are checked before writing. **Undo changes** (`/hg macros history`) keeps the last 40 addon writes, including imports and rank updates. Undo restores the previous body or removes a macro just created by Highground; because a restore cannot itself be undone, **Undo change** asks for a second click on the same entry. Restore the newest change first; later manual edits are protected. The history shows this character’s backups for the current faction and realm/ruleset, plus shared General macro backups. Character macros must be restored in their original context, outside combat.
+- **Edit macro** opens saved text in **Create**. Each card shows its destination and flags problems as **Needs editing**. **More** lets you export a macro or copy it to the other tab, with confirmation before replacing different text. **Open WoW macros** opens Blizzard's window.
+- **Export all** and **Import** are on this tab. The import review starts existing names as **Skipped**. Choose **Replace / add**, **Skip** or **Rename**, then **Import selected**. Highground checks names, bodies and slots before writing. If a saved macro changes during editing or review, reopen it to check the latest text or choose another name.
+- **Undo changes** (`/hg macros history`) shows the last 40 writes for this character’s faction and realm or ruleset, including shared General backups, imports and rank updates. Outside combat, click **Undo change** twice on the same entry to restore the previous text or delete a newly created macro. This action is permanent. Restore the newest change first, on the original character for Character macros. Ignored writes leave your backups intact.
 
 ### Spell ranks (WoW Forever)
 
@@ -386,7 +386,7 @@ A spell name without a rank, like `/cast Frostbolt`, casts your highest rank. Ev
 
 - **Highest spell rank** (Macros → Settings, on by default): when you learn a new rank, action buttons on the rank it replaces move up to it. Buttons on lower ranks, kept on purpose to save mana, stay. **Also in macros** does the same for `Name(Rank N)` in your macros. Changes wait until you leave combat.
 - **Spell ranks** (next to Players and World) lists a preset for every spell in your spellbook that has ranks. Each casts the spell by name, so it always uses your highest rank, also after you learn a new one. Heals and buffs go to the ally under your mouse, then your target, then you; other spells to your target, with focus and mouseover variants. `/hg macros presets` opens it.
-- `/hg macros ranks` moves every button and macro on a lower rank up to your highest rank.
+- `/hg macros ranks` upgrades buttons and macros on lower ranks. If the game refuses a change, check your action bars and macros, then retry with an empty cursor.
 - Create has a **Rank** field: empty casts your highest rank; a number pins that rank. The checker warns when a macro pins a rank lower than one you know.
 
 ### Checks and autocomplete

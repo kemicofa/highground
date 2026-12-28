@@ -15,6 +15,7 @@ local lines = {
 local function Add(line) lines[#lines + 1] = line end
 local function Escape(text) return (text:gsub("|", "\\|")) end
 local function Availability(row)
+  if row.command == "history" then return " (listed under Arena when only Arena is enabled)" end
   return row.cata and " (Cata)" or row.caps == "spellRanks" and " (WoW Forever)"
     or (row.caps == "enemyMarks" or row.caps == "matchSharing" or row.caps == "rated" or row.owner == "arena" or row.module == "arena") and " (not WoW Forever)"
     or row.caps and (" (requires " .. row.caps .. ")") or ""

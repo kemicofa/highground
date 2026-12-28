@@ -31,7 +31,6 @@ C.Register("battlegrounds", "highground.modules.battlegrounds.2de13e", {
   L("sizes preview", "sizes.command_preview", "battlegrounds-settings", "sizes.preview.start"),
   A("kit", "battlegrounds.commands.print_tracked_cooldowns_for_your_target_or.0d757f", "battlegrounds.commands.show_target_cooldowns.7698c5", { cata = true }),
   L("exec", "battlegrounds.commands.set_the_execute_health_threshold.511f1c", "behavior", "battlegrounds.commands.execute_threshold.d8cefd", { usage = "PCT" }),
-  C.Tool("history", "battlegrounds.commands.review_saved_pvp_results_and_observed_objective.8f8151", "history", "highground.toursteps.open_match_history.2cef7d"),
   L("bg test", "battlegrounds.commands.start_or_stop_battleground_enemy_rows_timers.3af8e3", "battlegrounds-previews", "battlegrounds.commands.battleground_panel_preview_controls.629df4"),
   A("bg test stop", "battlegrounds.commands.stop_the_battleground_panel_previews.be5439", "battlegrounds.commands.stop_battleground_previews.6dc499"),
   A("bg profiler start", "battlegrounds.commands.record_a_battleground_for_analysis_events_timers.225e86", "battlegrounds.commands.start_battleground_profiler.326d35"),
@@ -132,6 +131,7 @@ C.Register("battlegrounds", "highground.modules.battlegrounds.2de13e", {
   A("cap why", "battlegrounds.commands.explain_capture_detection_for_your_current_target.adf234", "battlegrounds.commands.explain_capture_detection.ae42c8"),
   A("cap probe", "battlegrounds.commands.start_or_stop_recording_capture_diagnostics.c2be73", "battlegrounds.commands.toggle_capture_recording.918531", { cata = true }),
   A("cap clear", "battlegrounds.commands.clear_capture_diagnostics_while_preserving_learned_capture.b4bba2", "battlegrounds.commands.clear_capture_diagnostics.35fcea", ns.Localization.Define({ confirm = ns.Locale:Get("battlegrounds.commands.clear_recorded_capture_diagnostics_learned_capture_spells.e076dc") }, { confirm = "battlegrounds.commands.clear_recorded_capture_diagnostics_learned_capture_spells.e076dc" })),
+  C.MatchHistory("battlegrounds"),
 }, {
   ns.Localization.Define({ cmd = "bg test", label = ns.Locale:Get("highground.setuplayout.battleground_panels.57e3c7"), desc = ns.Locale:Get("battlegrounds.commands.enemy_list_kill_target_card_timers_objectives.849512") }, { label = "highground.setuplayout.battleground_panels.57e3c7", desc = "battlegrounds.commands.enemy_list_kill_target_card_timers_objectives.849512" }),
   ns.Localization.Define({ cmd = "sniper test", label = ns.Locale:Get("battlegrounds.commands.target_marker.98375f"), desc = ns.Locale:Get("battlegrounds.commands.crosshair_on_any_target_with_a_visible.34b13e") }, { label = "battlegrounds.commands.target_marker.98375f", desc = "battlegrounds.commands.crosshair_on_any_target_with_a_visible.34b13e" }),

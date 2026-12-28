@@ -18,12 +18,7 @@ function P.Now()
   return U.value(U.call(GetServerTime)) or time()
 end
 
-function P.Copy(v)
-  if type(v) ~= "table" then return v end
-  local out = {}
-  for k, value in pairs(v) do out[k] = P.Copy(value) end
-  return out
-end
+P.Copy = ns.Saved.Copy
 
 function P.Integer(n, lo, hi)
   return type(n) == "number" and n == n and n == math.floor(n) and n >= lo and n <= hi
@@ -72,10 +67,10 @@ function P.Init()
   if not P.ID(db.id) then db.id, db.identityAt = Identity(), P.Now() end
   db.sequence = P.Integer(db.sequence, 0, 1000000000) and db.sequence or 0
   db.aliases = type(db.aliases) == "table" and db.aliases or {}
-  db.scopes = type(db.scopes) == "table" and db.scopes or {}
   db.aliases[db.id] = true
   _G.HighgroundBountyNetworkDB = db
   P.db, P.ready = db, true
+  B.Recovery.Network(db)
 end
 
 function P.Data()
@@ -98,15 +93,21 @@ function P.PruneOtherScopes()
         P.pruning = data
         U.Guard("shared bounties", P.Prune)
         P.pruning = nil
-        if next(data.offers) == nil and next(data.claims) == nil then P.db.scopes[key] = nil end
+        if not data.bountyRecovery and next(data.offers) == nil and next(data.claims) == nil then P.db.scopes[key] = nil end
       end
     end
   end
 end
 
 function P.NewID()
-  P.db.sequence = P.db.sequence + 1
-  return P.db.id .. "." .. P.db.sequence
+  local db = P.db
+  if db.sequence >= 1000000000 or #db.id > 53 then
+    -- Keep older contributions manageable when the next ID would be too long.
+    db.id, db.identityAt, db.sequence = Identity(), P.Now(), 0
+    db.aliases[db.id] = true
+  end
+  db.sequence = db.sequence + 1
+  return db.id .. "." .. db.sequence
 end
 
 -- Account IDs travel in clear: they keep alts to one offer per target,

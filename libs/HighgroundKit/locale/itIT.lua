@@ -3530,6 +3530,7 @@ assert((ns.Locale or HighgroundLocale):Register("itIT", {
   ["shared.publicclaims.approve_the_claim_before_recording_payment.c35a25"] = "Approva la richiesta prima di registrare il pagamento.",
   ["shared.publicclaims.payment_recorded_manually_no_gold_was_transferred.e23388"] = "Pagamento registrato manualmente. Nessun oro è stato trasferito da Highground.",
   ["shared.publicstore.shared_bounty_data_needs_a_newer_addon.c4fea4"] = "I dati delle taglie condivise richiedono una versione più recente dell'addon. Aggiorna Highground prima di usarli.",
+  ["bounty.recovery.notice"] = "Highground ha messo da parte i dati illeggibili delle taglie. Controlla le richieste, i pagamenti e l’oro disponibile prima di pubblicare.",
   ["shared.publictransport.shared_bounties_off.1a557e"] = "Taglie condivise disattivate",
   ["shared.publictransport.waiting_for_the_forever_ruleset.d9cc00"] = "In attesa delle regole Forever",
   ["shared.publictransport.joining_realm_faction_bounty_channel.49e278"] = "Accesso al canale delle taglie di reame/fazione",

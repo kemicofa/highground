@@ -3530,6 +3530,7 @@ assert((ns.Locale or HighgroundLocale):Register("zhTW", {
   ["shared.publicclaims.approve_the_claim_before_recording_payment.c35a25"] = "在記錄付款之前批准領取申請。",
   ["shared.publicclaims.payment_recorded_manually_no_gold_was_transferred.e23388"] = "付款手動記錄。Highground沒有轉移金幣。",
   ["shared.publicstore.shared_bounty_data_needs_a_newer_addon.c4fea4"] = "共享懸賞資料需要更新的插件版本。使用它之前更新 Highground。",
+  ["bounty.recovery.notice"] = "Highground 已將無法讀取的懸賞紀錄另行保存。發布懸賞前，請檢查申領紀錄、付款紀錄及可用金幣。",
   ["shared.publictransport.shared_bounties_off.1a557e"] = "共享懸賞",
   ["shared.publictransport.waiting_for_the_forever_ruleset.d9cc00"] = "等待Forever 的規則集",
   ["shared.publictransport.joining_realm_faction_bounty_channel.49e278"] = "加入王國/派系懸賞通道",

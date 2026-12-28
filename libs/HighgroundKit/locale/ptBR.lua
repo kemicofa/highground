@@ -3530,6 +3530,7 @@ assert((ns.Locale or HighgroundLocale):Register("ptBR", {
   ["shared.publicclaims.approve_the_claim_before_recording_payment.c35a25"] = "Aprove a reivindicação antes de registrar o pagamento.",
   ["shared.publicclaims.payment_recorded_manually_no_gold_was_transferred.e23388"] = "Pagamento registrado manualmente. Nenhum ouro foi transferido pelo Highground.",
   ["shared.publicstore.shared_bounty_data_needs_a_newer_addon.c4fea4"] = "Os dados de recompensas compartilhadas precisam de uma versão mais recente do addon. Atualize o Highground antes de usá-los.",
+  ["bounty.recovery.notice"] = "O Highground separou os registros de recompensas que não pôde ler. Confira os pedidos, os pagamentos e o ouro disponível antes de publicar.",
   ["shared.publictransport.shared_bounties_off.1a557e"] = "Recompensas compartilhadas desativadas",
   ["shared.publictransport.waiting_for_the_forever_ruleset.d9cc00"] = "Aguardando as regras do Forever",
   ["shared.publictransport.joining_realm_faction_bounty_channel.49e278"] = "Entrando no canal de recompensas do reino/facção",

@@ -12,11 +12,18 @@ t.test("copies are deep, plain and never aliased", function()
   t.equal(copy.f, nil, "functions dropped")
   t.equal(copy[print], nil, "function keys dropped")
   t.equal(copy.nested.deep.x, true, "nested values copied")
-  local cycle = {}
-  cycle.self = cycle
-  local level, depth = Saved.Copy(cycle), 0
+  t.equal(Saved.Copy(print), nil, "unsupported root values dropped")
+  local cycle = { child = { keep = false } }
+  cycle.self, cycle.child.parent = cycle, cycle
+  local plain = Saved.Copy(cycle)
+  t.equal(plain.self, nil, "direct cycle dropped")
+  t.equal(plain.child.parent, nil, "back edge dropped")
+  t.equal(plain.child.keep, false, "valid values beside cycles survive")
+  local deep = {}
+  for _ = 1, 20 do deep = { self = deep } end
+  local level, depth = Saved.Copy(deep), 0
   while level do depth, level = depth + 1, level.self end
-  t.equal(depth, 16, "cycles end at the depth limit")
+  t.equal(depth, 16, "deep acyclic data still has a depth limit")
 end)
 
 t.test("tables are repaired without replacing valid ones", function()

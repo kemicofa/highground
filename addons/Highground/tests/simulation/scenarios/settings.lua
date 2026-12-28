@@ -99,6 +99,19 @@ test("invalid profile imports are rejected atomically across all setting types",
   local bad = Codec.Encode64("WB2;n=Bad;f=cata;a=battlegrounds;x=" .. Codec.Encode64(Codec.Pack({
     bg10 = { points = { killPer = 3 } }, bg40 = { points = { killPer = 9999 } } })))
   equal(select(1, CS.Import(bad)), false, "one invalid size rejects the whole code")
+  for _, data in ipairs({ {}, { bg15 = {} }, { bg10 = {}, unknown = {} }, { bg10 = { setup = { features = false } } } }) do
+    local code = Codec.Encode64("WB2;n=Broken;f=cata;a=battlegrounds;x=" .. Codec.Encode64(Codec.Pack(data)))
+    equal(select(1, CS.Import(code)), false, "a malformed size map cannot be imported")
+    local imports = db.profileImports
+    imports[1] = { name = "Broken", addons = { battlegrounds = data } }
+    local previous = CS.Entry().addons.battlegrounds
+    assert(CS.TogglePreview())
+    equal(CS.Copy({ import = 1 }, "battlegrounds"), false, "a malformed saved copy is rejected")
+    equal(CS.Entry().addons.battlegrounds, previous, "invalid copies leave all sizes alone")
+    assert(CS.Previewing(), "invalid copies leave the preview running")
+    CS.StopPreview()
+    imports[1] = nil
+  end
   equal(Count(), 0, "and adds nothing")
   equal(db.points.killPer, 9, "and changes nothing")
 end)

@@ -9,19 +9,26 @@ ns.Saved = Saved
 
 local SCALAR = { string = true, number = true, boolean = true }
 
--- A deep copy of plain data. Functions, userdata and nesting beyond 16
--- levels (including cycles) are left out; shared subtables become copies.
-function Saved.Copy(value, depth)
-  if type(value) ~= "table" then return value end
-  depth = depth or 0
-  if depth >= 16 then return nil end
+-- Track only ancestors. Following two links back to a parent until the
+-- depth limit would otherwise expand a small cycle into thousands of copies.
+local function CopyTable(value, depth, ancestors)
+  if depth >= 16 or ancestors[value] then return nil end
+  ancestors[value] = true
   local out = {}
   for key, child in pairs(value) do
-    if SCALAR[type(key)] and (SCALAR[type(child)] or type(child) == "table") then
-      out[key] = Saved.Copy(child, depth + 1)
+    if SCALAR[type(key)] then
+      if SCALAR[type(child)] then out[key] = child
+      elseif type(child) == "table" then out[key] = CopyTable(child, depth + 1, ancestors) end
     end
   end
+  ancestors[value] = nil
   return out
+end
+
+-- A deep copy of plain data. Shared subtables become independent copies.
+function Saved.Copy(value)
+  if type(value) == "table" then return CopyTable(value, 0, {}) end
+  if SCALAR[type(value)] then return value end
 end
 
 -- parent[key] as a table, replacing a missing or wrong-typed value.
@@ -78,14 +85,17 @@ function Saved.Room(map, limit)
   return Saved.Count(map) < limit
 end
 
+-- Release markers are positive integers. A non-finite value also fails
+-- the remainder check and must not suppress all subsequent upgrades.
+function Saved.Version(value)
+  if type(value) == "number" and value >= 1 and value % 1 == 0 then return value end
+end
+
 -- Run fn(db) once per version. db[field] records the last applied version;
 -- a missing or damaged value counts as 1, the first release. Upgrades must
 -- be idempotent: a damaged marker runs them again.
 function Saved.Migrate(db, field, version, fn)
-  local current = db[field]
-  -- Release markers are positive integers. A non-finite value also fails
-  -- the remainder check and must not suppress all subsequent upgrades.
-  if type(current) ~= "number" or current < 1 or current % 1 ~= 0 then current = 1 end
+  local current = Saved.Version(db[field]) or 1
   if current < version then
     fn(db)
     db[field] = version

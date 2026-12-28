@@ -54,6 +54,38 @@ end
 
 local function Plain(value) return type(value) == "table" and value or {} end -- damaged saved values copy as empty
 
+local BURST_MODE = { auto = true, purge = true, cc = true, off = true }
+local function Cooldown(key, value)
+  return Finite(key, 1, 10000000) and key % 1 == 0 and type(value) == "boolean"
+end
+local function Burst(key, value)
+  return Finite(key, 1, 10000000) and key % 1 == 0 and BURST_MODE[value]
+end
+local function Channel(key, value)
+  return (key == "text" or key == "sound") and type(value) == "boolean"
+end
+local function Sound(key, value)
+  return ns.Alerts.Choosable(key) and type(value) == "string" and ns.Alerts.SoundLabel(value) ~= value
+end
+
+-- Repair live choices before taking a character's first snapshot. An import
+-- with the same damage is rejected as a unit by PrepareSetup below.
+local function Repair(owner, field, valid)
+  local entries = owner[field]
+  if type(entries) ~= "table" then owner[field] = nil; return end
+  for key, value in pairs(entries) do
+    if not valid(key, value) then entries[key] = nil end
+  end
+end
+
+function P.RepairSavedSetup(db)
+  Repair(db, "disabledCooldowns", Cooldown)
+  Repair(db, "burstModes", Burst)
+  local alerts = ns.Alerts.Settings()
+  Repair(alerts, "sounds", Sound)
+  for key in pairs(alerts.channels) do Repair(alerts.channels, key, Channel) end
+end
+
 function P.SnapshotSetup()
   local positions = {}
   for _, key in ipairs(Core.POSITION_KEYS) do if Core.pos[key] then positions[key] = Copy(Core.pos[key]) end end
@@ -120,7 +152,8 @@ function P.PrepareSetup(source)
     local setup = Copy(source)
     assert(setup, "invalid setup data")
     for _, key in ipairs({ "features", "preferences", "positions", "style", "alerts", "disabledCooldowns", "burstModes" }) do
-      assert(type(setup[key] or {}) == "table", "invalid " .. key); setup[key] = setup[key] or {}
+      if setup[key] == nil then setup[key] = {} end
+      assert(type(setup[key]) == "table", "invalid " .. key)
     end
     -- Older setups carry an alert level and separate sound options.
     assert(ns.Alerts.Upgrade(setup, setup.preferences), "invalid alert preset")
@@ -142,29 +175,25 @@ function P.PrepareSetup(source)
     for key, value in pairs(setup.features) do
       if Core.SavedDefs[key] then setup.preferences[key] = value end
     end
-    local anchors = { TOP = true, TOPLEFT = true, TOPRIGHT = true, LEFT = true, CENTER = true, RIGHT = true,
-      BOTTOM = true, BOTTOMLEFT = true, BOTTOMRIGHT = true }
     local positions = {}; for _, key in ipairs(Core.POSITION_KEYS) do positions[key] = true end
     for key, v in pairs(setup.positions) do
-      assert(positions[key] and type(v) == "table" and anchors[v[1]] and anchors[v[2]]
-        and Finite(v[3], -10000, 10000) and Finite(v[4], -10000, 10000), "invalid window position")
+      assert(positions[key] and ns.Kit.ValidPoint(v), "invalid window position")
     end
     Style(setup.style)
     Core.NormalizePanelStyle(setup.style, setup.features.compact or setup.preferences.compact)
     local alerts = setup.alerts
-    assert(type(alerts.channels or {}) == "table", "invalid alert channels")
+    assert(alerts.channels == nil or type(alerts.channels) == "table", "invalid alert channels")
     local known = {}; for _, def in ipairs(ns.Alerts.categories) do known[def.key] = true end
     for key, value in pairs(alerts.channels or {}) do
       assert(known[key] and type(value) == "table", "invalid alert category")
-      for channel, on in pairs(value) do assert((channel == "text" or channel == "sound") and type(on) == "boolean", "invalid alert channel") end
+      for channel, on in pairs(value) do assert(Channel(channel, on), "invalid alert channel") end
     end
-    assert(type(alerts.sounds or {}) == "table", "invalid alert sounds")
+    assert(alerts.sounds == nil or type(alerts.sounds) == "table", "invalid alert sounds")
     for key, value in pairs(alerts.sounds or {}) do
-      assert(known[key] and ns.Alerts.Choosable(key) and type(value) == "string" and ns.Alerts.SoundLabel(value) ~= value, "invalid alert sound")
+      assert(known[key] and Sound(key, value), "invalid alert sound")
     end
-    for key, value in pairs(setup.disabledCooldowns) do assert(Finite(key, 1, 10000000) and type(value) == "boolean", "invalid cooldown preference") end
-    for key, value in pairs(setup.burstModes) do assert(Finite(key, 1, 10000000) and type(value) == "string"
-      and ({ auto = true, purge = true, cc = true, off = true })[value], "invalid burst preference") end
+    for key, value in pairs(setup.disabledCooldowns) do assert(Cooldown(key, value), "invalid cooldown preference") end
+    for key, value in pairs(setup.burstModes) do assert(Burst(key, value), "invalid burst preference") end
     return setup
   end)
   return ok and result or nil, not ok and tostring(result) or nil

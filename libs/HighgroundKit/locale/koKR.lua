@@ -1231,7 +1231,7 @@ assert((ns.Locale or HighgroundLocale):Register("koKR", {
   ["highground.profilesharing.chat_sharing_is_unavailable_use_export_to.2cef83"] = "채팅 공유는 사용할 수 없습니다. 내보내기 를 사용하여 이 프로필을 복사합니다.",
   ["highground.profilesharing.your_character_name_is_not_available_yet.7536f7"] = "캐릭터 이름은 아직 사용할 수 없습니다.",
   ["highground.profilesharing.give_the_profile_a_name_without_line.1a98ba"] = "공유하기 전에 줄바꿈 없이 프로필 이름을 지정합니다.",
-  ["highground.profilesharing.this_saved_profile_could_not_be_shared.7a864f"] = "이 저장된 프로필을 공유할 수 없습니다. 현재 설정을 새 프로필로 저장합니다.",
+  ["highground.profilesharing.this_saved_profile_could_not_be_shared.7a864f"] = "이 프로필을 공유할 수 없습니다. 이 애드온에 저장된 설정을 확인하세요.",
   ["highground.profilesharing.this_profile_is_too_large_for_chat.7bb31c"] = "이 프로필은 채팅 공유에 너무 큽니다. 내보내기를 사용하여 복사합니다.",
   ["highground.profilesharing.eight_profiles_are_already_shared_wait_for.27ac59"] = "이미 여덟 개의 프로필이 공유되어 있습니다. 링크가 만료될 때까지 기다리거나 내보내기를 사용하세요.",
   ["highground.profilesharing.these_profile_details_are_too_long_for.8c88f6"] = "이 프로필 정보는 채팅에 너무 길어요. 대신 내보내기를 사용합니다.",

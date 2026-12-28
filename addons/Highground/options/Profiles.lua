@@ -41,6 +41,7 @@ function Profiles.ShowExport(addon)
   local code = ns.CharacterSettings.Export(addon)
   c:Open(L:Format("profiles.share.export_heading", { addon = Profiles.AddonLabel(addon) }),
     L:Format("profiles.share.export_hint", { name = ns.CharacterSettings.Name() }), code or "", true)
+  if not code then c:SetStatus(L:Get("highground.profilesharing.this_saved_profile_could_not_be_shared.7a864f"), "error") end
   Fit(c)
   return c
 end

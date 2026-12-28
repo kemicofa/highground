@@ -286,7 +286,7 @@ assert((ns.Locale or HighgroundLocale):Register("ruRU", {
   ["highground.display.now_value2_hg_mark_icon_1_8.cc4c9a"] = "Сейчас: {value2}  |  /hg mark icon 1-8",
   ["highground.display.sharing_isn_t_available_on_wow_forever.7e2479"] = "Обмен данными недоступен в WoW Forever: во время матчей на полях боя игра блокирует сообщения аддонов.",
   ["highground.display.pings_are_not_available_on_this_client.23aaf3"] = "Сигналы недоступны в этом клиенте: /hg mark icon 1-8",
-  ["highground.display.mark_call_click_highgroundmarkbutton_then_hg_call.ba8ce8"] = "Метка + сообщение:  /click HighgroundMarkButton  затем  /hg call  на следующей строке",
+  ["battlegrounds.calling.mark_and_call"] = "Чтобы отметить цель и объявить её в чате, напишите /click HighgroundMarkButton в одной строке макроса и /click HighgroundCallButton в следующей.",
   ["highground.display.re_points_out_of_combat_only_raid.8d1fb2"] = "Перенаводится только вне боя. Для рейдовых меток может требоваться лидер/помощник; для пингов — нет.",
   ["highground.display.raid_icons_can_t_go_on_enemy.118b4d"] = "В этом клиенте рейдовые метки нельзя ставить на вражеских игроков; клавиша метки отправляет пинг: /hg mark ping attack|warning|assist|onmyway",
   ["highground.display.now_value2_hg_mark_ping_attack_warning.8a54cc"] = "Сейчас: {value2}   | /hg mark ping attack|warning|assist|onmyway",

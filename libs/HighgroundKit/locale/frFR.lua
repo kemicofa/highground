@@ -280,7 +280,7 @@ assert((ns.Locale or HighgroundLocale):Register("frFR", {
   ["highground.display.now_value2_hg_mark_icon_1_8.cc4c9a"] = "Actuellement : {value2}  |  /hg mark icon 1-8",
   ["highground.display.sharing_isn_t_available_on_wow_forever.7e2479"] = "Le partage n'est pas disponible dans WoW Forever : le jeu bloque les messages d'addons pendant les parties de champ de bataille.",
   ["highground.display.pings_are_not_available_on_this_client.23aaf3"] = "Les signaux ne sont pas disponibles sur ce client : /hg mark icon 1-8",
-  ["highground.display.mark_call_click_highgroundmarkbutton_then_hg_call.ba8ce8"] = "Marquer + annoncer :  /click HighgroundMarkButton  puis  /hg call  sur la ligne suivante",
+  ["battlegrounds.calling.mark_and_call"] = "Pour marquer et annoncer la cible, écrivez /click HighgroundMarkButton sur une ligne de la macro et /click HighgroundCallButton sur la suivante.",
   ["highground.display.re_points_out_of_combat_only_raid.8d1fb2"] = "Ne se réoriente qu'hors combat. Les icônes de raid peuvent exiger chef/assistant ; les signalements non.",
   ["highground.display.raid_icons_can_t_go_on_enemy.118b4d"] = "Les icônes de raid ne peuvent pas être placées sur des joueurs ennemis sur ce client ; la touche de marquage envoie un signal : /hg mark ping attack|warning|assist|onmyway",
   ["highground.display.now_value2_hg_mark_ping_attack_warning.8a54cc"] = "Actuellement : {value2}   |  /hg mark ping attack|warning|assist|onmyway",

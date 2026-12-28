@@ -45,10 +45,13 @@ function Core.CallText(e, lasting)
   return ns.Locale:Format("highground.calling.rt8_kill_name_who_extra_rt8.36ac69", { marker = "{rt8}", name = string.format("%s", name), who = string.format("%s", who), extra = string.format("%s", extra) })
 end
 
--- "/s {rt8} Kill ..." for entry e, or nil (no entry, or the guide).
-function Core.CallMacro(e, lasting)
-  if not e or Core.guidedTest then return nil end
-  return ns.Chat.Macro(Core.CallChannel(), Core.CallText(e, lasting))
+-- A row can still point at an earlier roster while its layout is locked.
+local function Current(e)
+  return Core.active and e and Core.enemies[e.key] == e
+end
+
+local function Sample(e)
+  ns.Util.Say(ns.Locale:Format("battlegrounds.share.sample", { text = Core.CallText(e) }))
 end
 
 -- A timer or forecast line on the call channel.
@@ -60,8 +63,10 @@ end
 function Core.CallTarget(e)
   if Core.guidedTest then return end
   e = e or Core.callEntry
-  if not e then
+  if not Current(e) then
     ns.Util.Say(ns.Locale:Get("highground.calling.no_kill_target_to_call.ce45a3"))
+  elseif Core.testMode then
+    Sample(e)
   elseif ns.Chat.Locked() then
     ns.Util.Say(ns.Locale:Get("battlegrounds.calling.locked"))
   else
@@ -88,21 +93,71 @@ local callButton = CreateFrame("Button", "HighgroundCallButton", UIParent, "Secu
 callButton:RegisterForClicks("AnyDown", "AnyUp")
 callButton:SetAttribute("useOnKeyDown", false) -- act on release: key bindings, /click and mouse
 callButton:SetAttribute("type", "macro")
-ns.Chat.WireShare(callButton, function() return Core.CallMacro(Core.callEntry) end, function()
-  if not Core.callEntry and not Core.guidedTest then ns.Util.Say(ns.Locale:Get("highground.calling.no_kill_target_to_call.ce45a3")) end
-end, "macrotext")
-ns.Localization.Define(_G, { BINDING_NAME_HIGHGROUND_CALL = "battlegrounds.calling.binding" })
+local function Entry(button)
+  if button == callButton then return Core.callEntry end
+  return button.entry
+end
 
--- Protected buttons keep their macro through combat: just before it starts,
--- give the call button, the hero card and the enemy rows their current call.
+-- Combat may lock the attributes before PLAYER_REGEN_DISABLED. Prepare a
+-- lasting call alongside the displayed target, sharing it between a row,
+-- the card and the key. Only changes that affect the message reformat it.
+local function LastingCall(e, channel, locale)
+  if Core.testMode or not Current(e) then return "" end
+  local stacks = e.carrier and Core.CarrierStacks(e)
+  local carrier = e.carrier and (Core.obj.mode or true)
+  if e.callLine and e.callChannel == channel and e.callLocale == locale and e.callName == e.display
+    and e.callClass == e.class and e.callSpec == e.specID and e.callSource == e.specSrc
+    and e.callCarrier == carrier and e.callStacks == stacks then return e.callLine end
+  e.callLine = ns.Chat.Macro(channel, Core.CallText(e, true))
+  e.callChannel, e.callLocale, e.callName = channel, locale, e.display
+  e.callClass, e.callSpec, e.callSource = e.class, e.specID, e.specSrc
+  e.callCarrier, e.callStacks = carrier, stacks
+  return e.callLine or ""
+end
+
+local function Arm(button, channel, locale)
+  local line = LastingCall(Entry(button), channel, locale)
+  local attr = button == callButton and "macrotext" or "shift-macrotext1"
+  if button:GetAttribute(attr) ~= line then button:SetAttribute(attr, line) end
+end
+
 function Core.ArmCalls()
   if InCombatLockdown() then return end
-  callButton:SetAttribute("macrotext", Core.CallMacro(Core.callEntry, true) or "")
-  if Core.heroBtn then Core.heroBtn:SetAttribute("shift-macrotext1", Core.CallMacro(Core.heroBtn.entry, true) or "") end
-  for _, r in ipairs(Core.rows or {}) do
-    if r:IsShown() then r:SetAttribute("shift-macrotext1", Core.CallMacro(r.entry, true) or "") end
+  local channel, locale = Core.CallChannel(), ns.Locale:GetLocale()
+  Arm(callButton, channel, locale)
+  Arm(Core.heroBtn, channel, locale)
+  for _, row in ipairs(Core.rows) do
+    if row.entry then Arm(row, channel, locale) end
   end
 end
+
+local function ClickMacro(button)
+  local e = Entry(button)
+  if Core.testMode or not Current(e) then return nil end
+  return ns.Chat.Macro(Core.CallChannel(), Core.CallText(e))
+end
+
+-- PostClick runs once on release. Replace any short-lived "defensive
+-- down" cue immediately, even if combat starts before the next render.
+local function AfterCall(button)
+  if Core.guidedTest then return end
+  local e = Entry(button)
+  if Core.testMode and Current(e) then
+    Sample(e)
+    return
+  end
+  -- In combat the bound call can differ from the live recommendation.
+  if not InCombatLockdown() then Arm(button, Core.CallChannel(), ns.Locale:GetLocale()) end
+  if button == callButton and button:GetAttribute("macrotext") == "" then
+    ns.Util.Say(ns.Locale:Get("highground.calling.no_kill_target_to_call.ce45a3"))
+  end
+end
+
+function Core.WireCall(button)
+  ns.Chat.WireShare(button, ClickMacro, AfterCall, button == callButton and "macrotext" or nil)
+end
+Core.WireCall(callButton)
+ns.Localization.Define(_G, { BINDING_NAME_HIGHGROUND_CALL = "battlegrounds.calling.binding" })
 
 -- The key binding keeps its name, HIGHGROUND_CALL (Bindings.xml), whose own
 -- action is addon code. Its keys click the call button instead; override

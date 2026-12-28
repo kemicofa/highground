@@ -223,6 +223,33 @@ function Core.ApplyKillOrder()
   if Core.UpdateTargetButton then Core.UpdateTargetButton() end
 end
 
+-- Roster replacement also retires the sticky target and the actions bound
+-- to it. A new match can contain the same name with different observations.
+function Core.ClearRoster()
+  local hadTargets = Core.callEntry or Core.boundKey or next(Core.enemies)
+  wipe(Core.enemies)
+  wipe(Core.order)
+  wipe(Core.displayOrder)
+  Core.callEntry, Core.killNow = nil, nil
+  Core.rosterAt, Core.rosterDirty = nil, nil
+  if not hadTargets then return end
+  if Core.UpdateTargetButton then Core.UpdateTargetButton() end
+  if Core.ArmCalls then
+    if InCombatLockdown() then Core.callsPending = true else Core.ArmCalls() end
+  end
+end
+
+function Core.ClearMatch()
+  Core.ClearRoster()
+  wipe(Core.recentCasts)
+  wipe(Core.ownCast)
+  wipe(Core.logCaps)
+  if Core.ReleaseDruidModel then Core.ReleaseDruidModel() end
+  Core.allyFaction, Core.currentBG, Core.currentProfile, Core.mapKey = nil, nil, nil, nil
+  Core.obj.mode, Core.obj.assaultStart = nil, nil
+  ns.flagRespawnAt = nil
+end
+
 function Core.CheckZone()
   if Core.testMode then
     return
@@ -230,20 +257,10 @@ function Core.CheckZone()
   local on = Core.InRatedBG()
   local world = not on and Core.WorldFight and Core.WorldFight()
   if not on and not world then
-    wipe(Core.enemies)
-    wipe(Core.order)
-    wipe(Core.displayOrder)
-    wipe(Core.recentCasts)
-    wipe(Core.ownCast)
-    wipe(Core.logCaps)
-    if Core.ReleaseDruidModel then Core.ReleaseDruidModel() end
-    Core.allyFaction = nil
-    Core.currentBG, Core.currentProfile, Core.mapKey = nil, nil, nil
-    Core.obj.mode, Core.obj.assaultStart = nil, nil
-    ns.flagRespawnAt = nil
+    Core.ClearMatch()
+  elseif Core.context == "world" and not world then
+    Core.ClearRoster()
   end
-  -- Leaving a world fight clears its board before a new one starts.
-  if Core.context == "world" and not world then wipe(Core.enemies); wipe(Core.order); wipe(Core.displayOrder) end
   Core.context = on and "bg" or world and "world" or nil
   Core.SetActive(on or world or false)
   -- A world fight edits and shows the Open world size's settings.

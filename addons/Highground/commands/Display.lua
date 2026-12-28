@@ -61,30 +61,33 @@ if not ns.Modules.byKey.arena then Commands.arena = nil end
 function Commands.call(arg, msg, say)
   if Core.CALL_CHANNELS[arg] then
     Core.db.callChannel = arg
+    if Core.active then Core.ArmCalls() end
     say(ns.Locale:Format("battlegrounds.calling.channel", { channel = Core.CALL_CHANNELS[arg] }))
   elseif arg == "" then
     Core.CallTarget()
   else
-    say("/hg call  = call now  |  /hg call s||i||raid||party||y  = channel")
+    local catalog = ns.CommandCatalog
+    for _, row in ipairs({ catalog.byId.call, catalog.byId["call-channel"] }) do
+      say(Syntax(row[1]) .. "  " .. catalog.Description(row))
+    end
   end
 end
 
 function Commands.mark(arg, msg, say)
   local sub, val = arg:match("^(%S*)%s*(.-)$")
-  local names = { "star", "circle", "diamond", "triangle", "moon", "square", "cross", "skull" }
-  local pings = { attack = true, warning = true, assist = true, onmyway = true }
+  local icons = ns.CommandCatalog.byId["mark icon"].fields[1].choices
+  local icon = tonumber(val)
   if sub == "icon" and not ns.Caps.enemyMarks then
     say(Syntax(ns.Locale:Get("highground.display.raid_icons_can_t_go_on_enemy.118b4d")))
-  elseif sub == "icon" and tonumber(val) and tonumber(val) >= 1 and tonumber(val) <= 8 then
-    Core.db.markIcon, Core.db.markMode = tonumber(val), "icon"
+  elseif sub == "icon" and Core.SavedValid(Core.SavedDefs.markIcon, icon) then
+    Core.db.markIcon, Core.db.markMode = icon, "icon"
     Core.markBound = nil
     Core.UpdateTargetButton()
-    say(ns.Locale:Format("highground.display.mark_button_raid_icon_value2.19af2f", { value2 = names[Core.db.markIcon] }))
-  elseif sub == "ping" then
-    if not ns.Caps.pings then return say(ns.Locale:Get("highground.display.pings_are_not_available_on_this_client.23aaf3")) end
-    if pings[val] then
-      Core.db.pingType = val
-    end
+    say(ns.Locale:Format("highground.display.mark_button_raid_icon_value2.19af2f", { value2 = icons[icon].label }))
+  elseif sub == "ping" and not ns.Caps.pings then
+    say(ns.Locale:Get("highground.display.pings_are_not_available_on_this_client.23aaf3"))
+  elseif sub == "ping" and (val == "" or Core.SavedValid(Core.SavedDefs.pingType, val)) then
+    if val ~= "" then Core.db.pingType = val end
     Core.db.markMode = "ping"
     Core.markBound = nil
     Core.UpdateTargetButton()
@@ -92,10 +95,13 @@ function Commands.mark(arg, msg, say)
   else
     say(ns.Locale:Get("highground.display.macro_click_highgroundmarkbutton_pings_marks_the_kill.055234"))
     -- Clients without pings only offer raid icons; WoW Forever only pings.
+    local current = Core.db.markMode == "icon"
+      and ns.Locale:Format("highground.display.raid_icon_value2.bfd95a", { value2 = icons[Core.db.markIcon or 8].label })
+      or ns.Locale:Format("shared.copy.type_ping.ffba7c", { type = Core.db.pingType })
     say(Syntax(ns.Locale:Format(not ns.Caps.pings and "highground.display.now_value2_hg_mark_icon_1_8.cc4c9a"
       or ns.Caps.enemyMarks and "highground.display.now_value2_hg_mark_ping_attack_warning.b0390f"
-      or "highground.display.now_value2_hg_mark_ping_attack_warning.8a54cc", { value2 = (Core.db.markMode == "icon" and (ns.Locale:Format("highground.display.raid_icon_value2.bfd95a", { value2 = names[Core.db.markIcon or 8] })) or ns.Locale:Format("shared.copy.type_ping.ffba7c", { type = Core.db.pingType })) })))
-    say(ns.Locale:Get("highground.display.mark_call_click_highgroundmarkbutton_then_hg_call.ba8ce8"))
+      or "highground.display.now_value2_hg_mark_ping_attack_warning.8a54cc", { value2 = current })))
+    say(ns.Locale:Get("battlegrounds.calling.mark_and_call"))
     say(ns.Locale:Get(ns.Caps.enemyMarks and "highground.display.re_points_out_of_combat_only_raid.8d1fb2"
       or "highground.display.re_points_out_of_combat_only.b4d99d"))
     local mt = Core.markBtn:GetAttribute("macrotext")

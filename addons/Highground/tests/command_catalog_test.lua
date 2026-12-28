@@ -215,6 +215,32 @@ t.test("real forms preserve validation, case and confirmation", function()
   s:assertHealthy()
 end)
 
+t.test("call and mark forms apply every supported channel, icon and ping", function()
+  local s = make("retail")
+  local db, catalog = s.ns.Core.db, s.ns.CommandCatalog
+  for _, owner in ipairs({ "battlegrounds", false }) do
+    for _, id in ipairs({ "call-channel", "mark icon", "mark ping" }) do
+      for _, choice in ipairs(catalog.Choices(catalog.byId[id].fields[1])) do
+        click(control(s, id, owner))
+        local form = s.ns.Options.commandForm
+        form.fields[1].select:SetValue(choice.key, true)
+        click(form.apply)
+        if id == "call-channel" then
+          t.equal(db.callChannel, choice.key)
+        elseif id == "mark icon" then
+          t.equal(db.markMode, "icon")
+          t.equal(db.markIcon, tonumber(choice.key))
+          assert(s.messages[#s.messages]:find(choice.label, 1, true))
+        else
+          t.equal(db.markMode, "ping")
+          t.equal(db.pingType, choice.key)
+        end
+      end
+    end
+  end
+  s:assertHealthy()
+end)
+
 t.test("diagnostic and bounty-tour controls start, stop and preserve live state", function()
   local s = make("cata")
   local O, B, db = s.ns.Options, s.ns.Bounty, s.ns.Core.db

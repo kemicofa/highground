@@ -43,22 +43,13 @@ end
 -- Messages sent with a click. A game macro run by a secure button is the
 -- player's own message, so it also sends during a match (quick callouts).
 ---------------------------------------------------------------------------
--- Back up only when the first excluded byte continues a UTF-8 character.
-function Chat.LimitBytes(text, limit)
-  if #text <= limit then return text end
-  while limit > 0 and text:byte(limit + 1) >= 128 and text:byte(limit + 1) < 192 do
-    limit = limit - 1
-  end
-  return text:sub(1, limit)
-end
-
 -- One macro line, channel ("/s ") then text: no line breaks or escape
 -- codes, cut to 255 bytes on a character boundary. nil for no text.
 function Chat.Macro(channel, text)
   if type(text) ~= "string" or Util.secret(text) then return nil end
   text = Util.Trim((text:gsub("[%c|]", " ")))
   if text == "" then return nil end
-  return Chat.LimitBytes((channel or "/s ") .. text, MAX_CHAT)
+  return ns.Text.ClipBytes((channel or "/s ") .. text, MAX_CHAT)
 end
 
 -- Blizzard's InsecureActionButtonTemplate runs its macro out of combat
@@ -116,7 +107,9 @@ function Chat.Draft(token, channel)
   else
     local open = ChatFrameUtil and ChatFrameUtil.OpenChat or ChatFrame_OpenChat
     if not open then return nil, "unavailable" end
-    open((channel or "") .. token)
+    local draft = (channel or "") .. token
+    if #draft > MAX_CHAT then return nil, "full" end
+    open(draft)
   end
   return true
 end

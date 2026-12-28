@@ -67,9 +67,14 @@ test("quick callouts follow named areas and battleground scope independently of 
   area = "Ferme"
   sim:event("ZONE_CHANGED")
   equal(w.area.text, "Ferme", "localized names are preserved")
+  area = string.rep("界", 29) .. "éé"
+  sim:event("ZONE_CHANGED")
+  equal(w.area.text, area:sub(1, 89), "the 90-byte limit keeps whole characters")
+  sim:click(w.buttons[1].fire)
+  equal(sim.chat[1].text, "Need help — " .. w.area.text, "the macro matches the displayed area")
   sim:leave(); assert(not w:IsShown()); equal(w.buttons[1].macro, "", "no macro after leaving")
   sim:joinArena(); assert(not w:IsShown()); equal(w.buttons[1].macro, "", "no macro in arenas")
-  equal(#sim.chat, 0)
+  equal(#sim.chat, 1, "changing zones sends nothing")
   sim:leave()
   sim.rated = false
   sim.ns.Core.SetSizeEnabled("bg15", false)

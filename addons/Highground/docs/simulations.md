@@ -55,7 +55,7 @@ The runner prints each scenario's result and exits unsuccessfully if any asserti
 | `objectives` | Cata, Retail and Blitz capture durations, map pins, flag pickups, secure carrier controls, assault stacks and resets |
 | `arena` | Arena panel visibility, secure target and focus clicks in combat, unseen and dead opponents, preview |
 | `playerfeatures` | Role presets, full profiles and combat deferral, automatic assignments, retired callout links, alert priority, restricted health, carrier advice, journals, match history across reloads and reconnects, claims, macro recovery/import choices, localized messages and observed objective widgets |
-| `quickcalls` | Optional movable callout panel, direct battleground sends on all clients, named areas, combat clicks, cooldown, chat failures, disabled previews, saved positions, combat drags and resets, idle refreshes and enlarged text |
+| `quickcalls` | Optional movable callout panel, direct battleground sends on all clients, UTF-8 area name limits, combat clicks, cooldown, chat failures, disabled previews, saved positions, combat drags and resets, idle refreshes and enlarged text |
 | `quickroutes` | Optional destination counts and All clear, WSG/Twin Peaks EFC routes, map and match changes, localized destinations, shared cooldown, settings, profiles, previews and enlarged text |
 | `playerflows` | Setup preview lifecycle, overlapping Cata DR, interrupt estimates, Retail display-only casts/CC, undoing macro creation, stable import review, malformed profile data and guild-scoped claim permissions |
 | `setup` | Guided role and placement flow, saved positions and backups, current settings, closing/combat/match cleanup, hidden-header restoration, hub navigation, large text, profile snapshots and automatic-switching controls |
@@ -85,7 +85,7 @@ The runner prints each scenario's result and exits unsuccessfully if any asserti
 | `appearancepreview` | Appearance toolbar and live samples, marker controls, saved-position restoration, global preview handoffs and stop, combat and instance teardown, disabled addons, cue auditioning while muted, sound selection and stealth variants on all three clients |
 | `addonwindows` | Separate addon launchers, settings/window isolation, legacy routes, Reputation preference sharing, widget reuse, matching command/launcher/guide guards with disabled modules, and saved/live language selection with English fallback on all three clients |
 | `commands` | Settings aliases, profiles, input checks, diagnostics, target calls, previews, the Help and commands page and per-addon launchers, minimap button, `/hg help` |
-| `previews` | Battleground and all-addon command/UI routing on Cata, Retail and Forever; disabled addons, existing previews, validation, combat/instance cleanup, guide/placement handoffs and sample isolation |
+| `previews` | Battleground and all-addon command/UI routing on Cata, Retail and Forever; disabled addons, existing previews, validation, combat/instance cleanup, guide/placement handoffs, local kill calls and sample isolation |
 | `compatibility` | Cata character-pane rune and hit guards, Retail left alone |
 | `bursts` | Cata burst markers: PURGE or CC per class, enrage, `/hg burst` and its preview |
 | `forever` | WoW Forever on the Retail manifest: classic classes and talent trees, unrated battlegrounds, `/hg bg test` |

@@ -3,7 +3,7 @@ local function new()
   local env = setmetatable({}, { __index = _G })
   env._G = env
   local ns = {}
-  for _, path in ipairs({ "libs/core/Util.lua", "libs/core/Events.lua", "libs/core/Chat.lua" }) do
+  for _, path in ipairs({ "libs/core/Util.lua", "libs/core/Text.lua", "libs/core/Events.lua", "libs/core/Chat.lua" }) do
     setfenv(assert(loadfile(path)), env)("Highground", ns)
   end
   return ns, env
@@ -38,6 +38,12 @@ for _, modern in ipairs({ false, true }) do
     t.equal(ok, nil, "oversized new draft rejected")
     t.equal(reason, "full", "same limit without an active draft")
     t.equal(opened, 1, "oversized draft never opened")
+    ok, reason = ns.Chat.Draft(string.rep("x", 250), "/raid ")
+    t.equal(ok, nil, "the channel counts toward a new draft")
+    t.equal(reason, "full", "the prefixed draft would overflow")
+    t.equal(opened, 1, "overflow never opens a partial draft")
+    assert(ns.Chat.Draft(string.rep("x", 249), "/raid "))
+    t.equal(#text, 255, "a prefixed draft may fill the chat box exactly")
   end)
 end
 

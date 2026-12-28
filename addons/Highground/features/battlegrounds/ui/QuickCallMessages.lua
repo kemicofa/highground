@@ -14,7 +14,7 @@ local function Contains(list, value)
 end
 
 local function Clean(area)
-  return U.Trim(area or ""):gsub("[%c|]", ""):sub(1, 90)
+  return ns.Text.ClipBytes(U.Trim(area or ""):gsub("[%c|]", ""), 90)
 end
 
 function Quick.Enabled(feature)

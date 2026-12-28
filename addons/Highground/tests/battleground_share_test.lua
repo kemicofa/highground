@@ -99,6 +99,53 @@ t.test("enemy rows and the call key binding send the kill call as a macro, kept 
   sim.combat = false
 end)
 
+t.test("the first combat click works even when buttons lock before the event", function()
+  local sim = new("retail", {})
+  local C = sim.ns.Core
+  C.SetElement("hero", true)
+  sim:enemy("Fresh")
+  sim:join()
+  sim:command("call party")
+  sim:setCombat(true)
+  sim:click(C.rows[1], "LeftButton", true)
+  sim:click(C.heroBtn, "LeftButton", true)
+  sim:click("HighgroundCallButton")
+  equal(#sim.chat, 3, "row, card and key were armed before combat")
+  for _, line in ipairs(sim.chat) do
+    equal(line.channel, "PARTY", "the channel change took effect before the next tick")
+    assert(line.macro and line.text:find("KILL Fresh", 1, true))
+  end
+  sim:setCombat(false)
+  C.callEntry.burnedAt = sim.env.GetTime()
+  sim:click("HighgroundCallButton")
+  assert(last(sim):find("defensive down", 1, true), "an immediate click includes the live cue")
+  sim:setCombat(true)
+  sim:click("HighgroundCallButton")
+  equal(#sim.chat, 5, "each click sent once")
+  assert(not last(sim):find("defensive down", 1, true), "the live cue never stays on the button")
+end)
+
+t.test("leaving a match retires calls, including a protected macro after combat", function()
+  local sim = new("retail", {})
+  sim:enemy("Caller")
+  for _, combat in ipairs({ false, true }) do
+    sim:join()
+    sim:click("HighgroundCallButton")
+    assert(last(sim):find("Caller", 1, true), "live calls work again on re-entry")
+    local sent = #sim.chat
+    if combat then sim:setCombat(true) end
+    sim:leave()
+    sim:command("call")
+    equal(#sim.chat, sent, "no slash call after leaving")
+    if combat then sim:setCombat(false) end
+    equal(sim.env.HighgroundCallButton.attrs.macrotext, "", "the old macro is disarmed before another combat")
+    sim:setCombat(true)
+    sim:click("HighgroundCallButton")
+    equal(#sim.chat, sent, "no old target in a later fight")
+    sim:setCombat(false)
+  end
+end)
+
 t.test("the call key binding's keys click the call button, changed out of combat only", function()
   local sim = new("retail", {})
   local env, keys, overrides = sim.env, { "F" }, {}

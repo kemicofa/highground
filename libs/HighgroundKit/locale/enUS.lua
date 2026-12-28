@@ -280,7 +280,7 @@ assert(ns.Locale:Register("enUS", {
   ["highground.display.now_value2_hg_mark_icon_1_8.cc4c9a"] = "Now: {value2}  |  /hg mark icon 1-8",
   ["highground.display.sharing_isn_t_available_on_wow_forever.7e2479"] = "Sharing isn't available on WoW Forever: the game blocks addon messages during battleground matches.",
   ["highground.display.pings_are_not_available_on_this_client.23aaf3"] = "pings are not available on this client: /hg mark icon 1-8",
-  ["highground.display.mark_call_click_highgroundmarkbutton_then_hg_call.ba8ce8"] = "Mark + call:  /click HighgroundMarkButton  then  /hg call  on the next line",
+  ["battlegrounds.calling.mark_and_call"] = "To mark and call the target, put /click HighgroundMarkButton on one macro line and /click HighgroundCallButton on the next.",
   ["highground.display.re_points_out_of_combat_only_raid.8d1fb2"] = "Re-points out of combat only. Raid icons may need lead/assist; pings don't.",
   ["highground.display.raid_icons_can_t_go_on_enemy.118b4d"] = "raid icons can't go on enemy players on this client; the mark key pings: /hg mark ping attack|warning|assist|onmyway",
   ["highground.display.now_value2_hg_mark_ping_attack_warning.8a54cc"] = "Now: {value2}   |  /hg mark ping attack|warning|assist|onmyway",

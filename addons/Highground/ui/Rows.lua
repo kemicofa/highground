@@ -181,7 +181,7 @@ function Core.CreateRow(i)
 
   r:SetScript("OnEnter", Core.ShowTooltip)
   r:SetScript("OnLeave", GameTooltip_Hide)
-  ns.Chat.WireShare(r, function(self) return Core.CallMacro(self.entry) end)
+  Core.WireCall(r)
   Core.LayoutRow(r, i, false)
   return r
 end
@@ -214,5 +214,5 @@ Core.heroBtn:SetScript("OnLeave", function()
   Core.hero.hover:Hide()
   GameTooltip_Hide()
 end)
-ns.Chat.WireShare(Core.heroBtn, function(self) return Core.CallMacro(self.entry) end)
+Core.WireCall(Core.heroBtn)
 Core.LayoutHero(false)

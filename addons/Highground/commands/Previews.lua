@@ -92,6 +92,7 @@ function P.AllActive() return P.all == true and P.AnyActive() end
 
 function P.StopAll()
   StopAppearance()
+  if ns.CharacterSettings then ns.CharacterSettings.StopPreview() end
   if ns.Onboarding and ns.Onboarding.exploring then ns.Onboarding.StopExploring() end
   if ns.Setup.placement then ns.Setup.EndPlacement(false) end
   for _, def in ipairs(ns.CommandCatalog.previews) do

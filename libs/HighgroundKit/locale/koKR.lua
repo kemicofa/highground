@@ -3530,6 +3530,7 @@ assert((ns.Locale or HighgroundLocale):Register("koKR", {
   ["shared.publicclaims.approve_the_claim_before_recording_payment.c35a25"] = "지불을 기록하기 전에 청구를 승인합니다.",
   ["shared.publicclaims.payment_recorded_manually_no_gold_was_transferred.e23388"] = "수동으로 기록된 지불. 금은 Highground에 의해 전송되지 않았습니다.",
   ["shared.publicstore.shared_bounty_data_needs_a_newer_addon.c4fea4"] = "공유 현상금 데이터는 최신 애드온 버전이 필요합니다. 사용하기 전에 Highground을 업데이트하십시오.",
+  ["bounty.recovery.notice"] = "Highground에서 읽을 수 없는 현상금 기록을 따로 보관했습니다. 현상금을 등록하기 전에 청구 및 지급 내역과 사용 가능한 골드를 확인하세요.",
   ["shared.publictransport.shared_bounties_off.1a557e"] = "공유 현상금 꺼짐",
   ["shared.publictransport.waiting_for_the_forever_ruleset.d9cc00"] = "Forever 규칙을 기다리다",
   ["shared.publictransport.joining_realm_faction_bounty_channel.49e278"] = "레일럼/진영 현상금 채널 가입",

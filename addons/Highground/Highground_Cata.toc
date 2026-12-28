@@ -320,6 +320,7 @@ libs/bounty/Poster.lua
 libs/bounty/Matches.lua
 libs/bounty/Proof.lua
 libs/bounty/Kills.lua
+libs/bounty/Recovery.lua
 libs/bounty/Marks.lua
 libs/bounty/Widgets.lua
 libs/bounty/Navigation.lua

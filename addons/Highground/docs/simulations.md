@@ -91,7 +91,7 @@ The runner prints each scenario's result and exits unsuccessfully if any asserti
 | `bursts` | Cata burst markers: PURGE or CC per class, enrage, `/hg burst` and its preview |
 | `forever` | WoW Forever on the Retail manifest: classic classes and talent trees, unrated battlegrounds, `/hg bg test` |
 | `nearby` | Open-world enemy list, fading, combat-frozen rows, Cata combat-log sightings, preview |
-| `bounty` | Personal and guild bounties, officer approval and trust, sync, the board form, two-part names |
+| `bounty` | Personal and guild bounties, officer approval and trust, sync, the board form, two-part names. See also `tests/bounty_recovery_test.lua` for damaged stores, ruleset switches and reloads. |
 | `bountyboard` | Bounties in battlegrounds and arenas, shared sightings, `/hg bounty`, board tabs, search and purse, alerts, theme and position |
 | `bountyshare` | Chat links between Highground players, including return to the separate board after import |
 | `bountypreview` | Local nearby, guild, shared and kill/claim previews; no real data or network changes |

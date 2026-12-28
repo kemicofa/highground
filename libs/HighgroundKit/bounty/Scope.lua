@@ -24,13 +24,21 @@ function S.Saved(name)
     or (name == "bountyOrganizations" or name == "bountyGuild") and "social" or "faction")
 end
 
+-- Guild sync expires old entries at login and may run before the wallet.
+-- Both readers need the same recovered stores, in either event order.
+function S.Start()
+  if not B.Public.loadError then B.Public.Init() end
+  S.Check()
+end
+
 function S.Check()
   if ns.Modules and not ns.Modules.Active("bounties") then return false end
   local key = ns.Scope.Character()
-  if key == S.current then return false end
+  if key == S.current and S.initialized and S.network == B.Public.db then return false end
   local previous = S.current
-  S.current = key
-  if not previous then return false end
+  B.Recovery.Local()
+  S.current, S.initialized, S.network = key, true, B.Public.db
+  if not previous or previous == key then return false end
   local P = B.Public
   for _, field in ipairs({ "outbox", "incoming", "rates", "peers", "replies" }) do wipe(P[field] or {}) end
   P.cache, P.nextHello, P.nextHeartbeat, P.nextPrune = nil, 0, 0, 0

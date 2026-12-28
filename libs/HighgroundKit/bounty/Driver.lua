@@ -71,6 +71,7 @@ end
 -- would pack arguments for every nameplate and combat-log event.
 local handlers = {
   PLAYER_LOGIN = function()
+    Bounty.Scope.Start()
     HookTooltip()
     Bounty.Share.Install()
     Try(HookMenus)

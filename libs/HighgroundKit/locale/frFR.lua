@@ -3530,6 +3530,7 @@ assert((ns.Locale or HighgroundLocale):Register("frFR", {
   ["shared.publicclaims.approve_the_claim_before_recording_payment.c35a25"] = "Approuvez la réclamation avant d'enregistrer le paiement.",
   ["shared.publicclaims.payment_recorded_manually_no_gold_was_transferred.e23388"] = "Paiement enregistré manuellement. Aucun or n'a été transféré par Highground.",
   ["shared.publicstore.shared_bounty_data_needs_a_newer_addon.c4fea4"] = "Les données de primes partagées nécessitent une version plus récente de l'addon. Mettez à jour Highground avant de les utiliser.",
+  ["bounty.recovery.notice"] = "Highground a mis de côté les données de primes illisibles. Vérifiez les demandes, les paiements et votre or disponible avant de publier une prime.",
   ["shared.publictransport.shared_bounties_off.1a557e"] = "Primes partagées désactivées",
   ["shared.publictransport.waiting_for_the_forever_ruleset.d9cc00"] = "En attente des règles Forever",
   ["shared.publictransport.joining_realm_faction_bounty_channel.49e278"] = "Connexion au canal des primes du royaume/de la faction",

@@ -3530,6 +3530,7 @@ assert((ns.Locale or HighgroundLocale):Register("deDE", {
   ["shared.publicclaims.approve_the_claim_before_recording_payment.c35a25"] = "Genehmigen Sie den Anspruch, bevor Sie die Zahlung erfassen.",
   ["shared.publicclaims.payment_recorded_manually_no_gold_was_transferred.e23388"] = "Zahlung manuell erfasst. Von Highground wurde kein Gold übertragen.",
   ["shared.publicstore.shared_bounty_data_needs_a_newer_addon.c4fea4"] = "Geteilte Kopfgelddaten benötigen eine neuere Addon-Version. Aktualisieren Sie Highground, bevor Sie sie verwenden.",
+  ["bounty.recovery.notice"] = "Highground hat unlesbare Kopfgelddaten beiseitegelegt. Prüfe vor dem Ausschreiben deine Ansprüche, Zahlungen und das verfügbare Gold.",
   ["shared.publictransport.shared_bounties_off.1a557e"] = "Geteilte Kopfgelder aus",
   ["shared.publictransport.waiting_for_the_forever_ruleset.d9cc00"] = "Warten auf das Forever-Regelwerk",
   ["shared.publictransport.joining_realm_faction_bounty_channel.49e278"] = "Kopfgeldkanal für Realm/Fraktion wird betreten",

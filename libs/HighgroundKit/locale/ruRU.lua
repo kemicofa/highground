@@ -3538,6 +3538,7 @@ assert((ns.Locale or HighgroundLocale):Register("ruRU", {
   ["shared.publicclaims.approve_the_claim_before_recording_payment.c35a25"] = "Одобрите заявку, прежде чем записывать выплату.",
   ["shared.publicclaims.payment_recorded_manually_no_gold_was_transferred.e23388"] = "Выплата записана вручную. Highground не передавал золото.",
   ["shared.publicstore.shared_bounty_data_needs_a_newer_addon.c4fea4"] = "Для данных общих наград нужна более новая версия модификации. Обновите Highground перед использованием.",
+  ["bounty.recovery.notice"] = "Highground отложил нечитаемые записи о наградах. Перед публикацией проверьте заявки, выплаты и доступное золото.",
   ["shared.publictransport.shared_bounties_off.1a557e"] = "Общие награды выкл.",
   ["shared.publictransport.waiting_for_the_forever_ruleset.d9cc00"] = "Ожидание правил Forever",
   ["shared.publictransport.joining_realm_faction_bounty_channel.49e278"] = "Подключение к каналу наград игрового мира/фракции",

@@ -81,13 +81,13 @@ end
 function Core.FullUnitName(unit)
   local ok, name, realm = pcall(UnitName, unit)
   if not ok or not Core.plain(name) or Core.issecret(realm) then return nil end
-  if type(name) ~= "string" or name == "" or name == UNKNOWNOBJECT then return nil end
+  if type(name) ~= "string" or name == "" or name == UNKNOWNOBJECT or name == UNKNOWNBEING then return nil end
   if type(GetUnitName) == "function" then
     name = ns.Util.read(GetUnitName, unit, true)
   elseif type(realm) == "string" and realm ~= "" then
     name = name .. "-" .. realm
   end
-  if type(name) ~= "string" or name == "" or name == UNKNOWNOBJECT then
+  if type(name) ~= "string" or name == "" or name == UNKNOWNOBJECT or name == UNKNOWNBEING then
     return nil
   end
   return name

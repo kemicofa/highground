@@ -50,6 +50,143 @@ for _, case in ipairs({ { "cata", 40402 }, { "retail", 120100 }, { "retail", 160
     s:assertHealthy()
   end)
 
+  t.test(build .. ": name, visibility and attackability can resolve after the first frame", function()
+    local s = setup(client, build)
+    local N, H = s.ns.Nearby, s.ns.NearbyHistory
+    s:advance(1.12)
+    s.env.UNKNOWNBEING = "Unknown Being"
+    local unit = { name = s.env.UNKNOWNBEING, classID = 4, enemy = true }
+    s.units.nameplate1 = unit
+    s:event("NAME_PLATE_UNIT_ADDED", "nameplate1")
+    assert(not next(N.seen), "no encounter for a loading name")
+    s:advance(0.03)
+    unit.name = "Night Shade"
+    s:event("UNIT_NAME_UPDATE", "nameplate1")
+    assert(row(s, "Night Shade-Realm"), "resolved name draws on the first readable event")
+    local seen, updates = H.Seen, 0
+    H.Seen = function(...) updates = updates + 1; return seen(...) end
+    for _ = 1, 30 do
+      s:event("UNIT_NAME_UPDATE", "nameplate1")
+      s:event("UNIT_FACTION", "nameplate1")
+      s:event("UNIT_FLAGS", "nameplate1")
+    end
+    s:advance(0.11)
+    t.equal(updates, 0, "an identity burst neither retries nor replays history")
+    t.equal(H.Get("Night Shade-Realm").times, 1, "one personal encounter")
+    local other = { name = "Dawn", classID = 4, enemy = false }
+    s.units.nameplate2 = other
+    s:event("NAME_PLATE_UNIT_ADDED", "nameplate2")
+    other.enemy = true
+    s:event("UNIT_TARGETABLE_CHANGED", "nameplate2")
+    assert(N.seen["Dawn-Realm"], "targetability change reveals a hostile player")
+    local late = { name = "Dusk", classID = 4, enemy = true, visible = false }
+    s.units.nameplate3 = late
+    s:event("NAME_PLATE_UNIT_ADDED", "nameplate3")
+    assert(not N.seen["Dusk-Realm"], "invisible token is not an encounter")
+    late.visible = true
+    s:advance(0.11)
+    assert(row(s, "Dusk-Realm"), "a silent visibility change reaches a row")
+    s:assertHealthy()
+  end)
+
+  t.test(build .. ": stale or hidden plates cannot become encounters on a retry", function()
+    local s = setup(client, build)
+    s:advance(1.12)
+    local N = s.ns.Nearby
+    s:event("NAME_PLATE_UNIT_ADDED", "nameplate1")
+    s:event("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+    s.units.nameplate1 = { name = "Stale", classID = 4, enemy = true }
+    s:event("UNIT_NAME_UPDATE", "nameplate1")
+    s:event("UNIT_SPELLCAST_SUCCEEDED", "nameplate1", "Cast-1", 1784)
+    s.units.nameplate2 = { name = { secret = true }, classID = 4, enemy = true }
+    s:event("NAME_PLATE_UNIT_ADDED", "nameplate2")
+    s:advance(0.4)
+    assert(not next(N.seen), "no leaked identity after removal or restricted reads")
+    s.units.nameplate1 = { name = "Replacement", classID = 5, enemy = true }
+    s:event("NAME_PLATE_UNIT_ADDED", "nameplate1")
+    assert(row(s, "Replacement-Realm") and not N.seen["Stale-Realm"], "recycled token starts clean")
+    s:event("NAME_PLATE_UNIT_ADDED", "nameplate3")
+    s.units.nameplate3 = { name = "Paused", classID = 4, enemy = true }
+    s:command("nearby off")
+    s:advance(0.1)
+    assert(not N.seen["Paused-Realm"], "disabled tracker cancels queued reads")
+    s:command("nearby on")
+    assert(N.seen["Paused-Realm"], "re-enable scans without waiting for another plate event")
+    s:event("NAME_PLATE_UNIT_ADDED", "nameplate4")
+    s.units.nameplate4 = { name = "Instance", classID = 4, enemy = true }
+    s:join()
+    assert(not N.seen["Instance-Realm"], "no retry crosses into a match")
+    s:assertHealthy()
+  end)
+
+  t.test(build .. ": the Nearby settings switch and command scan and stop immediately", function()
+    local s = setup(client, build)
+    local N, O = s.ns.Nearby, s.ns.Options
+    s.ns.Hub.Open("nearby")
+    local box
+    for _, cb in ipairs(O.featureBoxes) do if cb.key == "nearby" then box = cb end end
+    assert(box and box:IsVisible() and box:GetChecked(), "Nearby settings switch is visible")
+    box:Click()
+    assert(not N.events.events.UNIT_NAME_UPDATE and not box:GetChecked(), "settings stop listening immediately")
+    s.units.target = { name = "First", classID = 5, enemy = true }
+    s:command("nearby on")
+    assert(box:GetChecked() and row(s, "First-Realm"), "command restores the switch and target row")
+    s:command("nearby off")
+    assert(not box:GetChecked() and not N.win:IsVisible(), "command hides the panel")
+    s.units.target = { name = "Second", classID = 5, enemy = true }
+    box:Click()
+    assert(N.events.events.UNIT_NAME_UPDATE and row(s, "Second-Realm"), "settings scan the new target")
+    s:assertHealthy()
+  end)
+
+  t.test(build .. ": world entry includes existing plates and personal soft targets", function()
+    local s = setup(client, build)
+    local N = s.ns.Nearby
+    s:advance(1.12)
+    s.units.nameplate53 = { name = "Far", classID = 4, enemy = true }
+    s.env.C_NamePlate.GetNamePlates = function()
+      return { setmetatable({}, { __index = function() error("unavailable") end }),
+        { namePlateUnitToken = "nameplate53" }, { namePlateUnitToken = "nameplate54" } }
+    end
+    s:event("PLAYER_ENTERING_WORLD")
+    assert(row(s, "Far-Realm"), "a plate above 40 was visible before login events")
+    s.units.nameplate54 = { name = "Later", classID = 4, enemy = true }
+    s:advance(0.11)
+    assert(row(s, "Later-Realm"), "its neighbour was still loading at world entry")
+    s.units.softenemy = s.units.nameplate53
+    s:event("PLAYER_SOFT_ENEMY_CHANGED")
+    t.equal(N.Count(), 2, "one player on two tokens counts once")
+    s.units.softenemy = { name = "Facing", classID = 2, enemy = true }
+    s:event("PLAYER_SOFT_ENEMY_CHANGED")
+    s:advance(0.11)
+    assert(row(s, "Facing-Realm") and N.count == 3, "visible soft enemy is a personal encounter")
+    s.units.softenemy = nil
+    s:event("PLAYER_SOFT_ENEMY_CHANGED")
+    s:advance(0.11)
+    t.equal(N.count, 2, "soft target release drops its live count")
+    s:assertHealthy()
+  end)
+
+  t.test(build .. ": a cast can be the first personal sighting, even during lockdown", function()
+    local s = setup(client, build)
+    local N = s.ns.Nearby
+    s:advance(1.12)
+    s:setCombat(true)
+    if client == "cata" then
+      s.combatEvent = { s.now, "SPELL_DAMAGE", false, "Player-1", "Mage-Realm", 0x548, 0, "Player-2", "Me", 0x511, 0, 133 }
+      s:event("COMBAT_LOG_EVENT_UNFILTERED")
+    else
+      s.units.nameplate1 = { name = "Mage", classID = 8, enemy = true }
+      s:event("UNIT_SPELLCAST_SUCCEEDED", "nameplate1", "Cast-1", { secret = true })
+    end
+    assert(N.seen["Mage-Realm"], "first cast records a local encounter")
+    t.equal(N.win.info.text, "+1 after combat", "pending sighting is visible at once")
+    t.equal(N.shownCount, 0, "secure rows stay frozen")
+    s:setCombat(false)
+    assert(row(s, "Mage-Realm"), "row binds after combat")
+    s:assertHealthy()
+  end)
+
   t.test(build .. ": personal encounters survive shared updates but age independently", function()
     local s = setup(client, build)
     local N, C = s.ns.Nearby, s.ns.Core

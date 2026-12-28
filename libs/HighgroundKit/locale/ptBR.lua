@@ -838,7 +838,7 @@ assert((ns.Locale or HighgroundLocale):Register("ptBR", {
   ["highground.coachsamples.enable_bounties_on_the_addons_page_then.b9de44"] = "Ative Recompensas na página Addons e recarregue para usar esta parte do guia.",
   ["highground.coachsamples.sample_bounty_opened_your_real_records_stay.d38165"] = "Recompensa de exemplo aberta; seus registros reais não mudam.",
   ["highground.coachsamples.a_fresh_sighting.df4c6a"] = "Um avistamento recente",
-  ["highground.coachsamples.sneakypete_was_just_observed_in_play_left.09919b"] = "Sneakypete acabou de ser observado. No jogo, clique esquerdo seleciona este inimigo como alvo e clique direito o define como foco.",
+  ["highground.coachsamples.sneakypete_was_just_observed_in_play_left.09919b"] = "Sneakypete acabou de aparecer. Exiba as placas de identificação dos inimigos para avistar jogadores mais cedo. No jogo, clique na linha com o botão esquerdo para selecionar o alvo ou com o direito para definir o foco.",
   ["highground.coachsamples.enable_nearby_panel_in_game.a52135"] = "Ativar o painel Nearby no jogo",
   ["highground.coachsamples.faded_means_last_seen_earlier.c06c8f"] = "Esmaecido significa visto pela última vez há mais tempo",
   ["highground.coachsamples.holyhands_is_an_older_sighting_being_on.8aaf10"] = "Holyhands é um avistamento mais antigo. Estar nesta lista não prova que o inimigo ainda está por perto.",

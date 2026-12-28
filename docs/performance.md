@@ -172,6 +172,16 @@ event guard and other features' combat-log handlers. `tests/nearby_events.lua`
 budgets idle polls and repeated combat-log rows and checks the registration
 switch on Cata, Retail and Forever.
 
+A loading plate no longer spends the first redraw on an empty row. A readable
+name or hostility event can update the panel immediately. If no event arrives,
+one timer checks only unresolved arrivals at roughly 50, 150 and 350 ms.
+Removing a plate cancels its retry. The one-second scan covers missed events.
+The 40-plate case in `tests/nearby_events.lua` drops ten tokens, resolves ten
+others on the second retry and verifies one panel redraw. Unchanged flags on
+living enemies now skip the redraw. The 15-player, 25-creature workload above
+went from 270 updates to 60 on each simulated client. Actual event delivery,
+visibility range and timing depend on the client.
+
 Guild membership checks also resolve the organization without building a
 descriptor and read each rank's officer permission once per synchronous sweep.
 With `luajit ../../tools/performance_background.lua 1000 20 guild presence 2`

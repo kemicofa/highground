@@ -838,7 +838,7 @@ assert((ns.Locale or HighgroundLocale):Register("zhTW", {
   ["highground.coachsamples.enable_bounties_on_the_addons_page_then.b9de44"] = "在 Addons 頁面上啟用 Bounties，然後重新載入，以使用指南的這一部分。",
   ["highground.coachsamples.sample_bounty_opened_your_real_records_stay.d38165"] = "樣品懸賞開放；你的真實記錄保持不變。",
   ["highground.coachsamples.a_fresh_sighting.df4c6a"] = "一個新的觀察",
-  ["highground.coachsamples.sneakypete_was_just_observed_in_play_left.09919b"] = "Sneakypete剛剛被觀察到。在遊戲中，左鍵點選目標和右鍵點選聚焦這個敵人。",
+  ["highground.coachsamples.sneakypete_was_just_observed_in_play_left.09919b"] = "Sneakypete 剛出現。顯示敵方名條能更早發現玩家。遊戲中左鍵點選該列可選取目標，右鍵點選可設為專注目標。",
   ["highground.coachsamples.enable_nearby_panel_in_game.a52135"] = "在遊戲中啟用附近面板",
   ["highground.coachsamples.faded_means_last_seen_earlier.c06c8f"] = "消失意味著最後看到的早些時候",
   ["highground.coachsamples.holyhands_is_an_older_sighting_being_on.8aaf10"] = "聖手是一個較老的觀察。被列入這份名單並不能證明敵人仍然在附近。",

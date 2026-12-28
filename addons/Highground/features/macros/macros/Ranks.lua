@@ -110,10 +110,17 @@ function Ranks.Update()
   return moved
 end
 
-local function Place(slot, id)
+local function Place(slot, previous, id)
+  local kind, action = Call(GetActionInfo, slot)
+  if Plain(kind) ~= "spell" or Plain(action) ~= previous or not GetCursorInfo or GetCursorInfo() then return false end
   Call(Host.Api.Fn("C_Spell", "PickupSpell"), id)
+  -- An unavailable spell can leave the cursor empty. Placing an empty
+  -- cursor would take the old action off the bar.
+  if GetCursorInfo() ~= "spell" then return false end
   Call(PlaceAction, slot)
   Call(ClearCursor)
+  kind, action = Call(GetActionInfo, slot)
+  return Plain(kind) == "spell" and Plain(action) == id
 end
 
 -- A manual request includes every lower rank; automatic requests preserve
@@ -141,7 +148,7 @@ local function Apply(attempt)
     return nil
   end
   local moved = request.kind == "learned" and request.moves or nil
-  local buttons, macros = 0, 0
+  local buttons, macros, failed = 0, 0, 0
   if not moved or Host.On("highestRank") then
     for slot, id in pairs(Ranks.Buttons()) do
       local name, rank = Ranks.Of(id)
@@ -153,10 +160,13 @@ local function Apply(attempt)
         local top, topRank = Ranks.Highest(name)
         to = topRank and topRank > rank and top
       end
-      if to then Place(slot, to); buttons = buttons + 1 end
+      if to then
+        if Place(slot, id, to) then buttons = buttons + 1 else failed = failed + 1 end
+      end
     end
   end
   if not moved or (Host.On("highestRank") and Host.On("highestRankMacros")) then
+    local batch = {}
     for _, m in ipairs(Macros.Existing()) do
       local body, n = Ranks.Rewrite(m.body, function(name, rank)
         if moved then
@@ -166,11 +176,14 @@ local function Apply(attempt)
         local _, top = Ranks.Highest(name)
         return top and top > rank and top
       end)
-      if n > 0 and Macros.Rewrite(m, body) then macros = macros + 1 end
+      if n > 0 then
+        if Macros.Rewrite(m, body, batch) then macros = macros + 1 else failed = failed + 1 end
+      end
     end
   end
-  Ranks.upgrade:Finish(attempt, "succeeded")
-  return buttons, macros
+  Ranks.upgrade:Finish(attempt, failed > 0 and "failed" or "succeeded")
+  if failed > 0 then Host.Say(Locale:Get("macros.ranks.failed")) end
+  return buttons, macros, failed
 end
 
 -- moved = Ranks.Update() result, or nil for every lower rank. A pending
@@ -197,11 +210,12 @@ end
 -- moves up.
 function Ranks.Command()
   if not Ranks.Supported() then return Host.Say(Locale:Get("macros.ranks.this_game_has_no_spell_ranks.912921")) end
-  local buttons, macros = Ranks.Apply(nil)
+  local buttons, macros, failed = Ranks.Apply(nil)
   if not buttons then
     return Host.Say(Locale:Get(Ranks.upgrade.current.value.waitingFor == "cursor"
       and "macros.ranks.when_your_cursor_is_free_moving_your.0e2157" or "macros.ranks.after_combat_moving_your_buttons_and_macros.cdb81a"))
   end
+  if failed > 0 and buttons + macros == 0 then return end
   Host.Say(buttons + macros == 0 and Locale:Get("macros.ranks.every_button_and_macro_already_casts_your.db55af")
     or Locale:Format("macros.ranks.moved_value2_up_to_your_highest_ranks.b0de8c", { value2 = Counts(buttons, macros) }))
 end

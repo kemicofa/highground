@@ -101,6 +101,35 @@ local function ranked(s)
   s.env.GetCursorInfo = function() return s.cursor and "spell" or nil end
 end
 
+test("rank upgrades skip failed pickups and report only verified button and macro changes", function()
+  local sim = new("retail", nil, ranked)
+  local R, env = sim.ns.Macros.Ranks, sim.env
+  sim.bar[1] = 101
+  sim.macros[1] = { name = "FB", body = "/cast Frostbolt(Rank 1)" }
+  local pickup, place, edit = env.C_Spell.PickupSpell, env.PlaceAction, env.EditMacro
+  local writes = 0
+  env.C_Spell.PickupSpell = function() error("unavailable spell") end
+  env.PlaceAction = function(slot) writes = writes + 1; place(slot) end
+  env.EditMacro = function() return false end
+  local buttons, macros, failed = R.Apply()
+  equal(writes, 0, "an empty cursor cannot replace a button")
+  equal(buttons + macros, 0, "ignored changes do not count")
+  equal(failed, 2, "both errors are reported")
+  equal(sim.bar[1], 101, "the current action stays intact")
+  equal(#sim.ns.Macros.Backups.All(), 0, "no phantom restore")
+  env.C_Spell.PickupSpell = pickup
+  env.PlaceAction = function() end
+  sim:command("macros ranks")
+  assert(sim.messages[#sim.messages]:find("could not update", 1, true))
+  equal(sim.cursor, nil, "failed placement releases our spell")
+  env.PlaceAction, env.EditMacro = place, edit
+  buttons, macros, failed = R.Apply()
+  equal(buttons, 1, "the button can be retried")
+  equal(macros, 1, "the macro can be retried")
+  equal(failed, 0, "retry succeeded")
+  sim:assertHealthy()
+end)
+
 test("WoW Forever: new spell ranks move buttons and macros up, downranks stay", function()
   local sim = new("retail", nil, ranked)
   local Ranks = sim.ns.Macros.Ranks

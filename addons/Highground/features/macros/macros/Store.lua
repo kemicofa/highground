@@ -12,10 +12,12 @@ Macros.ICON = 134400 -- question mark: #showtooltip shows the spell instead
 local Host = Macros.Host
 local Call, Plain = Host.call, Host.value
 
+local function Capacity()
+  return MAX_ACCOUNT_MACROS or 120, MAX_CHARACTER_MACROS or (Host.Client() ~= "retail" and 18 or 30)
+end
 function Macros.Limits()
   local general, character = Call(GetNumMacros)
-  return Plain(general) or 0, Plain(character) or 0,
-    MAX_ACCOUNT_MACROS or 120, MAX_CHARACTER_MACROS or (Host.Client() ~= "retail" and 18 or 30)
+  return Plain(general) or 0, Plain(character) or 0, Capacity()
 end
 
 -- fn(index, name, body, icon, perCharacter) for each existing macro, read
@@ -56,32 +58,102 @@ function Macros.Find(name, perCharacter)
   return found
 end
 
--- Runs change() after recording a backup; the backup is discarded when
--- change fails or returns false. Returns ok.
-local function Backed(before, after, reason, change)
-  local backup = Macros.Backups and Macros.Backups.Record(before, after, reason)
-  local ok, result = pcall(change)
-  ok = ok and result ~= false
-  if not ok and backup then Macros.Backups.Discard(backup) end
-  return ok
+local function At(index, name, character)
+  local n, icon, body = Call(GetMacroInfo, index)
+  body = Plain(body)
+  if Plain(n) == name and type(body) == "string" then return Record(index, name, body, Plain(icon), character) end
+end
+
+-- Reads for display can use the first match. Writes and restores need a
+-- unique target in the right tab, even if the global name lookup is stale.
+-- A failed read is not proof that a slot is empty.
+function Macros.Unique(name, perCharacter, batch)
+  perCharacter = perCharacter == true
+  local general, character = Call(GetNumMacros)
+  local accountMax, characterMax = Capacity()
+  local count, limit, offset = Plain(general), accountMax, 0
+  if perCharacter then count, limit, offset = Plain(character), characterMax, accountMax end
+  if type(count) ~= "number" or count < 0 or count > limit or count % 1 ~= 0 then return nil, false end
+  -- One index per tab for this synchronous batch only. Never reuse macro
+  -- text from the index. Reordered or resized tabs fall back to a scan.
+  local tab = batch and batch[perCharacter]
+  if tab and tab.count == count then
+    local index = tab.slots[name]
+    if index == false then return nil, false end
+    if index then
+      local current = At(index, name, perCharacter)
+      if current then return current, true end
+    elseif Plain(Call(GetMacroIndexByName, name)) == 0 then return nil, true end
+  end
+  local found, slots = nil, batch and {}
+  for index = offset + 1, offset + count do
+    local n, icon, body = Call(GetMacroInfo, index)
+    n = Plain(n)
+    if type(n) ~= "string" then return nil, false end
+    if slots then slots[n] = slots[n] == nil and index or false end
+    if n == name then
+      body = Plain(body)
+      if found or type(body) ~= "string" then return nil, false end
+      found = Record(index, n, body, Plain(icon), perCharacter)
+    end
+  end
+  if batch then batch[perCharacter] = { slots = slots, count = count } end
+  return found, true
+end
+
+local function Created(after, index)
+  local accountMax, characterMax = Capacity()
+  local function InTab(i)
+    if type(i) ~= "number" or i < 1 or i > accountMax + characterMax then return false end
+    return (i > accountMax) == after.perCharacter
+  end
+  if not InTab(index) then index = Plain(Call(GetMacroIndexByName, after.name)) end
+  return InTab(index) and At(index, after.name, after.perCharacter)
+end
+
+-- A return value alone cannot tell whether the game applied a write.
+-- Capture the old text before calling it, then only add a history entry
+-- once the new text exists. An ignored edit cannot evict the 40th backup.
+local function Backed(before, after, reason, change, batch)
+  local ok, index = pcall(change)
+  local written
+  if before then written = At(before.index, after.name, after.perCharacter)
+  elseif ok then written = Created(after, Plain(index)) end
+  if not written then written = Macros.Unique(after.name, after.perCharacter) end
+  if not written then return false end
+  local tab = batch and batch[after.perCharacter]
+  if tab and not before then
+    tab.slots[after.name] = written.index
+    tab.count = tab.count + 1
+  end
+  local exact = written.body == after.body
+  if Macros.Backups and (not before or written.body ~= before.body) then
+    after.body = written.body
+    Macros.Backups.Record(before, after, reason)
+  end
+  return exact
 end
 
 -- Why nothing can be written now; read at use, in the selected language.
 function Macros.CombatMessage() return Locale:Get("macros.store.leave_combat_first_macros_can_t_change.6a7314") end
 
 -- Returns ok, message.
-function Macros.Save(name, body, perCharacter)
+function Macros.Save(name, body, perCharacter, expected, batch)
   if InCombatLockdown() then return false, Macros.CombatMessage() end
-  name = (name or ""):match("^%s*(.-)%s*$")
-  if name == "" or #name > Macros.NAME_MAX then return false, Locale:Get("macros.store.name_must_be_1_to_16_characters.2c9301") end
+  name = type(name) == "string" and Host.Trim(name) or ""
+  if name == "" or #name > Macros.NAME_MAX or name:find("%c") then return false, Locale:Get("macros.store.name_must_be_1_to_16_characters.2c9301") end
   if type(body) ~= "string" or #body > Macros.BODY_MAX then return false, Locale:Get("macros.store.macro_must_be_255_characters_or_fewer.41c338") end
   local tab = perCharacter and "character" or "general"
-  local old = Macros.Find(name, perCharacter)
+  local old, readable = Macros.Unique(name, perCharacter, batch)
+  if not readable then return false, Locale:Format("macros.save.unverified", { name = name }) end
+  if expected ~= nil and expected ~= (old and old.body or false) then
+    return false, Locale:Format("macros.save.changed", { name = name })
+  end
   local after = { name = name, body = body, perCharacter = perCharacter == true }
   if old then
     if old.body == body then return true, Locale:Format("macros.store.unchanged_name.465c12", { name = name }) end
     local ok = Backed(old, after, Locale:Get("macros.store.edit_import.270fbc"),
-      function() EditMacro(old.index, name, old.icon or Macros.ICON, body) end)
+      function() EditMacro(old.index, name, old.icon or Macros.ICON, body) end, batch)
     return ok, ok and (Locale:Format("macros.store.updated_name_in_your_tab_macros.7afc0d", { name = name, tab = tab })) or Locale:Get("macros.store.could_not_update_the_macro.133492")
   end
   local general, character, maxGeneral, maxCharacter = Macros.Limits()
@@ -89,17 +161,19 @@ function Macros.Save(name, body, perCharacter)
     return false, Locale:Format("macros.store.your_tab_macro_tab_is_full.3dee79", { tab = tab })
   end
   if not Backed(nil, after, Locale:Get("macros.store.create_import.922dc7"), function()
-    return CreateMacro(name, Macros.ICON, body, perCharacter and true or false) ~= nil
-  end) then
+    return CreateMacro(name, Macros.ICON, body, perCharacter and true or false)
+  end, batch) then
     return false, Locale:Get("macros.store.could_not_create_the_macro.9007df")
   end
   return true, Locale:Format("macros.store.added_name_to_your_tab_macros.7d3f92", { name = name, tab = tab })
 end
 
 -- New text for an existing macro, keeping its name and icon. Returns ok.
-function Macros.Rewrite(m, body)
-  if InCombatLockdown() or #body > Macros.BODY_MAX then return false end
-  if m.body == body then return true end
-  return Backed(m, { name = m.name, body = body, perCharacter = m.perCharacter }, Locale:Get("macros.store.rank_update.e0bea8"),
-    function() EditMacro(m.index, m.name, m.icon or Macros.ICON, body) end)
+function Macros.Rewrite(m, body, batch)
+  if InCombatLockdown() or type(body) ~= "string" or #body > Macros.BODY_MAX then return false end
+  local old = Macros.Unique(m.name, m.perCharacter, batch)
+  if not old or old.index ~= m.index or old.body ~= m.body then return false end
+  if old.body == body then return true end
+  return Backed(old, { name = old.name, body = body, perCharacter = old.perCharacter }, Locale:Get("macros.store.rank_update.e0bea8"),
+    function() EditMacro(old.index, old.name, old.icon or Macros.ICON, body) end)
 end

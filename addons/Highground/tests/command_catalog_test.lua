@@ -158,7 +158,11 @@ for _, client in ipairs({ "cata", "retail", "forever" }) do
       else
         for i, field in ipairs(row.fields or {}) do
           local choices = C.Choices(field)
-          values[i] = field.default or choices and choices[1].key or ""
+          if row.id == "call-channel" then
+            values[i] = client == "forever" and "i" or "s"
+          else
+            values[i] = field.default or choices and choices[1].key or ""
+          end
           local widget = choices and O.commandForm.fields[i].select or O.commandForm.fields[i].input
           assert(widget:IsVisible(), "labeled argument control renders")
         end

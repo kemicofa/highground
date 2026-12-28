@@ -105,22 +105,13 @@ function Quick.RouteMessage(route)
   return ChatText(ns.Locale:Format("battlegrounds.quickcallmessages.efc_going_value2.57f05d", { value2 = route:lower() }))
 end
 
--- Callouts are game macros on secure buttons (ui/QuickCalls.lua): a click
--- sends like the player's own macro, also while the game blocks addon chat
--- during a match (ns.Chat.Macro). Battleground chat only, never a premade
--- party or raid.
-function Quick.Macro(text)
-  if not (text and Quick.Enabled() and Quick.Live()) then return nil end
-  return ns.Chat.Macro("/i ", text)
-end
-
 -- destinations, routes: the lists just read, if the caller has them.
-function Quick.DestinationMacro(count, destination, destinations)
+function Quick.SelectedDestinationMessage(count, destination, destinations)
   if not (Quick.Enabled("quickCallsDestinations") and Contains(destinations or Quick.Destinations(), destination)) then return nil end
-  return Quick.Macro(Quick.DestinationMessage(count, destination))
+  return Quick.DestinationMessage(count, destination)
 end
 
-function Quick.RouteMacro(route, routes)
+function Quick.SelectedRouteMessage(route, routes)
   if not (Quick.Enabled("quickCallsRoutes") and Contains(routes or Quick.Routes(), route)) then return nil end
-  return Quick.Macro(Quick.RouteMessage(route))
+  return Quick.RouteMessage(route)
 end

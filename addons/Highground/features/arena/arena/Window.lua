@@ -77,7 +77,7 @@ function Arena.Build()
         lines[#lines + 1] = { ns.Locale:Get(Arena.preview and "arena.sample.trinkets" or key), "textMuted", true }
         return seen and seen.name and Core.DisplayName(seen.name) or ns.Locale:Get("arena.window.opponent.45482c"), lines
       end })
-    r.index, r.identity = i, {}
+    r.index = i
     r.bar = CreateFrame("StatusBar", nil, r)
     Core.StatusBar(r.bar); r.bar:SetMinMaxValues(0, 1); r.bar:EnableMouse(false)
     r.bar:SetPoint("TOPLEFT", 58, -26); r.bar:SetPoint("TOPRIGHT", -48, -26); r.bar:SetHeight(22)
@@ -162,7 +162,6 @@ end
 
 local function ClearSlot(r)
   Arena.seen[r.index], Arena.asked[r.index] = nil, nil
-  wipe(r.identity)
   r.trinketCD:Clear()
   r.trinket:SetTexture(Arena.TRINKET_ICON)
   r.trinketKnown, r.trinketUnit, r.trinketDirty, r.sampleEnd = nil, nil, nil, nil
@@ -172,22 +171,30 @@ end
 -- A token can change owners without a loading screen. Missing or restricted
 -- details alone never identify a new opponent (in particular during stealth).
 local function Remember(r, exists)
-  local i, unit, seen = r.index, r.unit, r.identity
+  local i, unit = r.index, r.unit
+  local seen, specID = Arena.seen[i], Arena.SpecID(i)
+  if not (exists or seen or specID) then return end
+  seen = seen or {}
   if exists then
     local name, guid = Core.FullUnitName(unit), Util.read(UnitGUID, unit)
     if type(guid) ~= "string" or guid == "" then guid = nil end
     local _, class = Call(UnitClass, unit)
     class = Plain(class)
+    local changed
     if guid and seen.guid then
-      if guid ~= seen.guid then ClearSlot(r) end
-    elseif (name and seen.name and name ~= seen.name and Core.Canon(name) ~= Core.Canon(seen.name))
-      or (class and seen.class and class ~= seen.class) then
+      changed = guid ~= seen.guid
+    else
+      changed = (name and seen.name and name ~= seen.name and Core.Canon(name) ~= Core.Canon(seen.name))
+        or (class and seen.class and class ~= seen.class)
+    end
+    if changed then
       ClearSlot(r)
+      seen = {}
     end
     seen.guid, seen.class = guid or seen.guid, class or seen.class
     if name then seen.name = name end
   end
-  Arena.RememberSpec(seen, i)
+  if specID then Arena.RememberSpec(seen, specID) end
   if seen.name or seen.class or seen.guid or seen.spec then Arena.seen[i] = seen end
   return Arena.seen[i]
 end

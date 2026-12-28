@@ -85,6 +85,9 @@ for _, case in ipairs({ { "cata", 40402 }, { "retail", 120100 }, { "retail", 160
     for i = 2, T.MAX do T.Set("Other" .. i .. "-Realm", true) end
     local ok, why = T.Set("OneTooMany-Realm", true)
     assert(not ok and why:find(tostring(T.MAX), 1, true), "at most twenty")
+    assert(not sim.ns.NearbyHistory.All()["OneTooMany-Realm"], "a refused request creates no journal record")
+    T.Set("NotTracked-Realm", false)
+    assert(not sim.ns.NearbyHistory.All()["NotTracked-Realm"], "stopping an unknown name cannot cost a journal slot")
     sim:command("nearby tracked")
     assert(said(sim, "Tracked enemies: " .. T.MAX .. "/" .. T.MAX))
     sim:assertHealthy()

@@ -6,6 +6,16 @@ local tooltip = support.tooltip
 local checkUnknown = support.checkUnknown
 
 do
+  local s, ns, enemy = client()
+  s.tick()
+  ns.Test.RecordSighting(key, 0.3, 0.4, 3, "Me", s.now, nil, "coords")
+  s.receive("3:1460:" .. key .. ",D;" .. key .. ",A,40")
+  local sight = ns.Test.intel[key]
+  check(not sight.dead and sight.x == 0.3, "a delayed death cannot erase a newer live sighting")
+  check(enemy.lastDeath == nil, "a stale death cannot vote in a new resurrection wave")
+end
+
+do
   local s, ns = client()
   s.mapID, s.area, s.positions = 206, "Twin Peaks", {}
   s.bg = assert(ns.ResolveBattleground(206, 726, "cata", "standard"))

@@ -203,20 +203,33 @@ end
 -- A decision travels in one packet. One whose packed size exceeds limit
 -- reviews as many reports as fit W.MAX_RECORD; the rest stay pending for a
 -- later decision.
-function W.FitOperation(op, limit)
-  if W.Count(op.reviewed) <= 500 or #ns.Codec.Pack(op) <= limit then return op end
+function W.FitOperation(op, limit, previous)
+  local count = W.Count(op.reviewed)
+  -- Most saved decisions are small. A v1 account/author name takes at
+  -- most 80/200 bytes plus <=20 for type, length and revision. Reserve
+  -- 4 KiB for the other bounded fields, then measure borderline records.
+  if count <= W.MAX_MEMBERS and (count * 100 + W.Count(op.clears) * 220 + 4096 <= limit
+    or #ns.Codec.Pack(op) <= limit) then return op end
   local accounts, all = {}, op.reviewed
   for account in pairs(all) do accounts[#accounts + 1] = account end
-  table.sort(accounts)
+  -- Repeating the same alphabetical prefix leaves the rest permanently
+  -- pending. Fit new evidence first, then carry forward older reviews.
+  table.sort(accounts, function(a, b)
+    if previous then
+      local freshA, freshB = all[a] > (previous[a] or 0), all[b] > (previous[b] or 0)
+      if freshA ~= freshB then return freshA end
+    end
+    return a < b
+  end)
   local function Keep(n)
     op.reviewed = {}
     for i = 1, n do op.reviewed[accounts[i]] = all[accounts[i]] end
   end
-  local low, high = 0, #accounts
+  local low, high = 0, math.min(#accounts, W.MAX_MEMBERS)
   while low < high do
     local middle = math.ceil((low + high) / 2)
     Keep(middle)
-    if #ns.Codec.Pack(op) <= W.MAX_RECORD then low = middle else high = middle - 1 end
+    if #ns.Codec.Pack(op) <= math.min(W.MAX_RECORD, limit) then low = middle else high = middle - 1 end
   end
   Keep(low)
   return op
@@ -237,7 +250,7 @@ function W.Decide(c, target, kind, categories, note)
     at = W.Now(), target = W.Copy(target), kind = kind, categories = categories or {},
     note = note, clears = row and W.Copy(row.revokes) or {}, reviewed = {} }
   if row then for account, r in pairs(row.reports) do op.reviewed[account] = r.revision end end
-  W.FitOperation(op, W.MAX_RECORD)
+  W.FitOperation(op, W.MAX_RECORD, row and row.reviewed)
   if not W.MergeOperation(c, op, me) then return nil, ns.Locale:Get("reputation.moderation.could_not_store_this_decision_the_community.a4f782") end
   c.sequences[me], c.lastSync = sequence, W.Now()
   W.Changed(c)

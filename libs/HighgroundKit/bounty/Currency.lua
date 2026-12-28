@@ -1,6 +1,7 @@
 local _, ns = ...
 local B, Kit, Theme = ns.Bounty, ns.Kit, ns.Theme
 local Currency = {}
+local GOLD_PRESETS = { 10, 50, 100, 500 }
 B.Currency = Currency
 
 -- Rewards use whole gold. Leave the text editable so pasted grouping and
@@ -34,7 +35,7 @@ function Currency.Build(w, increment)
   Currency.Decorate(w.gold)
   Theme.SetRole(w.gold, "number")
   w.amounts = {}
-  for i, n in ipairs({ 10, 50, 100, 500 }) do
+  for i, n in ipairs(GOLD_PRESETS) do
     local label = (increment and "+" or "") .. ns.Util.Gold(n)
     local button = Kit.Button(w.gold:GetParent(), label, 90, 32, { onClick = Choose })
     button.window, button.amount, button.increment = w, n, increment

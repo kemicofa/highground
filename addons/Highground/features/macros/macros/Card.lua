@@ -8,8 +8,10 @@ local function MenuWidth() return 300 * math.max(1, Host.FontScale()) end
 
 -- Saving over a macro of the same name with other text in that tab asks
 -- first, in the same menu; macro history keeps the replaced text.
-local function AskReplace(r, name, body, perCharacter, save)
-  local old = body and Macros.Find(name, perCharacter)
+local function AskReplace(r, name, body, perCharacter)
+  local old = Macros.Find(name, perCharacter)
+  -- The menu can remain open while another editor updates this tab.
+  local function save() return Win.Save(name, body, perCharacter, old and old.body or false) end
   if not old or old.body == body then return save() end
   Kit.Dropdown.Open(r.more, {
     { text = Locale:Get("macros.card.replace_saved_macro.a34a35"), run = save,
@@ -31,7 +33,7 @@ function Win.CardOptions(r)
     items = {
       { text = e.perCharacter and Locale:Get("macros.card.copy_to_all_characters.927ecc") or Locale:Get("macros.card.copy_to_this_character.409864"),
         disabled = combat, hint = hint, run = function()
-          AskReplace(r, e.name, e.body, not e.perCharacter, function() Win.Save(e.name, e.body, not e.perCharacter) end)
+          AskReplace(r, e.name, e.body, not e.perCharacter)
         end },
       { text = Locale:Get("macros.card.export_macro.4bd010"), run = function() Macros.Share.ShowExport({ e }) end },
     }
@@ -40,12 +42,20 @@ function Win.CardOptions(r)
       { text = Locale:Get("macros.card.customize_macro.b18417"), run = function() Win.CopyEdit(e) end },
       { text = Locale:Get("macros.card.save_for_all_characters.7a6ce3"), disabled = combat, hint = hint, run = function()
         local o = Win.Resolve(e)
-        AskReplace(r, o.name, Macros.Build(o), false, function() Win.Copy(e, false) end)
+        local body, err = Macros.Build(o)
+        if not body then Host.Say(err); Win.Refresh(); return end
+        AskReplace(r, o.name, body, false)
       end },
     }
-    if Macros.Find(Win.Resolve(e).name, true) then
+    local preset = Win.Resolve(e)
+    local current = Macros.Find(preset.name, true)
+    if current then
       items[#items + 1] = { text = Locale:Get("macros.card.replace_saved_macro_with_this_preset.006d5c"), disabled = combat, hint = hint,
-        run = function() Win.Copy(e, true) end }
+        run = function()
+          local body, err = Macros.Build(preset)
+          if not body then Host.Say(err); Win.Refresh(); return end
+          Win.Save(preset.name, body, true, current.body)
+        end }
     end
   end
   Kit.Dropdown.Open(r.more, items, function(item) item.run() end, { width = MenuWidth() })

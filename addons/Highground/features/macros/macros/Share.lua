@@ -26,15 +26,17 @@ function Share.Decode(text)
   if type(text) ~= "string" or #text > 131072 then return nil, Locale:Get("macros.share.macro_string_is_too_large.72161e") end
   local raw, tag = Codec.Decode64(text), Host.SHARE_TAG
   if not raw or not (raw == tag or raw:sub(1, #tag + 1) == tag .. ";") then return nil, Locale:Get("macros.share.not_a_highground_macro_string.ec6315") end
+  -- Parse the header once. A repeated header or an empty record means
+  -- the pasted export is incomplete, even if some entries still decode.
   local list = {}
-  for token in raw:gmatch("[^;]+") do
-    if token ~= tag then
-      local name, scope, body = token:match("^([^:]*):([cg]):([^:]*)$")
-      name = name and Codec.Decode64(name)
-      body = body == "" and "" or (body and Codec.Decode64(body))
-      if not (name and body) or name == "" then return nil, Locale:Get("macros.share.damaged_macro_entry.193bf3") end
-      list[#list + 1] = { name = name, body = body, perCharacter = scope == "c" }
+  for token in raw:gmatch(";([^;]*)") do
+    local name, scope, body = token:match("^([^:]*):([cg]):([^:]*)$")
+    name = name and Codec.Decode64(name)
+    body = body == "" and "" or (body and Codec.Decode64(body))
+    if not (name and body) or name == "" or name:find("%c") or body:find("%z") then
+      return nil, Locale:Get("macros.share.damaged_macro_entry.193bf3")
     end
+    list[#list + 1] = { name = name, body = body, perCharacter = scope == "c" }
   end
   if #list == 0 then return nil, Locale:Get("macros.share.no_macros_in_this_string.8fd8f9") end
   return list
@@ -99,13 +101,14 @@ function Share.Preview()
   w.list = list
   if not list then w.preview:SetText(""); w:SetStatus(err, "danger"); return end
   w.checks = {}
+  local batch = {}
   for i, m in ipairs(list) do
     local r = Macros.Analyze(m.body)
     -- Only a macro in the tab the line names is replaced (the review checks
     -- the chosen tab again).
     local tab = m.perCharacter and "character" or "general"
     w.checks[i] = { name = m.name, perCharacter = m.perCharacter, errors = r.errors, warnings = r.warnings,
-      exists = Macros.Find(m.name, m.perCharacter) and tab or nil }
+      exists = Macros.Unique(m.name, m.perCharacter, batch) and tab or nil }
   end
   Share.ShowChecks()
 end
@@ -141,10 +144,10 @@ function Share.Import(scope, plan)
     plan, err = Share.Plan(w.list, scope)
     if not plan then w:SetStatus(err, "danger"); return false, err end
   end
-  local done, failed = 0, {}
+  local done, failed, batch = 0, {}, {}
   for _, m in ipairs(plan or w.list) do
     local perCharacter = scope == nil and m.perCharacter or scope == true
-    local ok, msg = Macros.Save(m.name, m.body, perCharacter)
+    local ok, msg = Macros.Save(m.name, m.body, perCharacter, m.expected, batch)
     if ok then done = done + 1 else failed[#failed + 1] = m.name .. ": " .. msg end
   end
   local report = Locale:Format("macros.share.imported_value2_value3.240ae3", { value2 = Host.Plural(done, "macro"), value3 = (#failed > 0 and (Locale:Format("macros.share.failed_value2.222bc6", { value2 = table.concat(failed, "; ") })) or "") })

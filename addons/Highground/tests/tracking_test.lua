@@ -85,8 +85,72 @@ for _, case in ipairs({ { "cata", 40402 }, { "retail", 120100 }, { "retail", 160
     for i = 2, T.MAX do T.Set("Other" .. i .. "-Realm", true) end
     local ok, why = T.Set("OneTooMany-Realm", true)
     assert(not ok and why:find(tostring(T.MAX), 1, true), "at most twenty")
+    assert(not sim.ns.NearbyHistory.All()["OneTooMany-Realm"], "a refused request creates no journal record")
+    T.Set("NotTracked-Realm", false)
+    assert(not sim.ns.NearbyHistory.All()["NotTracked-Realm"], "stopping an unknown name cannot cost a journal slot")
     sim:command("nearby tracked")
     assert(said(sim, "Tracked enemies: " .. T.MAX .. "/" .. T.MAX))
+    sim:assertHealthy()
+  end)
+
+  test(build .. ": invalid targets, ambiguous names and case variants never choose another player", function()
+    local sim = setup(client, build)
+    local T, H = sim.ns.Tracking, sim.ns.NearbyHistory
+    sim:command("nearby track target")
+    sim.units.target = sim.units.player
+    sim:command("nearby track target")
+    sim.units.target = { name = "Vendor" }
+    sim.env.UnitIsPlayer = function() return false end
+    sim:command("nearby track target")
+    sim:command("nearby track Me-Realm")
+    sim:command("nearby track -Realm")
+    sim:command("nearby track Bob;Someone")
+    equal(next(H.All()), nil, "no placeholder, NPC, self or malformed name in the journal")
+    assert(said(sim, sim.ns.Locale:Get("tracking.no_target")))
+    H.Ensure("Twin-Realm"); H.Ensure("Twin-DistantRealm")
+    sim:command("nearby track twin")
+    assert(said(sim, sim.ns.Locale:Get("tracking.ambiguous")))
+    equal(#T.List(), 0)
+    sim:command("nearby track TWIN-distantrealm")
+    equal(T.Get("Twin-DistantRealm"), H.All()["Twin-DistantRealm"])
+    equal(T.Get("Twin-Realm"), nil)
+    sim:command("nearby untrack twin")
+    equal(#T.List(), 1, "an ambiguous removal also requires a choice")
+    sim:command("nearby untrack twin-DistantRealm")
+    sim:command("nearby track bitter plot-otherrealm")
+    local h = T.Get("Bitter Plot-OtherRealm")
+    H.Seen({ name = "Bitter Plot-OtherRealm", class = "MAGE" }, true)
+    equal(h.times, 1)
+    equal(H.Get("Bitter Plot-OtherRealm"), h)
+    equal(#sim.ns.EnemyJournal.Entries(), 3, "one record even when a realm changes case")
+    sim:command("nearby untrack Bitter Plot-OtherRealm")
+    equal(#T.List(), 0)
+    sim:assertHealthy()
+  end)
+
+  test(build .. ": the journal repairs damaged reports and preserves early tracking across scope resolution", function()
+    local sim = setup(client, build)
+    local T, H = sim.ns.Tracking, sim.ns.NearbyHistory
+    local all = H.All()
+    local h = { tracked = true, times = 2.5, killedMe = -1, last = math.huge, report = { at = "today" } }
+    all["Known-Realm"] = h
+    all["Bad-Realm"] = { tracked = "false", times = 0/0, report = { at = sim.now + 600 } }
+    all["-"] = { tracked = true }
+    T.Changed()
+    sim:command("nearby tracked")
+    equal(#T.List(), 1)
+    equal(h.times + h.killedMe, 0); equal(h.last, nil); equal(h.report, nil)
+    local w = sim.ns.EnemyJournal.Open()
+    equal(#w.items, 2)
+    equal(all["Bad-Realm"].report, nil)
+    h.tracked = nil
+    sim.ns.Scope.MERGE.enemyHistory(all, { ["Known-"] = { tracked = true, report = {
+      at = sim.env.time(), zone = "Hillsbrad", area = {}, by = false }, times = 3 } })
+    T.Changed()
+    equal(T.Get("Known"), h); equal(h.report.area, nil); equal(h.times, 3)
+    all.Known = { tracked = true }; T.Changed()
+    sim:command("nearby untrack Known")
+    equal(#T.List(), 0, "a legacy variant cannot keep the watch alive")
     sim:assertHealthy()
   end)
 
@@ -190,6 +254,86 @@ for _, case in ipairs({ { "cata", 40402 }, { "retail", 120100 }, { "retail", 160
   end)
 
   if client ~= "cata" then
+    local function fill(sim)
+      for i = 1, 20 do assert(sim.ns.Tracking.Set("Long Surname" .. i .. "-DistantRealm", true)) end
+    end
+
+    test(build .. ": watching sends the entire list, retrying just the refused page", function()
+      local sim = setup(client, build)
+      joinWorld(sim)
+      sim:advance(2)
+      local send, calls, refused, retried = sim.ns.Comms.Send, 0
+      sim.ns.Comms.Send = function(prefix, text, ...)
+        if text:sub(1, 3) == "1T:" then
+          calls = calls + 1
+          if calls == 2 then refused = text; return false end
+          if calls == 3 then retried = text end
+        end
+        return send(prefix, text, ...)
+      end
+      fill(sim)
+      sim:advance(2)
+      equal(#sent(sim, "1T:"), 1, "a new watch after an empty list is sent promptly")
+      sim:advance(19)
+      local seen = {}
+      for _, m in ipairs(sent(sim, "1T:")) do
+        assert(#m.message <= 250)
+        for name in m.message:sub(4):gmatch("[^;]+") do
+          assert(not seen[name], "a sent page was repeated")
+          seen[name] = true
+        end
+      end
+      assert(refused and refused == retried, "a refused page is retried intact")
+      for _, item in ipairs(sim.ns.Tracking.List()) do assert(seen[item.key], "missed " .. item.key) end
+      equal(sim.ns.Tracking.stats.asked, calls - 1)
+      sim:assertHealthy()
+    end)
+
+    test(build .. ": changes, opt-out and instances cancel unsent requests", function()
+      local sim = setup(client, build)
+      joinWorld(sim); fill(sim)
+      sim:advance(1.5)
+      local page = sent(sim, "1T:")[1]
+      local remove = "Long Surname9-DistantRealm"
+      assert(page and not page.message:find(remove, 1, true))
+      assert(sim.ns.Tracking.Set(remove, false))
+      sim:advance(6)
+      sim:command("nearby watch off")
+      local n = #sent(sim, "1T:")
+      assert(n > 1, "a changed list is announced after seconds")
+      sim:advance(20)
+      equal(#sent(sim, "1T:"), n, "no remaining pages after opt-out")
+      sim:command("nearby watch on"); sim:advance(1.5)
+      equal(#sent(sim, "1T:"), n + 1, "re-enable starts a fresh request")
+      sim:join(); sim:advance(15)
+      equal(#sent(sim, "1T:"), n + 1)
+      for _, m in ipairs(sent(sim, "1T:")) do assert(not m.message:find(remove, 1, true)) end
+      sim:assertHealthy()
+    end)
+
+    test(build .. ": ignore invalid reports and preserve newer saved sightings", function()
+      local sim = setup(client, build)
+      local T = sim.ns.Tracking
+      joinWorld(sim); sim:command("nearby track Bob")
+      world(sim, "1T:bob-realm")
+      for _, bad in ipairs({ "Bob-Realm,ROGUE,1234,5,6", "Bob-Realm,ROGUE,60,2,20",
+        "Bob-Realm,ROGUE,60,-1,2", "Bob,ROGUE,60,1,1" }) do
+        world(sim, "1R:" .. HILLSBRAD .. ":" .. bad .. ",0,Unknown")
+      end
+      equal(T.stats.heard, 0)
+      sim.area = string.rep("é", 160)
+      plate(sim, "Bob")
+      local m = sent(sim, "1R:")[1].message
+      assert(#m <= 250 and m:match("é$"), "reports keep whole characters")
+      local h = T.Get("Bob")
+      local latest = h.report
+      sim.ns.Nearby.seen.Bob = nil
+      world(sim, "1R:" .. ARATHI .. ":Bob-Realm,ROGUE,60,5,5,30,Old")
+      equal(sim.ns.Nearby.seen.Bob, nil, "no stale pin after reload")
+      equal(h.report, latest); equal(h.report.area, sim.area)
+      sim:assertHealthy()
+    end)
+
     test(build .. ": watching with everyone asks, answers and reads reports in the world channel only", function()
       local sim = setup(client, build)
       local T, N = sim.ns.Tracking, sim.ns.Nearby

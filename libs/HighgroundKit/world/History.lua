@@ -32,11 +32,24 @@ end
 -- broken details are dropped, so one record cannot break every sighting.
 local COUNTS, NUMBERS, TEXTS = { "times", "killedMe", "killedThem" }, { "first", "last", "level" },
   { "class", "guild", "zone", "note" }
+local REPORT_TEXT = { "zone", "area", "by", "via" }
+local function Natural(n)
+  return type(n) == "number" and n >= 0 and n <= 4294967295 and n == math.floor(n)
+end
+
 function History.Record(h)
   if type(h) ~= "table" then return nil end
-  for _, field in ipairs(COUNTS) do if type(h[field]) ~= "number" then h[field] = 0 end end
-  for _, field in ipairs(NUMBERS) do if h[field] ~= nil and type(h[field]) ~= "number" then h[field] = nil end end
+  for _, field in ipairs(COUNTS) do if not Natural(h[field]) then h[field] = 0 end end
+  for _, field in ipairs(NUMBERS) do if h[field] ~= nil and not Natural(h[field]) then h[field] = nil end end
   for _, field in ipairs(TEXTS) do if h[field] ~= nil and type(h[field]) ~= "string" then h[field] = nil end end
+  if h.tracked ~= nil and h.tracked ~= true then h.tracked = nil end
+  local r = h.report
+  if r ~= nil then
+    if type(r) ~= "table" or not Natural(r.at) or r.at > time() + 30 then h.report = nil
+    else
+      for _, field in ipairs(REPORT_TEXT) do if r[field] ~= nil and type(r[field]) ~= "string" then r[field] = nil end end
+    end
+  end
   return h
 end
 local Record = History.Record
@@ -48,14 +61,19 @@ local function Find(all, name)
   if h then return h end
   local canon = Core.Canon(name)
   if not canon then return end
-  h = Record(all[canon]) or Record(all[Core.DisplayName(canon)])
+  h = Record(all[canon])
   if h then return h end
   local short = canon:match("^[^-]+")
-  if Core.Canon(short) == canon then return Record(all[short .. "-"]) end
+  if short and Core.Canon(short) == canon then return Record(all[short]) or Record(all[short .. "-"]) end
+end
+
+-- An enemy tracked before you meet them can have different capitalization.
+local function Current(all, name)
+  return Find(all, name) or ns.Tracking and Record(ns.Tracking.Get(name))
 end
 
 function History.Get(name)
-  return History.Enabled() and type(name) == "string" and Find(History.All(), name) or nil
+  return History.Enabled() and type(name) == "string" and Current(History.All(), name) or nil
 end
 
 -- Muting remains effective even when recording new encounters is disabled.
@@ -77,7 +95,7 @@ end
 
 function History.Muted(name)
   local all = History.All()
-  local h = type(name) == "string" and Find(all, name)
+  local h = type(name) == "string" and Current(all, name)
   if h and h.muted then return true end
   if all ~= mutedIn then Collect(all) end
   local who = muted[name] or type(name) == "string" and muted[Core.Canon(name) or name]
@@ -103,7 +121,7 @@ function History.Ago(seconds)
   return math.floor(seconds / 86400) .. "d"
 end
 
-local function Last(h) return type(h) == "table" and tonumber(h.last) or 0 end
+local function Last(h) return type(h) == "table" and Natural(h.last) and h.last or 0 end
 
 -- A bounty you can see on this name, while the Bounties addon is on.
 function History.HasBounty(name)
@@ -152,7 +170,7 @@ end
 
 local function Entry(name)
   local all = History.All()
-  local h = Find(all, name)
+  local h = Current(all, name)
   if not h then
     h = { times = 0, killedMe = 0, killedThem = 0, first = time(), last = time() }
     -- Make room before insertion so even equal timestamps keep the new enemy.
@@ -192,6 +210,8 @@ ns.Scope.MERGE.enemyHistory = function(saved, early)
         h.last = h.last and e.last and math.max(h.last, e.last) or h.last or e.last
         h.class, h.level, h.guild, h.zone = e.class or h.class, e.level or h.level, e.guild or h.guild, e.zone or h.zone
         h.note, h.muted = h.note or e.note, h.muted or e.muted
+        h.tracked = h.tracked or e.tracked
+        if e.report and (not h.report or e.report.at > h.report.at) then h.report = e.report end
       end
     end
   end
@@ -263,22 +283,23 @@ end
 
 local function KnownEnemy(name)
   local wanted = Core.CharacterName(name)
-  if not wanted then return end
+  if not wanted or not wanted.name then return end
   local qualified = name:find("-", 1, true)
   local short = wanted.name:lower()
   local found, identity
   for _, entries in ipairs({ History.All(), Nearby.seen }) do
-    for key in pairs(entries) do
-      local candidate = SameName(key, short) and Core.CharacterName(key)
+    for key, entry in pairs(entries) do
+      local candidate = type(entry) == "table" and SameName(key, short) and Core.CharacterName(key)
       if candidate and (qualified and candidate.key == wanted.key
         or not qualified and candidate.name:lower() == short) then
-        if identity and identity ~= candidate.key then return end
+        if identity and identity ~= candidate.key then return nil, true end
         found, identity = found or key, candidate.key
       end
     end
   end
   return found
 end
+History.KnownName = KnownEnemy
 
 local function OnHonor(_, msg)
   if not History.Enabled() or not Nearby.InWorld() then return end

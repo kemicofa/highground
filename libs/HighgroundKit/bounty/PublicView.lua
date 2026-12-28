@@ -25,12 +25,12 @@ function P.Command(text)
     P.TransportTick(); B.Say(P.NetworkStatus()); return
   end
   if action == "threshold" then
-    local n = tonumber(rest)
-    if not P.Integer(n, 0, 999999999) then return B.Say(ns.Locale:Get("shared.publicview.use_a_whole_gold_threshold_from_0.6f954c")) end
+    local n = B.Terms.Threshold(rest)
+    if not n then return B.Say(ns.Locale:Get("shared.publicview.use_a_whole_gold_threshold_from_0.6f954c")) end
     ns.Core.SetOption("bountyMinGold", n); B.Say(ns.Locale:Format("shared.publicview.shared_bounty_alert_minimum_value2.96ae15", { value2 = ns.Util.Gold(n) })); return
   end
   if action == "add" then
-    local gold, duration, who = rest:match("^(%d+[gG]?)%s+(%d+[mhd])%s+(.+)$")
+    local gold, duration, who = rest:match("^(.-)%s+(%d+[mMhHdD])%s+(.+)$")
     if not who then return B.Say(ns.Locale:Format("shared.publicview.usage_b_cmd_shared_add_gold_duration.282789", { B_CMD = B.CMD })) end
     local name, note = who:match("^([^;]-)%s*;%s*(.*)$")
     name = (name or who):match("^%s*(.-)%s*$")

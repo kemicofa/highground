@@ -21,11 +21,45 @@ T.methods = {
   ns.Localization.Define({ id = "unarmed", label = ns.Locale:Get("shared.terms.unarmed_finish.5dd713"), hint = ns.Locale:Get("shared.terms.unequip_your_weapons_and_land_the_final.168d55") }, { label = "shared.terms.unarmed_finish.5dd713", hint = "shared.terms.unequip_your_weapons_and_land_the_final.168d55" }),
 }
 
+-- Accept a whole amount pasted back from the game's own formatted gold
+-- display. Never guess whether a comma or period is a decimal separator.
+local function Amount(value, limit)
+  if type(value) == "string" then
+    if #value > 64 then return nil end
+    local text = value:match("^%s*(.-)%s*[gG]?%s*$")
+    if not text:match("^%d+$") then
+      local digits = text:gsub("[^0-9]", "")
+      local n = #digits <= 9 and tonumber(digits)
+      if not n or n > limit or ns.Util.read(BreakUpLargeNumbers, n) ~= text then return nil end
+      return n
+    end
+    value = text
+  end
+  local n = tonumber(value)
+  return n and n == math.floor(n) and n >= 0 and n <= limit and n or nil
+end
+
 function T.Gold(value)
   if value == nil or value == "" then return 0 end
-  if type(value) == "string" then value = value:lower():match("^%s*(%d+)%s*g?%s*$") end
-  local n = tonumber(value)
-  return n and n == math.floor(n) and n >= 0 and n <= B.MAX_GOLD and n or nil
+  return Amount(value, B.MAX_GOLD)
+end
+
+-- A pasted amount may contain a space between groups of three digits.
+-- Leave names, including Forever surnames and numbered realms, intact.
+-- The same strict amount parser validates the whole prefix in Bounty.Add.
+function T.SplitGold(text)
+  local gold, rest = text:match("^(%d%S*)%s+(.+)$")
+  if not gold then return nil, text end
+  while #gold <= 64 do
+    local group, tail = rest:match("^(%d%d%d[gG]?)%s+(.+)$")
+    if not group then break end
+    gold, rest = gold .. " " .. group, tail
+  end
+  return gold, rest
+end
+
+function T.Threshold(value)
+  return Amount(value, 999999999)
 end
 
 function T.Count(b) return b and b.killsRequired or 1 end

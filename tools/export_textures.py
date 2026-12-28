@@ -41,6 +41,8 @@ TEXTURES = {
 
 # Procedural textures with their own generators: (generator, width, height).
 GENERATED = {
+    "libs/HighgroundKit/media/BountyIcons.tga": ("tools/bounty_icons.py", 128, 128),
+    "libs/HighgroundKit/media/BountyUnknown.tga": ("tools/bounty_icons.py", 128, 128),
     "libs/HighgroundKit/media/ControlCorners.tga": ("tools/control_corners.py", 32, 16),
     "libs/HighgroundKit/media/ProgressCircle.tga": ("tools/progress_circle.py", 64, 64),
     "libs/HighgroundKit/media/MapRing.tga": ("tools/map_ring.py", 128, 128),

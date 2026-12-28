@@ -4,6 +4,13 @@ local Wanted, views = {}, setmetatable({}, { __mode = "k" })
 B.Wanted = Wanted
 local R = B.Portraits
 Wanted.Matches = R.Matches
+local function Fallback(w, class)
+  if Kit.ClassIcon(w.fallback, class) then return end
+  -- A recycled card may still be cropped to its previous class.
+  w.fallback:SetTexCoord(0, 1, 0, 1)
+  w.fallback:SetTexture(Core.BOUNTY_UNKNOWN)
+  w.fallback:Show()
+end
 local function Likeness(w)
   return w.portraitLabel or (w.portraitKind == "native" and ns.Locale:Get("shared.wanted.last_seen.a358a8")
     or w.portraitKind == "race" and ns.Locale:Get("shared.wanted.race_portrait.3f8179") or ns.Locale:Get("shared.wanted.model_likeness.f86471"))
@@ -41,7 +48,7 @@ function Wanted.Observe(b, unit)
       if b.class then
         w.posterClass = b.class
         w.class:SetText(U.ClassName(b.class))
-        if not w.hasPortrait then Kit.ClassIcon(w.fallback, b.class) end
+        if not w.hasPortrait then Fallback(w, b.class) end
       end
       if w.portraitKind ~= "native" then Wanted.Portrait(w, unit) end
     end
@@ -292,7 +299,7 @@ function Wanted.Fill(w, b, opts)
   class = U.value(class) or b.class or w.posterClass or saved and saved.class ~= "" and saved.class or nil
   w.posterClass = class
   if not w.hasPortrait then
-    if not Kit.ClassIcon(w.fallback, class) then w.fallback:SetTexture(B.ICON); w.fallback:Show() end
+    Fallback(w, class)
     ns.Localization.Bind(w.likeness, "shared.wanted.portrait_unavailable.d9eef3")
   else w.likeness:SetText(Likeness(w)) end
   w.title:SetText(opts.title or ns.Locale:Get("shared.marks.wanted.a5eefe"))

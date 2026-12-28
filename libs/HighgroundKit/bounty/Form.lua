@@ -61,11 +61,16 @@ function Form.Budget(w, name, gold, count)
 end
 
 function Form.Funding(w)
-  if w.preview then return B.Preview.Funding(w) end
-  local name, gold = Form.Name(w), B.Terms.Gold(w.gold:GetText()) or 0
-  local count = math.max(1, tonumber(w.kills and w.kills:GetText()) or 1)
-  local budget, skip, guild = Form.Budget(w, name, gold, count)
+  local gold, count = B.Terms.Gold(w.gold:GetText()), B.TermsEditor.Count(w)
+  if not gold or not count then
+    w.killBudget:SetText("")
+    w.goldWarning:SetText(not gold and ns.Locale:Format("shared.state.gold_must_be_empty_or_whole_gold.61feeb", { Bounty_MAX_GOLD = B.MAX_GOLD })
+      or ns.Locale:Format("shared.terms.choose_a_whole_kill_count_from_1.5bc523", { T_MAX_KILLS = B.Terms.MAX_KILLS }))
+    return
+  end
+  local budget, skip, guild = Form.Budget(w, Form.Name(w), gold, count)
   if w.killBudget then w.killBudget:SetText(ns.Locale:Format("shared.form.value1_per_approved_kill_up_to_value3.2411d3", { value1 = ns.Util.Gold(gold), value3 = ns.Util.Gold(budget) })) end
+  if w.preview then return B.Preview.Funding(w, budget) end
   local warning, available = P.FundingWarning(budget, skip, guild)
   w.goldSummary:SetText(ns.Locale:Format("shared.form.value1_value3_available_value5.16f996", { value1 = (B.Gold.Enabled() and ns.Locale:Get("shared.form.account_gold.d091f7") or ns.Locale:Get("shared.form.character_gold.929e3b")), value3 = B.Scope.Label(), value5 = B.Gold.Format(available) }))
   w.goldWarning:SetText(warning and (warning .. (B.Gold.Required() and ns.Locale:Get("shared.form.add_gold_or_turn_off_require_enough.093433")
@@ -94,7 +99,7 @@ function Form.Refresh(w)
     or ns.Locale:Get("shared.form.you_get_an_alert_when_this_player.785530"))
   if w.preview then ns.Localization.Bind(w.action, "shared.form.save_sample_bounty.03e305") end
   if (w.step or 1) < 3 then w.action:SetText(w.step == 2 and ns.Locale:Get("shared.boardactions.review_bounty.1d4814") or ns.Locale:Get("shared.form.next_reward.c4b2e0")) end
-  Form.Funding(w)
+  if w.step ~= 1 then Form.Funding(w) end
   if w.LayoutPage then w:LayoutPage() end
 end
 
@@ -110,9 +115,14 @@ end
 
 function Form.Save(w)
   if w.preview then return B.Preview.SaveDraft(w) end
-  local name, gold, note = Form.Name(w), w.gold:GetText(), w.note:GetText()
+  local name, gold, note = P.Name(Form.Name(w)), w.gold:GetText(), w.note:GetText()
   w.error:SetText("")
-  local terms, err = B.Terms.Validate(tonumber(w.kills:GetText()) or 0, B.TermsEditor.Read(w).killMethods)
+  if not name then w.error:SetText(ns.Locale:Get("shared.formsteps.enter_another_player_s_name.669f81")); return end
+  if Form.Changed(w, name) then
+    w.error:SetText(ns.Locale:Get("bounty.form.changed"))
+    return
+  end
+  local terms, err = B.Terms.Validate(B.TermsEditor.Count(w) or 0, B.TermsEditor.Read(w).killMethods)
   if not terms then w.customize = true; Form.Layout(w); w.error:SetText(err); return end
   local b
   if w.suggestionTarget and B.Key(name) == B.Key(w.suggestionTarget) and B.Suggestions.Existing(name) then
@@ -172,6 +182,7 @@ function Form.Build(preview)
   w.modeSelect = Kit.Segmented(body, { choices = choices, onChange = function(_, key) Form.SetMode(w, key) end })
   w.modes = w.modeSelect.byKey
   for _, mode in ipairs(MODES) do
+    B.Widgets.ButtonIcon(w.modes[mode.key], mode.key, "gold")
     Kit.Tooltip(w.modes[mode.key], function() return { mode.label, mode.hint } end)
   end
   w.organization = Kit.Select(body, { width = 500, menu = true, choices = {}, onChange = function(_, id)
@@ -186,6 +197,8 @@ function Form.Build(preview)
     if name then Form.SetName(w, name); w.error:SetText("") else w.error:SetText(err) end
   end }), "shared.form.use_target.69136c")
   w.gold = ns.Localization.BindWidget(Kit.Input(body, 180, ns.Locale:Get("shared.form.3_gold_per_kill.798c37")), { caption = "shared.form.3_gold_per_kill.798c37" })
+  B.Widgets.ButtonIcon(w.target, "target", "gold")
+  B.Currency.Build(w)
   w.goldSummary = T.Text(body, "bodySmall", "textMuted"); w.goldSummary:SetJustifyH("LEFT"); w.goldSummary:SetJustifyV("TOP")
   w.goldSummary:SetWordWrap(true)
   w.goldWarning = T.Text(body, "bodySmall", "warning"); w.goldWarning:SetJustifyH("LEFT"); w.goldWarning:SetJustifyV("TOP")
@@ -195,6 +208,7 @@ function Form.Build(preview)
   w.expiry = CreateFrame("Frame", nil, body)
   w.expiry.caption = T.Text(w.expiry, "caption", "textMuted")
   w.expiry.caption:SetPoint("BOTTOMLEFT", w.expiry, "TOPLEFT", 1, 5); ns.Localization.Bind(w.expiry.caption, "shared.form.expires_after.6a5808")
+  B.Widgets.CaptionIcon(w.expiry, "clock")
   w.expirySelect = Kit.Segmented(w.expiry, { choices = EXPIRIES, onChange = function(_, key) Form.SelectExpiry(w, key) end })
   w.expiryButtons = w.expirySelect.byKey
   for _, option in ipairs(EXPIRIES) do
@@ -202,6 +216,7 @@ function Form.Build(preview)
   end
   w.duration = ns.Localization.BindWidget(Kit.Input(body, 180, ns.Locale:Get("shared.form.custom_duration_e_g_30m_or_14d.6f68de")), { caption = "shared.form.custom_duration_e_g_30m_or_14d.6f68de" })
   w.note = ns.Localization.BindWidget(Kit.Input(body, 500, ns.Locale:Get("shared.form.note_optional.f91717")), { caption = "shared.form.note_optional.f91717" })
+  B.Widgets.CaptionIcon(w.note, "note")
   -- Notes travel with a byte limit; accented letters and symbols use more
   -- than one byte. The game's byte limit includes the terminator.
   if w.note.SetMaxBytes then w.note:SetMaxBytes(B.NOTE_MAX + 1) else w.note:SetMaxLetters(B.NOTE_MAX) end
@@ -210,6 +225,8 @@ function Form.Build(preview)
   w.error:SetPoint("BOTTOMLEFT", 24, 64); w.error:SetPoint("RIGHT", -24, 0)
   w.error:SetJustifyH("LEFT"); w.error:SetJustifyV("BOTTOM"); w.error:SetWordWrap(true)
   B.TermsEditor.Build(w, body)
+  Form.BuildTargets(w, body)
+  B.Widgets.ButtonIcon(w.goldDetails, "wallet", "gold")
   for _, field in ipairs({ w.name, w.gold, w.duration, w.note, w.kills }) do
     -- A validation result belongs to the submitted draft, not later edits.
     Kit.OnTextChange(field, function() w.error:SetText("") end)
@@ -221,9 +238,11 @@ function Form.Build(preview)
       elseif bottom > w.fields.offset + w.fields.view:GetHeight() then w.fields:Scroll(bottom - w.fields.view:GetHeight()) end
     end)
   end
-  for _, field in ipairs({ w.name, w.gold }) do
-    Kit.OnTextChange(field, function() Form.Funding(w); if w.LayoutPage then Form.Layout(w) end end)
-  end
+  Kit.OnTextChange(w.name, function() Form.UpdateTargets(w) end)
+  Kit.OnTextChange(w.gold, function()
+    if w.step == 2 then Form.Funding(w) end
+    if w.LayoutPage then Form.Layout(w) end
+  end)
   Kit.OnTextChange(w.duration, function()
     Form.Expiry(w, w.durationChoice ~= "custom")
     if w.LayoutPage then w:LayoutPage() end
@@ -238,12 +257,10 @@ function Form.Build(preview)
   Kit.Tooltip(w.gold, function() return { ns.Locale:Get("shared.form.your_reward.fa1b16"), ns.Locale:Get("shared.form.whole_gold_per_approved_kill_1_and.9b8724") } end)
   Kit.Tooltip(w.duration, function() return { ns.Locale:Get("shared.form.when_your_contribution_expires.1d0b32"), ns.Locale:Get("shared.form.use_30m_2h_or_7d_allowed_range.2981b0") } end)
   Kit.Tooltip(w.note, function() return { ns.Locale:Get("shared.form.optional_context.0177b1"), ns.Locale:Get("shared.form.a_short_note_shown_to_this_bounty.b79761") } end)
-  Kit.Tooltip(w.action, function() return { w.action:GetText(), (w.step or 1) < 3 and ns.Locale:Get("shared.form.continue_to_the_next_step_nothing_is.79b6aa") or ns.Locale:Get("shared.form.save_to_the_selected_audience_enable_sharing.921b0c") } end)
+  Kit.Tooltip(w.action, function() return { w.action.label:GetText(), (w.step or 1) < 3 and ns.Locale:Get("shared.form.continue_to_the_next_step_nothing_is.79b6aa") or ns.Locale:Get("shared.form.save_to_the_selected_audience_enable_sharing.921b0c") } end)
   Kit.Tooltip(w.cancel, function() return { ns.Locale:Get("shared.form.discard_this_draft.4b0e90"), ns.Locale:Get("shared.form.close_without_saving_or_changing_sharing_preferences.2fdba5") } end)
-  w.name:SetScript("OnEnterPressed", function(self) self:ClearFocus(); Form.Advance(w) end)
-  w.gold:SetScript("OnEnterPressed", function(self) self:ClearFocus(); (w.duration:IsShown() and w.duration or w.customize and w.kills or w.note):SetFocus() end)
+  Form.Keyboard(w)
   w.duration:SetScript("OnEnterPressed", function(self) self:ClearFocus(); w.note:SetFocus() end)
-  w.note:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
   Form.BuildSteps(w)
   w.LayoutPage = Form.Layout
   Form.Layout(w); ns.Core.OnFontScaleChange(function() Form.Layout(w) end)
@@ -261,6 +278,8 @@ function Form.Render(name, mode, source, preview, state, organization)
   local own = not preview and name and P.Own(name)
   local draft = source
   if not preview then draft = own or source or name and (B.GuildSource(name) or B.Personal()[B.Key(name)]) end
+  w.baseline = not preview and (state and state.baseline or Form.Baseline(draft)) or nil
+  Form.LoadTargets(w)
   B.TermsEditor.Set(w, draft)
   Form.SetName(w, name); w.gold:SetText(draft and tostring(draft.gold) or "")
   w.note:SetText(draft and draft.note or "")
@@ -288,7 +307,7 @@ end
 
 function Form.Capture()
   local w = Form.win
-  local state = { identity = w.nameIdentity, methods = w.selectedMethods, expiry = w.durationChoice,
+  local state = { identity = w.nameIdentity, baseline = w.baseline, methods = w.selectedMethods, expiry = w.durationChoice,
     suggestionTarget = w.suggestionTarget, mode = w.formMode, scroll = w.fields.offset, organization = w.organizationID, customize = w.customize, step = w.step }
   for _, key in ipairs({ "name", "gold", "note", "duration", "kills" }) do state[key] = w[key]:GetText() end
   return state

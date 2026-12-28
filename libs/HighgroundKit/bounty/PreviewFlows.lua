@@ -10,12 +10,10 @@ function Demo.Notice(message)
   Demo.Refresh()
 end
 
-function Demo.Funding(w)
-  local wallet, gold = Demo.Wallet(), B.Terms.Gold(w.gold:GetText()) or 0
-  local count = math.max(1, tonumber(w.kills and w.kills:GetText()) or 1)
-  if w.killBudget then w.killBudget:SetText(ns.Locale:Format("shared.form.value1_per_approved_kill_up_to_value3.2411d3", { value1 = ns.Util.Gold(gold), value3 = ns.Util.Gold(gold * count) })) end
+function Demo.Funding(w, budget)
+  local wallet = Demo.Wallet()
   w.goldSummary:SetText(ns.Locale:Format("shared.previewflows.sample_value2_value4_available_value6.88b5b0", { value2 = (wallet.enabled and ns.Locale:Get("shared.form.account_gold.d091f7") or ns.Locale:Get("shared.form.character_gold.929e3b")), value4 = B.Scope.Label(), value6 = B.Gold.Format(wallet.available) }))
-  w.goldWarning:SetText(gold * count * 10000 > wallet.available
+  w.goldWarning:SetText(budget * 10000 > wallet.available
     and (ns.Locale:Format("shared.previewflows.not_enough_available_gold_in_this_sample.29eca8", { value2 = (wallet.required
       and ns.Locale:Get("shared.previewflows.add_gold_or_turn_off_require_enough.ce8c13") or ns.Locale:Get("shared.previewflows.you_can_still_create_this_bounty.f3c9a4")) })) or "")
 end
@@ -29,7 +27,7 @@ end
 
 function Demo.SaveDraft(w)
   local name, gold = P.Name(B.Form.Name(w)), B.Terms.Gold(w.gold:GetText())
-  local terms, err = B.Terms.Validate(tonumber(w.kills:GetText()) or 0, B.TermsEditor.Read(w).killMethods)
+  local terms, err = B.Terms.Validate(B.TermsEditor.Count(w) or 0, B.TermsEditor.Read(w).killMethods)
   if not name then err = ns.Locale:Get("shared.previewflows.enter_a_valid_player_name.6bf0ee")
   elseif not gold or w.formMode == "public" and gold < 1 then err = ns.Locale:Get("shared.previewflows.enter_a_whole_gold_amount_shared_rewards.1c4407")
   elseif w.formMode == "public" and not P.Duration(w.duration:GetText()) then err = ns.Locale:Get("shared.formsteps.choose_an_expiry_from_5_minutes_to.ed2c89") end
@@ -63,7 +61,7 @@ function Demo.SaveDraft(w)
   if editing then editing[1], editing[2] = row, b
   else Demo.state.samples.create = { row, b } end
   Demo.state.editingSample = nil
-  if Demo.testing or Demo.scene.key == "create" then Demo.row, Demo.bounty = row, b end
+  if Demo.testing or Demo.scene and Demo.scene.key == "create" then Demo.row, Demo.bounty = row, b end
   Demo.Notice(ns.Locale:Format("shared.previewflows.sample_bounty_saved_row_visibility_no_reward.ce436b", { row_visibility = row.visibility }))
   w:Hide()
   if Demo.testing then Demo.TestBoard() end
@@ -73,7 +71,13 @@ function Demo.AddGold(w)
   local gold = B.Terms.Gold(w.gold:GetText())
   if not gold or gold < 1 then ns.Localization.Bind(w.error, "shared.previewflows.enter_a_positive_whole_gold_amount.79d46d"); w:Layout(); return end
   local b, wallet = Demo.bounty, Demo.Wallet()
-  if wallet.required and gold * B.Terms.Count(b) * 10000 > wallet.available then
+  if not b or w.sample ~= b or (Demo.state.addedContribution and Demo.state.addedContribution.gold or 0) ~= w.ownGold then
+    ns.Localization.Bind(w.error, "shared.potview.the_original_bounty_changed_reopen_the_reward.26c96c"); w:Layout(); return
+  end
+  if gold + w.ownGold > B.MAX_GOLD then
+    ns.Localization.Bind(w.error, "shared.potcontributions.the_contribution_exceeds_the_maximum_gold_reward.566e01"); w:Layout(); return
+  end
+  if wallet.required and gold * w.remaining * 10000 > wallet.available then
     ns.Localization.Bind(w.error, "shared.previewflows.not_enough_sample_gold_change_the_requirement.a7a2d6"); w:Layout(); return
   end
   local added = Demo.state.addedContributions or {}

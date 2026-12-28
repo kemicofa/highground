@@ -95,6 +95,17 @@ function Bounty.Me()
   return Core.CanonUnit("player") or Core.Canon(Plain(Call(UnitName, "player")))
 end
 
+-- Forever hides realm suffixes in the form. Never offer an indistinguishable
+-- spelling of the author as a target. Stored identities keep the exact realm.
+function Bounty.TargetKey(name)
+  local key = Bounty.Key(name)
+  return key and ns.Caps.hideRealmNames and key:match("^[^-]+") or key
+end
+
+function Bounty.IsMe(name)
+  return Bounty.TargetKey(name) == Bounty.TargetKey(Bounty.Me())
+end
+
 -- Shared organization services own membership and native rank permissions.
 Bounty.InGuild = ns.Guild.InGuild
 Bounty.GuildKey = ns.Guild.Key
@@ -259,10 +270,8 @@ function Bounty.Merge(e, organization)
 end
 
 local function Check(name, gold)
-  local canon = Core.Canon(name)
-  local short = canon and canon:match("^([^-]*)-")
-  -- Character names have no digits (realms can: Area 52).
-  if not canon or canon:find("[,;:|]") or not short or short == "" or short:find("%d") then
+  local canon = Bounty.Public.Name(name)
+  if not canon then
     return nil, ns.Locale:Get("shared.state.invalid_name.6e8cf1")
   end
   if gold == nil or gold == "" then gold = 0 end -- optional: no reward
@@ -277,7 +286,7 @@ end
 function Bounty.Add(name, gold, note, terms)
   local canon, g = Check(name, gold)
   if not canon then return nil, g end
-  if canon:lower() == Bounty.Key(Bounty.Me()) then return nil, ns.Locale:Get("shared.formsteps.enter_another_player_s_name.669f81") end
+  if Bounty.IsMe(canon) then return nil, ns.Locale:Get("shared.formsteps.enter_another_player_s_name.669f81") end
   local validated, err = Bounty.Terms.Validate(terms and terms.killsRequired, terms and terms.killMethods)
   if not validated then return nil, err end
   local own = Bounty.Public.Own(canon)
@@ -321,7 +330,7 @@ function Bounty.Submit(name, source, organization)
     return nil, organization and ns.Locale:Get("shared.state.join_the_selected_community_first.bc23ae") or ns.Locale:Get("shared.state.not_in_a_guild.36d265")
   end
   local key = Bounty.Key(name)
-  if key and key == Bounty.Key(Bounty.Me()) then return nil, ns.Locale:Get("shared.formsteps.enter_another_player_s_name.669f81") end
+  if key and Bounty.IsMe(name) then return nil, ns.Locale:Get("shared.formsteps.enter_another_player_s_name.669f81") end
   local p = key and (Bounty.Personal()[key] or source)
   if not p then return nil, ns.Locale:Format("shared.state.no_personal_bounty_on_value2.e48735", { value2 = ns.Core.DisplayName(name, true) }) end
   local old = Bounty.Guild(organization)[key]

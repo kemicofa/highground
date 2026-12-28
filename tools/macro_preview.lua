@@ -24,6 +24,7 @@ local sim = dofile("../../tools/wowsim/battleground/runtime.lua")("cata", { loca
   methods.SetBackdropColor = function(f, ...) f.backdropColor = { ... } end
   methods.SetBackdropBorderColor = function(f, ...) f.backdropBorder = { ... } end
   methods.SetTexCoord = function(f, ...) f.texCoord = { ... } end
+  methods.SetTextInsets = function(f, ...) f.textInsets = { ... } end
   methods.SetFrameStrata = function(f, value) f.strata = value end
   if arg[6] and arg[6] ~= "" then
     env.C_Map.GetMapArtLayers = function() return { { layerWidth = 1002, layerHeight = 668, tileWidth = 256, tileHeight = 256 } } end
@@ -182,10 +183,19 @@ local hud = arg[3] == "battleground" or arg[3] == "battleground-hero" or coach
 if arg[3] == "battleground-hero" then sim.ns.Core.SetElement("hero", true) end
 if hud and not coach then w:Hide(); sim.ns.Setup.BeginPlacement(); sim:advance(0.5) end
 if arg[3] == "bounty-form" then
-  w:Hide(); sim.ns.Bounty.Board.Open()
-  extraWindow = sim.ns.Bounty.Form.Open("Nightshade-Whitemane", "public")
-  extraWindow.gold:SetText("50")
-  sim.ns.Bounty.Form.Step(extraWindow, tonumber(arg[5]) or 1)
+  local B, history = sim.ns.Bounty, sim.ns.NearbyHistory.All()
+  sim.env.C_Texture = sim.env.C_Texture or {}
+  sim.env.C_Texture.GetAtlasInfo = function(name) return name:match("^classicon%-") and {} end
+  sim.env.GetMoney = function() return 12567890 end
+  B.Gold.Record()
+  history["Nightshade-Whitemane"] = { last = sim.env.time() - 13, times = 2, class = "ROGUE" }
+  history["Frostbyte-Realm"] = { last = sim.env.time() - 40, times = 1, class = "MAGE" }
+  history["Bloodfang-Realm"] = { last = sim.env.time() - 95, times = 3, class = "WARRIOR" }
+  w:Hide(); B.Board.Open()
+  local private = arg[4] == "private"
+  extraWindow = B.Form.Open("Nightshade-Whitemane", private and "personal" or "public")
+  if not private then extraWindow.gold:SetText("50") end
+  B.Form.Step(extraWindow, tonumber(arg[5]) or 1)
 end
 if arg[3] == "bounty-gold" or arg[3] == "bounty-funding" then
   w:Hide()
@@ -300,9 +310,13 @@ for _, f in ipairs(sim.frames) do
   local samplePin = coach and f.parent and f.parent.item and f.parent.Refresh and f.parent.item.key
   local circle = samplePin and f.texture == "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
     or f.texture == sim.ns.Core.PROGRESS_CIRCLE
-  local class = samplePin and f.atlas and f.atlas:match("^classicon%-(.+)$")
+  local class = (samplePin or arg[3] == "bounty-form") and f.atlas and f.atlas:match("^classicon%-(.+)$")
   local solid = f.texture == sim.ns.Core.WHITE
-  if f:IsVisible() and (f.text or f.colorTexture or f.backdropColor or crest or guideLogo or check or sampleTile or circle or class or solid) then
+  local bountyIcon = f.texture == sim.ns.Core.BOUNTY_ICONS
+  -- The offline renderer has no game portraits. Use the same fallback as missing likenesses in play.
+  if f.texture == sim.ns.Core.BOUNTY_UNKNOWN or (arg[3] or ""):match("^bount")
+    and type(f.texture) == "string" and f.texture:match("^portrait:") then guideLogo = "BountyUnknown" end
+  if f:IsVisible() and (f.text or f.colorTexture or f.backdropColor or crest or guideLogo or check or sampleTile or circle or class or solid or bountyIcon) then
     local ancestor, depth, clip, include, popup, alpha, coached, strata = f, 0, nil, false, false, 1, false, nil
     while ancestor do
       if sim.ns.Kit.Windows.entries[ancestor] then include = true end
@@ -326,7 +340,7 @@ for _, f in ipairs(sim.frames) do
         font = f.font, align = f.justifyH, wrap = f.wordWrap, valign = f.justifyV, depth = depth, layer = f.layer, clip = clip, popup = popup, alpha = alpha,
         gradient = f.gradient, crest = crest, guideLogo = guideLogo, check = check, coached = coached,
         sampleTile = sampleTile, texCoord = f.texCoord, circle = circle, vertex = f.vertexColor, class = class,
-        scale = sim.geometryScale(f), strata = strata }
+        scale = sim.geometryScale(f), strata = strata, bountyIcon = bountyIcon, insets = f.textInsets }
       if f.kind == "FontString" then r.text = f.text end
       rows[#rows + 1] = r
     end

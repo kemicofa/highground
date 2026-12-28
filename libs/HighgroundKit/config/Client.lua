@@ -141,6 +141,26 @@ local function Call(fn, ...)
   if ok then return a, b, c, d, e, f, g end
 end
 
+-- The old UnitPopup dropdown has no submenu builder like Menu.ModifyMenu.
+-- Each feature supplies one action for a supported top-level player menu.
+function Api.LegacyUnitMenu(tags, action)
+  local create, add = UIDropDownMenu_CreateInfo, UIDropDownMenu_AddButton
+  if Menu and Menu.ModifyMenu or not (UnitPopup_ShowMenu and hooksecurefunc and create and add) then return end
+  local allowed = {}
+  for _, tag in ipairs(tags) do allowed[tag] = true end
+  hooksecurefunc("UnitPopup_ShowMenu", function(dropdown, which, unit, name)
+    if not allowed[which] or UIDROPDOWNMENU_MENU_LEVEL and UIDROPDOWNMENU_MENU_LEVEL ~= 1 then return end
+    if ns.Util.Restricted() or ns.Util.secret(unit) or ns.Util.secret(name) then return end
+    local text, open = action({ unit = unit, name = name or dropdown and dropdown.name,
+      server = dropdown and dropdown.server, guid = dropdown and dropdown.guid })
+    if not open then return end
+    local info = create()
+    info.text, info.notCheckable, info.func = text, true, open
+    add(info, 1)
+  end)
+  return true
+end
+
 -- Add-ons (C_AddOns since 10.1; the globals are gone on Retail).
 function Api.AddOnMetadata(addon, field) return Call(Api.Fn("C_AddOns", "GetAddOnMetadata"), addon, field) end
 function Api.IsAddOnLoaded(addon) return Call(Api.Fn("C_AddOns", "IsAddOnLoaded"), addon) end

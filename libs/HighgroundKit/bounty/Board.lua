@@ -161,6 +161,8 @@ function Board.Build(provider)
     B.Navigation.UpdateBoard(Board, { help = not Board.help })
   end }), "battlegrounds.quickcalls.help.c47ae1")
   Kit.Tooltip(w.help, function() return { ns.Locale:Get("shared.board.how_bounties_work.2a9f5e"), ns.Locale:Get("shared.board.read_the_steps_from_choosing_a_target.2287dc") } end)
+  for _, key in ipairs({ "create", "claims", "import", "help" }) do B.Widgets.ButtonIcon(w[key], key) end
+  B.Widgets.ButtonIcon(w.alerts, "settings")
   w.footer = Kit.Toolbar(w.browser, { items = { w.claims, w.import, w.alerts, w.help }, height = 30, gap = 10 })
   w.sync = ns.Localization.Bind(Kit.Button(w.browser, ns.Locale:Get("shared.board.refresh.56e3ba"), 90, 28, { onClick = function()
     B.BoardActions.RequestRefresh(Board)
@@ -197,6 +199,7 @@ function Board.Build(provider)
     if widthChanged then Board.Refresh() end
   end)
   Board.Layout(w)
+  B.Widgets.ButtonIcon(w.sync, "refresh")
   if provider then Kit.AttachNavigation(w, Board.router); Board.SetTab("mine") else B.Navigation.Attach(w) end
   return w
 end

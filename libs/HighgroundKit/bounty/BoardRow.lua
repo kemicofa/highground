@@ -29,6 +29,7 @@ function Row.Build(parent)
     if self.glow then self.glow:SetColor("posterEdge") end
   end
   Kit.Paint(r.details, "posterInk", "posterPaper")
+  B.Widgets.ButtonIcon(r.details, "note")
   Kit.Tooltip(r.details, function() return { ns.Locale:Get("shared.boardrow.view_wanted_poster.9a40a3"), ns.Locale:Get("shared.boardrow.open_the_full_portrait_reward_progress_and.1153d7") } end)
   Kit.Tooltip(r.primary, function() return r.entry and { B.BoardActions.Primary(r.entry), B.BoardActions.Help(r.entry) } end)
   Kit.Tooltip(r, function()

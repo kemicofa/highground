@@ -37,7 +37,8 @@ function F.new(name, options)
       e.Menu = nil
       e.UnitPopup_ShowMenu = function() end
       e.UIDropDownMenu_CreateInfo = function() return {} end
-      e.UIDropDownMenu_AddButton = function(info) s.legacyMenu = info end
+      s.legacyMenus = {}
+      e.UIDropDownMenu_AddButton = function(info) table.insert(s.legacyMenus, info) end
     end
     s.tipCallbacks = {}
     e.Enum = e.Enum or {}

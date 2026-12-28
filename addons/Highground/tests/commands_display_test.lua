@@ -305,7 +305,7 @@ t.test("/hg sniper why stops at the first missing step", function()
   assert(has(out, "the scope marks the recommended kill target: "), "match explains the kill target")
 end)
 
-t.test("/hg go previews the kill window only with a sample or roster", function()
+t.test("/hg go previews the kill window only with a sample", function()
   local sim = new("cata", {})
   local out = run(sim, "go")
   assert(has(out, "no enemies listed: try /hg bg test first"), "nothing to preview")

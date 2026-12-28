@@ -4,11 +4,9 @@ local pages = {}
 local guides = { battlegrounds = { "battlegrounds", "map", "callouts" }, arena = { "arena" },
   nearby = { "nearby" }, bounties = { "bounty_post", "bounty_hunt" }, reputation = { "reputation" }, macros = { "macros" } }
 local contexts = { battlegrounds = "bg", arena = "arena", nearby = "world" }
-local function Allowed()
-  return ns.Setup.CanArrange()
-end
 
 local function Build(page, owner)
+  local function Allowed() return ns.PreviewTests.CanStart(owner) end
   O.Section(page, ns.Locale:Get("highground.previews.learn_this_addon.3cf5dc"), nil, "highground.previews.learn_this_addon.3cf5dc", nil)
   page.guides = {}
   for _, key in ipairs(guides[owner]) do

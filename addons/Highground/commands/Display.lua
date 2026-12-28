@@ -324,15 +324,16 @@ function Commands.go(arg, msg, say)
     say(ns.Locale:Format("highground.display.sniper_test_kill_window_look_value2.d9b790", { value2 = (Core.sniperTest.go and "on" or "off") }))
     return
   end
+  if not Core.testMode and Core.order[1] then
+    return say(ns.Locale:Get("highground.previews.requires_an_active_sample.4526b0"))
+  end
   local top = Core.order[1]
   if top then
     top.burnedAt = GetTime()
     top.range = top.range or "attack"
     top.def, top.cc, top.dead = false, false, false
-    if Core.testMode then
-      Core.Tick()
-    end
-    say(ns.Locale:Format("highground.display.kill_window_preview_on_top_display_value3.f8bccc", { top_display = top.display, value3 = (Core.testMode and "" or ns.Locale:Get("highground.display.live_data_may_override.952d01")) }))
+    Core.Tick()
+    say(ns.Locale:Format("highground.display.kill_window_preview_on_top_display_value3.f8bccc", { top_display = top.display, value3 = "" }))
   else
     say(ns.Locale:Get("highground.display.no_enemies_listed_try_hg_bg_test.d158ab"))
   end

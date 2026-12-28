@@ -83,6 +83,106 @@ return function(addon)
     end)
   end
 
+  for _, build in ipairs({ 120100, 40402 }) do
+    t.test(build .. ": losing sight preserves identity, a different GUID resets even without an event", function()
+      local requests, shield = 0, true
+      local sim = setup(build, function(_, env)
+        env.C_PvP.RequestCrowdControlSpell = function() requests = requests + 1 end
+        env.C_PvP.GetArenaCrowdControlInfo = function() if shield then return 42292, 95000, 120000 end end
+        env.C_UnitAuras.GetAuraDataByIndex = function(token)
+          if shield and token == "arena1" then return { name = "Stun", icon = 1, spellId = 853 } end
+        end
+      end)
+      local row, first = arena(sim)
+      local A = sim.ns.Arena
+      local texture = row.trinket.texture
+      assert(row.cc:IsShown())
+      sim:setCombat(true)
+      sim.units.arena1 = nil
+      sim:event("ARENA_OPPONENT_UPDATE", "arena1", "unseen")
+      equal(row.name.text, first.name)
+      equal(row.right.text, "unseen")
+      assert(not row.cc:IsShown() and row.trinketCD:IsShown())
+      sim:event("ARENA_CROWD_CONTROL_SPELL_UPDATE", "arena1", 9000)
+      equal(row.trinket.texture, texture)
+      sim.units.arena1 = first
+      sim:advance(0.3)
+      equal(requests, 1, "same player reappears")
+      assert(row.cc:IsShown())
+      first.name, first.guid = nil, { secret = true }
+      sim:advance(0.3)
+      equal(A.seen[1].guid, "Player-Gorak")
+      equal(requests, 1)
+      shield = false
+      local second = opponent(sim, "arena1")
+      second.guid = "Player-Other"
+      sim:advance(0.3)
+      equal(requests, 2)
+      equal(row.attrs.unit, "arena1")
+      assert(not row.cc:IsShown() and not row.trinketCD:IsShown())
+      equal(row.trinketState.text, "?")
+      sim.units.arena1 = nil
+      sim:event("ARENA_OPPONENT_UPDATE", "arena1", "cleared")
+      equal(A.seen[1], nil)
+      equal(row.name.text, "Enemy 1")
+      sim:assertHealthy()
+    end)
+
+    t.test(build .. ": only the reporting opponent refreshes and unreadable IDs use full names", function()
+      local reads, requests = {}, 0
+      local sim = setup(build, function(_, env)
+        env.UnitGUID = function() return { secret = true } end
+        env.C_PvP.RequestCrowdControlSpell = function() requests = requests + 1 end
+        env.C_PvP.GetArenaCrowdControlInfo = function(unit)
+          reads[unit] = (reads[unit] or 0) + 1
+          return 42292, 0, 0
+        end
+      end)
+      local row = arena(sim)
+      opponent(sim, "arena2", "Second")
+      sim:event("ARENA_OPPONENT_UPDATE", "arena2", "seen")
+      equal(reads.arena1, 1)
+      equal(reads.arena2, 1)
+      sim:event("ARENA_CROWD_CONTROL_SPELL_UPDATE", "arena1", 9876)
+      equal(reads.arena1, 2)
+      equal(reads.arena2, 1)
+      equal(row.trinket.texture, "Interface\\Icons\\Spell9876")
+      sim.units.arena1.realm = "Elsewhere"
+      sim:advance(0.3)
+      equal(requests, 3)
+      sim:event("ARENA_COOLDOWNS_UPDATE")
+      equal(reads.arena1, 4)
+      equal(reads.arena2, 2)
+      sim:command("arena off")
+      sim:event("ARENA_CROWD_CONTROL_SPELL_UPDATE", "arena1", 123)
+      equal(reads.arena1, 4)
+      equal(row.trinket.texture, sim.ns.Arena.TRINKET_ICON)
+      sim:assertHealthy()
+    end)
+
+    t.test(build .. ": the three sample states never use leftover opponents", function()
+      local sim = setup(build)
+      local A = sim.ns.Arena
+      opponent(sim, "arena5", "Stale")
+      sim:command("arena test")
+      equal(A.shownCount, 3)
+      local unknown, ready, cooling = A.rows[1], A.rows[2], A.rows[3]
+      equal(unknown.trinketState.text, "?")
+      assert(ready.trinketKnown and not ready.trinketCD:IsShown())
+      local sweep = assert(cooling.trinketCD.cooldown)
+      sim:event("ARENA_CROWD_CONTROL_SPELL_UPDATE", "arena1", 123)
+      sim:advance(2)
+      equal(unknown.trinket.texture, A.TRINKET_ICON)
+      equal(cooling.trinketCD.cooldown, sweep, "the preview sweep does not restart on ticks")
+      sim.now = sim.now + 121
+      A.Update()
+      equal(cooling.trinketCD.cooldown.start, sim.now, "a long guide visit still shows a cooldown")
+      sim:command("arena test")
+      assert(not cooling.trinketCD:IsShown() and not next(A.seen) and not next(A.asked))
+      sim:assertHealthy()
+    end)
+  end
+
   for _, build in ipairs({ 16001, 120100, 40402 }) do
     t.test(build .. ": duels open no opponent panel", function()
       local sim = setup(build)
@@ -211,9 +311,40 @@ return function(addon)
     assert(row.trinketCD:IsShown())
     local before = queries
     sim:leave() -- the fixture deliberately retains arena1
+    sim:event("ARENA_CROWD_CONTROL_SPELL_UPDATE", "arena1", 42292)
+    sim:event("PLAYER_TARGET_CHANGED")
+    sim.ns.Theme.Use("ember")
     equal(queries, before, "no trinket API query outside a match")
+    equal(next(sim.ns.Arena.seen), nil, "a theme change cannot bring old opponents back")
     equal(row.trinket.texture, sim.ns.Arena.TRINKET_ICON)
     assert(not row.trinketKnown and not row.trinketCD:IsShown())
   end)
+  t.test("expired casts, auras, malformed cooldowns and new rounds clear stale indicators", function()
+    local sim = setup(40402, function(s, env)
+      env.UnitCastingInfo = function() return "Fire", nil, nil, s.now * 1000 - 2000, s.now * 1000 end
+      env.C_UnitAuras.GetAuraDataByIndex = function(_, i)
+        if i == 1 then return { spellId = 853, name = "Stun", duration = 1, expirationTime = s.now } end
+      end
+    end)
+    local row = arena(sim)
+    assert(not row.cast:IsShown() and not row.cc:IsShown())
+    sim.env.C_PvP.GetArenaCrowdControlInfo = function() return 42292, 0, (sim.now - 1) * 1000 end
+    sim:event("ARENA_COOLDOWNS_UPDATE")
+    assert(row.trinketKnown and not row.trinketCD:IsShown(), "a late event cannot restart a finished timer")
+    for _, values in ipairs({ { -1, 120000 }, { 0, math.huge }, { 0 / 0, 0 }, { 0, -1 } }) do
+      sim.env.C_PvP.GetArenaCrowdControlInfo = function() return 42292, unpack(values) end
+      sim:event("ARENA_COOLDOWNS_UPDATE")
+      equal(row.trinketState.text, "?")
+      assert(not row.trinketCD:IsShown())
+    end
+    local A = sim.ns.Arena
+    sim:combatLog("SPELL_AURA_APPLIED", "Me", "Gorak", 853)
+    sim:combatLog("SPELL_CAST_SUCCESS", "Gorak", "Me", 1766)
+    assert(next(A.control) and next(A.kicks))
+    sim:event("ARENA_PREP_OPPONENT_SPECIALIZATIONS")
+    assert(not next(A.control) and not next(A.kicks))
+    sim:assertHealthy()
+  end)
+
   t.finish("Arena display: " .. t.tests .. " scenarios")
 end

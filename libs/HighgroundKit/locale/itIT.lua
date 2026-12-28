@@ -838,7 +838,7 @@ assert((ns.Locale or HighgroundLocale):Register("itIT", {
   ["highground.coachsamples.enable_bounties_on_the_addons_page_then.b9de44"] = "Abilita Taglie nella pagina Addon, poi ricarica, per usare questa parte della guida.",
   ["highground.coachsamples.sample_bounty_opened_your_real_records_stay.d38165"] = "Taglia di esempio aperta; i tuoi record reali restano invariati.",
   ["highground.coachsamples.a_fresh_sighting.df4c6a"] = "Un avvistamento recente",
-  ["highground.coachsamples.sneakypete_was_just_observed_in_play_left.09919b"] = "Sneakypete è appena stato osservato. In gioco, il clic sinistro seleziona questo nemico come bersaglio e il clic destro lo imposta come focus.",
+  ["highground.coachsamples.sneakypete_was_just_observed_in_play_left.09919b"] = "Sneakypete è appena apparso. Mostra le barre dei nomi dei nemici per individuare prima i giocatori. In gioco, fai clic sinistro sulla riga per selezionare il bersaglio e clic destro per impostare il focus.",
   ["highground.coachsamples.enable_nearby_panel_in_game.a52135"] = "Abilita il pannello Nearby nel gioco",
   ["highground.coachsamples.faded_means_last_seen_earlier.c06c8f"] = "Sbiadito significa visto l'ultima volta in precedenza",
   ["highground.coachsamples.holyhands_is_an_older_sighting_being_on.8aaf10"] = "Holyhands è un avvistamento più vecchio. Essere in questa lista non dimostra che il nemico è ancora nelle vicinanze.",

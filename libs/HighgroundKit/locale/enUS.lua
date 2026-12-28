@@ -838,7 +838,7 @@ assert(ns.Locale:Register("enUS", {
   ["highground.coachsamples.enable_bounties_on_the_addons_page_then.b9de44"] = "Enable Bounties on the Addons page, then reload, to use this part of the guide.",
   ["highground.coachsamples.sample_bounty_opened_your_real_records_stay.d38165"] = "Sample bounty opened; your real records stay unchanged.",
   ["highground.coachsamples.a_fresh_sighting.df4c6a"] = "A fresh sighting",
-  ["highground.coachsamples.sneakypete_was_just_observed_in_play_left.09919b"] = "Sneakypete was just observed. In play, left-click targets and right-click focuses this enemy.",
+  ["highground.coachsamples.sneakypete_was_just_observed_in_play_left.09919b"] = "Sneakypete just appeared. Show enemy nameplates to spot players sooner. In play, left-click a row to target and right-click to focus.",
   ["highground.coachsamples.enable_nearby_panel_in_game.a52135"] = "Enable Nearby panel in game",
   ["highground.coachsamples.faded_means_last_seen_earlier.c06c8f"] = "Faded means last seen earlier",
   ["highground.coachsamples.holyhands_is_an_older_sighting_being_on.8aaf10"] = "Holyhands is an older sighting. Being on this list does not prove the enemy is still nearby.",

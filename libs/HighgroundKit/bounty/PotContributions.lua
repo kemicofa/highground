@@ -79,17 +79,14 @@ end
 -- Current snapshots for the original's poster and its contributors. Each
 -- revision goes out once at once; funding heartbeats repeat it only to
 -- players who seem to be online.
-local function Due(p, who)
-  return P.First("offer:" .. p.id .. ":" .. p.revision .. ":" .. who) or P.Online(who)
-end
-
 function M.Queue(p)
-  if p.contract and P.CanManage(p) and p.contract.by ~= B.Me() and Due(p, p.contract.by) then
-    P.Enqueue("offer", p, p.contract.by, p.audience == "community" and p.organization or nil)
+  if not P.CanManage(p) then return end
+  if p.contract and p.contract.by ~= B.Me() then
+    P.OfferSnapshot(p, p.contract.by, P.Enqueue, "offer", p, p.contract.by, p.audience == "community" and p.organization or nil)
   end
-  if not p.contract and P.CanManage(p) then
+  if not p.contract then
     for _, other in pairs(P.Data().offers) do
-      if other.contract and other.contract.id == p.id and Due(p, other.by) then P.QueueOffer(p, other.by) end
+      if other.contract and other.contract.id == p.id then P.OfferSnapshot(p, other.by, P.QueueOffer, p, other.by) end
     end
   end
 end

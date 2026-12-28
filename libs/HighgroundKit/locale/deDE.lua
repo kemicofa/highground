@@ -838,7 +838,7 @@ assert((ns.Locale or HighgroundLocale):Register("deDE", {
   ["highground.coachsamples.enable_bounties_on_the_addons_page_then.b9de44"] = "Aktivieren Sie Kopfgelder auf der Seite Addons und laden Sie dann neu, um diesen Teil der Anleitung zu verwenden.",
   ["highground.coachsamples.sample_bounty_opened_your_real_records_stay.d38165"] = "Beispiel-Kopfgeld geöffnet; Ihre echten Aufzeichnungen bleiben unverändert.",
   ["highground.coachsamples.a_fresh_sighting.df4c6a"] = "Eine frische Sichtung",
-  ["highground.coachsamples.sneakypete_was_just_observed_in_play_left.09919b"] = "Sneakypete wurde gerade beobachtet. Im Spiel zielt der Linksklick auf diesen Gegner und der Rechtsklick fokussiert ihn.",
+  ["highground.coachsamples.sneakypete_was_just_observed_in_play_left.09919b"] = "Sneakypete ist gerade aufgetaucht. Blende feindliche Namensplaketten ein, um Spieler früher zu sehen. Im Spiel wählt ein Linksklick auf die Zeile das Ziel, ein Rechtsklick setzt den Fokus.",
   ["highground.coachsamples.enable_nearby_panel_in_game.a52135"] = "Nearby-Panel im Spiel aktivieren",
   ["highground.coachsamples.faded_means_last_seen_earlier.c06c8f"] = "Verblasst bedeutet: früher zuletzt gesehen",
   ["highground.coachsamples.holyhands_is_an_older_sighting_being_on.8aaf10"] = "Holyhands ist eine ältere Sichtung. Auf dieser Liste zu stehen, beweist nicht, dass der Feind immer noch in der Nähe ist.",

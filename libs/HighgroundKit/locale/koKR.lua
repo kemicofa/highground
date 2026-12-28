@@ -838,7 +838,7 @@ assert((ns.Locale or HighgroundLocale):Register("koKR", {
   ["highground.coachsamples.enable_bounties_on_the_addons_page_then.b9de44"] = "가이드의 이 부분을 사용하려면 Addons 페이지에서 Bounties 를 활성화하고 다시 로드하세요.",
   ["highground.coachsamples.sample_bounty_opened_your_real_records_stay.d38165"] = "예시 현상금이 열렸습니다; 당신의 실제 기록은 변하지 않습니다.",
   ["highground.coachsamples.a_fresh_sighting.df4c6a"] = "신선한 관찰",
-  ["highground.coachsamples.sneakypete_was_just_observed_in_play_left.09919b"] = "스니키펫이 관찰됐어요 게임에서, 왼쪽 클릭은 대상을, 오른쪽 클릭은 이 적을 집중시킵니다.",
+  ["highground.coachsamples.sneakypete_was_just_observed_in_play_left.09919b"] = "Sneakypete가 방금 나타났습니다. 적 이름표를 표시하면 플레이어를 더 빨리 발견할 수 있습니다. 게임에서 행을 왼쪽 클릭하면 대상으로, 오른쪽 클릭하면 주시 대상으로 지정합니다.",
   ["highground.coachsamples.enable_nearby_panel_in_game.a52135"] = "게임에서 근처 패널 사용하기",
   ["highground.coachsamples.faded_means_last_seen_earlier.c06c8f"] = "마지막으로 본 날짜",
   ["highground.coachsamples.holyhands_is_an_older_sighting_being_on.8aaf10"] = "홀리핸즈(Holyhands)는 오래된 관측지이다. 이 목록에 있는 것은 적이 여전히 가까이 있다는 증거가 아닙니다.",

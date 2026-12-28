@@ -838,7 +838,7 @@ assert((ns.Locale or HighgroundLocale):Register("frFR", {
   ["highground.coachsamples.enable_bounties_on_the_addons_page_then.b9de44"] = "Activez Primes sur la page Addons, puis rechargez, pour utiliser cette partie du guide.",
   ["highground.coachsamples.sample_bounty_opened_your_real_records_stay.d38165"] = "Exemple de prime ouvert ; vos enregistrements réels restent inchangés.",
   ["highground.coachsamples.a_fresh_sighting.df4c6a"] = "Un repérage récent",
-  ["highground.coachsamples.sneakypete_was_just_observed_in_play_left.09919b"] = "Sneakypete vient d'être repéré. En jeu, le clic gauche cible cet ennemi et le clic droit le met en focalisation.",
+  ["highground.coachsamples.sneakypete_was_just_observed_in_play_left.09919b"] = "Sneakypete vient d’apparaître. Affichez les barres d’info ennemies pour repérer les joueurs plus tôt. En jeu, un clic gauche sur la ligne cible l’ennemi et un clic droit le met en focalisation.",
   ["highground.coachsamples.enable_nearby_panel_in_game.a52135"] = "Activer le panneau Nearby en jeu",
   ["highground.coachsamples.faded_means_last_seen_earlier.c06c8f"] = "Estompé signifie vu plus tôt",
   ["highground.coachsamples.holyhands_is_an_older_sighting_being_on.8aaf10"] = "Holyhands est un repérage plus ancien. Le fait d'être sur cette liste ne prouve pas que l'ennemi est encore à proximité.",

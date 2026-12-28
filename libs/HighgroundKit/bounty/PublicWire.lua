@@ -56,20 +56,20 @@ function P.QueueOffer(p, target, organization)
     return
   end
   if p.audience == "community" then
-    if target then P.Enqueue("offer", p, target, p.organization) end
+    if target then return P.Enqueue("offer", p, target, p.organization) end
     return
   end
   if p.audience == "private" then
-    if target and target ~= "@guild" and p.contract and target == p.contract.by then P.Enqueue("offer", p, target) end
+    if target and target ~= "@guild" and p.contract and target == p.contract.by then return P.Enqueue("offer", p, target) end
     return
   end
   if target == "@guild" then
-    if P.GuildOffer(p) then P.Enqueue("offer", p, target) end
+    if P.GuildOffer(p) then return P.Enqueue("offer", p, target) end
     return
   end
   if p.audience == "guild" then return end
   if not P.Connected() or not P.Publishing() and p.state == "active" then return end
-  if target or ns.Caps.addonChannel then P.Enqueue("offer", p, target)
+  if target or ns.Caps.addonChannel then return P.Enqueue("offer", p, target)
   else for peer in pairs(P.peers or {}) do P.Enqueue("offer", p, peer) end end
 end
 
@@ -98,7 +98,9 @@ local outbox = ns.Outbox.New({
 function P.Heard(sender) ns.Presence.Seen(sender, "bounty") end
 function P.Online(who) return ns.Presence.Online(who) end
 function P.Retry(key, who, expires, send, force) return outbox:Send(key, who, expires, send, force) end
-function P.First(key) return outbox:First(key) end
+function P.OfferSnapshot(p, who, send, ...)
+  return outbox:Offer("offer:" .. p.id .. ":" .. p.revision .. ":" .. who, who, send, ...)
+end
 function P.Delivered(key) outbox:Delivered(key) end
 function P.PruneDeliveries(now) outbox:Prune(now) end
 

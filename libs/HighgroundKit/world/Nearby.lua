@@ -5,7 +5,7 @@ local Nearby = ns.Nearby
 
 ---------------------------------------------------------------------------
 -- Nearby enemies (open world): enemy players you have seen recently, most
--- recent first. Sources: nameplates, target, focus and mouseover, and on Cata
+-- recent first. Sources: nameplates, target, soft enemy, focus, mouseover and on Cata
 -- the combat log too (enemies acting near you without a visible plate).
 -- Rows fade once unseen for `nearbyFade` seconds and are forgotten after
 -- `nearbyForget`; at most `nearbyRows` are listed. The History action opens
@@ -17,7 +17,7 @@ local Nearby = ns.Nearby
 -- Retail and Forever use visible casts and readable hiding auras.
 -- Tracking states: off (feature disabled), paused (inside an instance) and
 -- tracking (open world). Unit and combat-log events are registered only
--- while tracking; a one-second poll notices switches (NearbyEvents.lua).
+-- while tracking. Settings apply at once, with a one-second fallback scan.
 -- Shared sightings (world/Share.lua) stay available for the map. Only
 -- recent personal encounters enter this list, even for tracked enemies.
 -- Open-world group fights rank the list by kill order (world/NearbyFight.lua).
@@ -130,16 +130,16 @@ function Nearby.IsEnemy(unit)
 end
 
 -- A unit token you can see: attackable players or opposing flight passengers.
--- Returns true when the panel needs redrawing: a new enemy or a changed
--- hiding state. aura: an aura update, which may repeat many times a second.
-function Nearby.NoteUnit(unit, aura)
+-- Return whether the panel changed and the observed name. During bursts
+-- of aura, cast and identity updates, record one full sighting per second.
+function Nearby.NoteUnit(unit, burst)
   if Nearby.State() ~= "tracking" then return end
   if not (Nearby.IsEnemy(unit) and Util.read(UnitIsVisible, unit)) then return end
   local name = UnitKey(unit)
   if not name then return end
   local e = Nearby.seen[name]
   local hidden, fresh, now = e and e.hidden, false, GetTime()
-  if aura and Recent(e, now) then e.last, e.personalLast = now, now
+  if burst and Recent(e, now) then e.last, e.personalLast = now, now
   else
     local _, class = Call(UnitClass, unit)
     local level = Plain(Call(UnitLevel, unit))
@@ -149,7 +149,7 @@ function Nearby.NoteUnit(unit, aura)
   e = Nearby.seen[name]
   if StealthOn() then Stealth.Observe(e, unit, true)
   else e.hidden = nil end
-  return fresh or e.hidden ~= hidden
+  return fresh or e.hidden ~= hidden, name
 end
 
 -- Most recently seen first (enemies still in sight tie: newest spotted

@@ -49,7 +49,8 @@ return function(addon)
       sim.ns.Core.db.nearby = false
       sim:advance(1)
       equal(N.State(), "off", "a disabled feature stops tracking within one poll")
-      for _, event in ipairs({ "UNIT_AURA", "UNIT_FLAGS", "UNIT_FACTION", "NAME_PLATE_UNIT_ADDED",
+      for _, event in ipairs({ "UNIT_AURA", "UNIT_FLAGS", "UNIT_FACTION", "UNIT_NAME_UPDATE",
+        "UNIT_TARGETABLE_CHANGED", "PLAYER_SOFT_ENEMY_CHANGED", "NAME_PLATE_UNIT_ADDED",
         "UPDATE_MOUSEOVER_UNIT", "PLAYER_TARGET_CHANGED", "COMBAT_LOG_EVENT_UNFILTERED", "UNIT_SPELLCAST_SUCCEEDED" }) do
         assert(not f.events[event], event .. " is unregistered while off")
       end
@@ -96,8 +97,9 @@ return function(addon)
           sim:event("UNIT_FLAGS", "nameplate" .. i)
         end
         sim:event("UNIT_AURA", "nameplate1")
+        sim:event("UNIT_FLAGS", "nameplate1")
       end
-      equal(updates.n, 0, "creature churn and repeated enemy auras draw nothing")
+      equal(updates.n, 0, "creature churn and unchanged enemy auras and flags draw nothing")
       enemy.buffs = { { spellId = 1784 } }
       sim:event("UNIT_AURA", "nameplate1")
       equal(updates.n, 1, "a new hiding aura redraws once")
@@ -106,11 +108,15 @@ return function(addon)
       sim:event("UNIT_FLAGS", "nameplate1")
       sim:advance(0.1)
       equal(N.count, 0, "player flag changes still update the live count")
+      enemy.dead = false
+      sim:event("UNIT_FLAGS", "nameplate1")
+      sim:advance(0.1)
+      equal(N.count, 1, "resurrection counts before the next poll")
       restore()
       sim:assertHealthy()
     end)
 
-    test(build .. ": target, mouseover and nameplate bursts redraw at most five times a second", function()
+    test(build .. ": target, mouseover and nameplate bursts redraw at most ten times a second", function()
       local sim = setup(client, build, { nearbyRows = 5 })
       local N = sim.ns.Nearby
       for i = 1, 6 do plate(sim, i, "Enemy" .. i) end
@@ -132,6 +138,41 @@ return function(addon)
       sim:advance(0.1)
       equal(N.rows[1].attrs.macrotext1, "/targetexact Late-Realm", "and drawn within the window")
       restore()
+      sim:assertHealthy()
+    end)
+
+    test(build .. ": 40 loading plates share bounded retries and never rescan the zone", function()
+      local sim = setup(client, build)
+      sim:advance(1.12)
+      local N = sim.ns.Nearby
+      local checks = spy(N, "NoteUnit")
+      local draws = spy(N, "Update")
+      local after, timers = sim.env.C_Timer.After, 0
+      sim.env.C_Timer.After = function(delay, fn)
+        if delay == 0.05 then timers = timers + 1 end
+        after(delay, fn)
+      end
+      local frame = N.events
+      local function send(event, unit) frame.scripts.OnEvent(frame, event, unit) end
+      for i = 1, 40 do
+        local token = "nameplate" .. i
+        sim.units[token] = { name = sim.env.UNKNOWNOBJECT, enemy = true, classID = 4 }
+        send("NAME_PLATE_UNIT_ADDED", token)
+      end
+      equal(timers, 1, "one timer for the entire arrival burst")
+      equal(draws.n, 0, "placeholder names do not consume the redraw window")
+      for i = 1, 10 do send("NAME_PLATE_UNIT_REMOVED", "nameplate" .. i) end
+      sim:advance(0.06)
+      equal(checks.n, 70, "only the remaining 30 unresolved tokens were retried")
+      for i = 11, 20 do sim.units["nameplate" .. i].name = "Resolved" .. i end
+      sim:advance(0.12)
+      equal(checks.n, 100, "one more check per unresolved unit")
+      equal(N.count, 10, "newly readable enemies reach the counter together")
+      equal(draws.n, 1, "one draw for the whole batch")
+      sim:advance(0.57)
+      equal(checks.n, 120, "twenty unresolved plates get a final check then stop")
+      equal(draws.n, 1, "no additional redraws while waiting")
+      assert(not N.seen["Unknown-Realm"], "no placeholder identity")
       sim:assertHealthy()
     end)
 

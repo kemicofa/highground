@@ -844,7 +844,7 @@ assert((ns.Locale or HighgroundLocale):Register("ruRU", {
   ["highground.coachsamples.enable_bounties_on_the_addons_page_then.b9de44"] = "Включите «Награды» на странице «Модификации» и перезагрузите интерфейс, чтобы пройти эту часть руководства.",
   ["highground.coachsamples.sample_bounty_opened_your_real_records_stay.d38165"] = "Пример награды открыт; ваши настоящие записи не изменились.",
   ["highground.coachsamples.a_fresh_sighting.df4c6a"] = "Свежее обнаружение",
-  ["highground.coachsamples.sneakypete_was_just_observed_in_play_left.09919b"] = "Sneakypete только что заметили. В игре левый щелчок выбирает этого противника целью, правый — фокусом.",
+  ["highground.coachsamples.sneakypete_was_just_observed_in_play_left.09919b"] = "Только что появился Sneakypete. Включите индикаторы здоровья противников, чтобы раньше замечать игроков. В игре левый щелчок по строке выбирает цель, правый устанавливает фокус.",
   ["highground.coachsamples.enable_nearby_panel_in_game.a52135"] = "Включить панель Nearby в игре",
   ["highground.coachsamples.faded_means_last_seen_earlier.c06c8f"] = "Тусклые — замечены раньше",
   ["highground.coachsamples.holyhands_is_an_older_sighting_being_on.8aaf10"] = "Holyhands — более старое обнаружение. Присутствие в этом списке не доказывает, что противник все еще рядом.",

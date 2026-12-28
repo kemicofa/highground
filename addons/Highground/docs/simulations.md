@@ -102,7 +102,7 @@ The runner prints each scenario's result and exits unsuccessfully if any asserti
 | `macroblocks` | The macros window on shared blocks: recycled preset cards and card snapping, page tabs and the compact page menu target, modes, footer toolbar, status badges, builder section cards at 100% and 150% text, confirmed History restores, damaged backups, failed writes, stale edits and import review |
 | `macrocode` | Optional highlighted preset source, target changes, remembered visibility, theme/font reflow, complete long macros and nested scrolling |
 | `macroeditor` | Caret-local completion above/below, scrolling, Escape/Tab, empty drafts, folded settings, clearing old recipes, save destinations, combat state, and windows opened directly or from configuration at 100%, 125% and 150% text |
-| `macrobuild` | The builder: targets, fallbacks, items, buffs to remove, sequences, suggestion lists, Customize macro, syntax colours, stances, alternative actions, pet orders, channel guard, gear swaps, announce lines |
+| `macrobuild` | Ordered actions, independent targets, fallbacks, items, buffs to remove, sequences, suggestion lists, Customize macro, syntax colours, stances, alternative actions, pet orders, channel guard, gear swaps, announce lines |
 | `macroranks` | PvP and PvE presets, highest spell ranks on WoW Forever, none on Retail and Cata, RANKS presets, failed action placement and verified retry counts |
 | `macroscripts` | Script presets and Build tab actions per game, the switch, and /run and /script checks for blocked, removed, unsure and secret API calls |
 | `macroui` | Macro cards and builder details: theme repaints, auto attack, deleting in game, target buttons, arena and party brackets, long lines |

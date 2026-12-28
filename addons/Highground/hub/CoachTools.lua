@@ -13,6 +13,11 @@ local function Catalog()
   Win.Refresh()
   return w
 end
+local function Builder()
+  MacroWindow()
+  if Win.tab ~= "build" then Win.SetTab("build") end
+  ns.Macros.BuildPanel.frame.form:Scroll(0)
+end
 local function Card()
   local w = Win.win
   for _, row in ipairs(w.rows) do if row:IsVisible() and row.entry then return row end end
@@ -45,6 +50,9 @@ function C.MacroSteps()
       ns.Locale:Get("highground.coachtools.open_create_choose_cast_spell_and_enter.522dbb"),
       MacroWindow, function() return Win.TabTarget("build") end,
       ns.Locale:Get("highground.coachtools.this_cannot_guarantee_instant_only_casting_or.94311d")), { title = "highground.coachtools.create_a_spell_macro_with_casting_options.03eb6c", text = "highground.coachtools.open_create_choose_cast_spell_and_enter.522dbb", hint = "highground.coachtools.this_cannot_guarantee_instant_only_casting_or.94311d" }),
+    ns.Localization.Define(MacroStep("spells", ns.Locale:Get("guide.macros.spells.title"), ns.Locale:Get("guide.macros.spells.text"),
+      Builder, function() return ns.Macros.BuildPanel.frame.addSpell end,
+      ns.Locale:Get("macros.actions.press")), { title = "guide.macros.spells.title", text = "guide.macros.spells.text", hint = "macros.actions.press" }),
     library, open,
     ns.Localization.Define(MacroStep("bar", ns.Locale:Get("highground.coachtools.drag_its_icon_onto_your_action_bar.6782f5"), ns.Locale:Get("highground.coachtools.in_wow_s_macro_window_select_your.5d2c5e"),
       MacroWindow, function() return MacroFrame and MacroFrame:IsVisible() and MacroFrame or Win.win.open end,

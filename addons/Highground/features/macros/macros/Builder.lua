@@ -45,7 +45,7 @@ local Host = Macros.Host
 --   say        chat after the cast ("p", "ra", "i", "s", "y"); sayText the
 --              message, default "Spell on %t" (%f when it aims at your focus)
 --   lines      full body instead of the generated one
--- WoW limits: name 16 characters, body 255.
+-- Highground checks both limits in bytes, including UTF-8 spell names.
 ---------------------------------------------------------------------------
 Macros.NAME_MAX, Macros.BODY_MAX = 16, 255
 Macros.TARGETS = { "target", "focus", "mouseover", "cursor", "player", "party1", "party2", "party3", "party4",
@@ -186,14 +186,14 @@ function Macros.SayUnit(o)
 end
 
 -- Body text for a game, or nil and a reason. long: also a body over 255
--- characters (the Build tab shows it with its length error).
+-- bytes (the Build tab shows it with its length error).
 function Macros.Build(o, game, long)
   if o.lines then
     local body = o.lines
     if type(body) == "table" then body = Macros.ForGame(body, game) end
     if not body then return nil, Locale:Get("macros.builder.not_in_this_game.db9a40") end
     body = Macros.LocalBody and Macros.LocalBody(body, game or Host.Game(), o.class) or body
-    if #body > Macros.BODY_MAX and not long then return nil, Locale:Get("macros.builder.localized_macro_exceeds_255_characters.567d52") end
+    if #body > Macros.BODY_MAX and not long then return nil, Locale:Format("macros.body.limit", { limit = Macros.BODY_MAX }) end
     return body
   end
   local spell = Macros.SpellFor(o.spell, game, o.class)
@@ -212,7 +212,7 @@ function Macros.Build(o, game, long)
     table.remove(lines, 1) -- no #showtooltip: nothing to show
     lines[#lines + 1] = o.scriptLine
     local body = table.concat(lines, "\n")
-    if #body > Macros.BODY_MAX and not long then return nil, Locale:Format("macros.builder.longer_than_macros_body_max_characters.5ad516", { Macros_BODY_MAX = Macros.BODY_MAX }) end
+    if #body > Macros.BODY_MAX and not long then return nil, Locale:Format("macros.body.limit", { limit = Macros.BODY_MAX }) end
     return body
   end
   local command = o.verb or "cast"
@@ -267,7 +267,7 @@ function Macros.Build(o, game, long)
   if o.stopafter and command == "cast" then lines[#lines + 1] = "/stopcasting" end
   local body = table.concat(lines, "\n")
   body = Macros.LocalBody and Macros.LocalBody(body, game or Host.Game(), o.class) or body
-  if #body > Macros.BODY_MAX and not long then return nil, Locale:Format("macros.builder.longer_than_macros_body_max_characters.5ad516", { Macros_BODY_MAX = Macros.BODY_MAX }) end
+  if #body > Macros.BODY_MAX and not long then return nil, Locale:Format("macros.body.limit", { limit = Macros.BODY_MAX }) end
   return body
 end
 

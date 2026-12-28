@@ -2,6 +2,21 @@ local test, new, equal = ...
 
 -- Macro builder controls: optional targets, items, the remove-a-buff field.
 
+test("build tab: each spell keeps its own target and order", function()
+  local sim = new("retail")
+  sim:command("macros build")
+  local p = sim.ns.Macros.BuildPanel.frame
+  p.spell:SetText("Kick")
+  p.target:SetValue("focus")
+  assert(p.addSpell, "the builder needs a control for another spell"):Click()
+  equal(p.spell:GetText(), "", "the next spell starts blank")
+  p.spell:SetText("Gouge")
+  equal(p.code:GetPlainText(), "#showtooltip\n/cast [@focus] Kick\n/cast Gouge", "one macro with independent targeting")
+  p.moveSpellUp:Click()
+  equal(p.code:GetPlainText(), "#showtooltip\n/cast Gouge\n/cast [@focus] Kick", "the target moves with the spell")
+  sim:assertHealthy()
+end)
+
 test("build tab: explicit target and normal targeting", function()
   local sim = new("retail")
   sim:command("macros build")

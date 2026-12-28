@@ -136,6 +136,7 @@ function Panel.Update()
   p.kind:SetEnabled(unit)
   p.conditionsGroup.hidden = not unit
   local sequence = o.verb == "castsequence"
+  Panel.RefreshSteps(p, o, sequence or o.verb == "castrandom")
   p.itemsGroup.hidden, p.resetGroup.hidden = sequence, not sequence
   for _, b in ipairs(p.trinkets) do b:SetSelected(o[b.value]) end
   for _, b in ipairs(p.resets) do b:SetSelected(o[b.value]) end
@@ -176,9 +177,16 @@ function Panel.Update()
   p.itemsGroup.active = Count(o, { "trinket1", "trinket2", "item", "equip" })
   p.resetGroup.active = Count(o, { "resetSeconds", "reset_target", "reset_combat", "reset_shift", "reset_ctrl", "reset_alt" })
   p.scriptGroup.active = o.scriptLine and 1 or 0
-  local built, text = Macros.Build(o, nil, true) or "", p.code:GetPlainText()
+  local text = p.code:GetPlainText()
+  if Panel.generated == "" then Panel.omitTooltip = text:match("%S") ~= nil end
+  local built = Panel.Compose(scripts)
+  Panel.RefreshActions(p)
   local body = built
-  if Panel.generated and text ~= Panel.generated then body = Macros.Merge(Panel.generated, text, built) end
+  if built == Panel.generated then body = text
+  elseif Panel.generated == "" and text:match("%S") then
+    -- Preserve the order and directives of pasted or unrecognised text.
+    body = text .. (text:sub(-1) == "\n" and "" or "\n") .. built
+  elseif Panel.generated and text ~= Panel.generated then body = Macros.Merge(Panel.generated, text, built, Panel.omitTooltip) end
   Panel.generated = built
   if body ~= text then p.code:SetPlainText(body) end
   Panel.Layout()
@@ -188,20 +196,8 @@ end
 
 -- Macro text changed (built or typed): compile, explain, list problems.
 function Panel.Check(text)
-  local result, o = Macros.Analyze(text), Panel.opts
-  local problem
-  if o.target == "name" and Host.Trim(o.unitName or "") == "" then
-    problem = Locale:Get("macros.buildlogic.enter_the_group_member_s_name_or.8be91f")
-  elseif Host.On("scriptMacros") then
-    local action = Macros.Scripts.Action(o.scriptAction or "none")
-    if action and action.name and not Macros.Scripts.Clean(o.scriptName) then
-      problem = Locale:Get("macros.buildlogic.enter_a_name_for_the_utility_action.ef19d1")
-    end
-  end
-  if problem and text:match("%S") then
-    result.errors = result.errors + 1
-    result.problems[#result.problems + 1] = { level = "error", line = 0, text = problem }
-  end
+  local result = Macros.Analyze(text)
+  if text:match("%S") then Panel.CheckActions(result) end
   return result
 end
 
@@ -219,6 +215,8 @@ function Panel.Analyze()
     if line:match("%S") then lines[#lines + 1] = (#lines + 1) .. ". " .. line end
   end
   local explanation = #lines > 0 and table.concat(lines, "\n\n") or Locale:Get("macros.buildlogic.your_macro_s_actions_will_be_explained.13c5c9")
+  if result.sequence then explanation = Locale:Get("macros.steps.press") .. "\n\n" .. explanation end
+  if result.multiple then explanation = Locale:Get("macros.actions.press") .. "\n\n" .. explanation end
   p.explain:SetText(explanation)
   local hint = manual and Locale:Get("macros.buildlogic.form_settings_may_differ_from_manual_edits.d1d727")
     or p.targetRecipeHint or ""
@@ -257,10 +255,14 @@ Theme.OnChange(function()
 end)
 
 function Panel.Name()
-  local o = Panel.opts
-  local name = Host.Trim(o.name or "")
-  if name == "" then name = Host.Trim(Host.Text.ClipBytes(o.spell or "", Macros.NAME_MAX)) end
-  return name ~= "" and name or Panel.DEFAULT_NAME
+  local name = Host.Trim(Panel.frame.name:GetText())
+  if name ~= "" then return name end
+  for _, o in ipairs(Panel.actions) do
+    local spell = Host.Trim(o.spell or "")
+    if o.verb == "castsequence" or o.verb == "castrandom" then spell = spell:match("^[^,]+") or "" end
+    if spell ~= "" then return Host.Trim(Host.Text.ClipBytes(spell, Macros.NAME_MAX)) end
+  end
+  return Panel.DEFAULT_NAME
 end
 
 function Panel.Copy(perCharacter)
@@ -279,7 +281,10 @@ function Panel.Copy(perCharacter)
     expected = Macros.Find(name, perCharacter) and source.body or false
   end
   local ok, msg = Win.Save(name, body, perCharacter, expected)
-  if ok then Panel.editing = { existing = true, name = name, body = body, perCharacter = perCharacter } end
+  if ok then
+    Panel.editing = { existing = true, name = name, body = body, perCharacter = perCharacter }
+    if Host.Trim(p.name:GetText()) == "" then p.name:SetText(name) end
+  end
   -- The result stays beside Save, not only in chat, for this exact macro.
   Panel.outcome = { state = ok and "saved" or "failed", body = body, name = name, perCharacter = perCharacter,
     text = ok and Locale:Format("macros.buildlogic.saved_value2_to_value4_open_wow_macros.098fbc", { value2 = name,
@@ -292,15 +297,15 @@ end
 -- Loading another macro must also clear the previous recipe. Otherwise a
 -- later refresh can silently inject the old spell and optional actions.
 function Panel.ResetForm()
-  local p, o = Panel.frame, Panel.opts
+  local p = Panel.frame
   Panel.loading = true
-  wipe(o); o.name, o.spell = "", ""
-  for _, key in ipairs(Panel.FIELDS) do p[key]:SetText("") end
-  p.spell.caption:SetText(Panel.CAPTIONS.cast)
+  Panel.actions, Panel.removed = { { spell = "" } }, nil
+  p.name:SetText("")
+  Panel.SelectAction(1)
   p.scriptAction:SetValue("none", true)
   for _, g in ipairs(p.groups) do if g.optional then g.open = g == p.resetGroup end end
   p.form:Scroll(0); p.report:Scroll(0)
-  Panel.generated, Panel.editing, Panel.outcome = "", nil, nil
+  Panel.generated, Panel.editing, Panel.outcome, Panel.omitTooltip = "", nil, nil, nil
   Panel.loading = nil
 end
 
@@ -308,6 +313,13 @@ function Panel.Load(e)
   local p = Panel.frame
   if not p then return end
   Panel.ResetForm()
+  local actions, omit = Panel.ReadActions(e.body)
+  if actions then
+    Panel.actions, Panel.omitTooltip, Panel.generated = actions, omit, e.body
+    Panel.loading = true
+    Panel.SelectAction(1)
+    Panel.loading = nil
+  end
   Localization.BindField(p.name, e, "name")
   p.destination:SetValue(e.perCharacter and "character" or "general", true)
   p.code:SetPlainText(e.body)

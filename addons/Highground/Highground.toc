@@ -374,6 +374,9 @@ features/macros/macros/Sources.lua
 features/macros/macros/Window.lua
 features/macros/macros/Card.lua
 features/macros/macros/BuildPanel.lua
+features/macros/macros/BuildActions.lua
+features/macros/macros/BuildRead.lua
+features/macros/macros/BuildSteps.lua
 features/macros/macros/BuildOptions.lua
 features/macros/macros/BuildEditor.lua
 features/macros/macros/Merge.lua

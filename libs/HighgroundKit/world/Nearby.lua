@@ -12,27 +12,22 @@ local Nearby = ns.Nearby
 -- the saved encounter journal, including enemies no longer in this list.
 -- The header counts currently visible enemy players, independently of
 -- remembered rows, and stays visible at zero while the panel is enabled.
--- Rows are secure buttons (left-click targets, right-click focuses and
--- returns to your target): their bindings and the window's size are
--- frozen in combat, so new enemies show as "+N after combat" until
--- it ends.
--- Stealth alerts (`nearbyStealth`): a chat line when a nearby enemy
--- stealths or turns invisible, and another when it fades. Cata reads both
--- from the combat log. Retail and Forever see only casts by a visible
--- enemy or readable hiding auras, and call it faded once the enemy is
--- seen again without a hiding aura.
+-- Secure row bindings and window size freeze in combat. New enemies show
+-- as "+N after combat". Cata tracks stealth through combat-log events.
+-- Retail and Forever use visible casts and readable hiding auras.
 -- Tracking states: off (feature disabled), paused (inside an instance) and
 -- tracking (open world). Unit and combat-log events are registered only
 -- while tracking; a one-second poll notices switches (NearbyEvents.lua).
--- Shared sightings (world/Share.lua) add enemies your group or guild saw:
--- rows say who saw them, and only your own zone's are listed.
+-- Shared sightings (world/Share.lua) stay available for the map. Only
+-- recent personal encounters enter this list, even for tracked enemies.
 -- Open-world group fights rank the list by kill order (world/NearbyFight.lua).
 ---------------------------------------------------------------------------
 Nearby.MAX = 20 -- rows built; the setting picks how many show
 Nearby.ROW_H = 44
 Nearby.ACTION_H = 26
 -- [name] = { name, class, level, guild, zone, first, last, noted, hidden,
---   mapID, x, y, r (world/Share.lua), by and via for a received sighting }
+--   personalLast, mapID, x, y, r, by and via for a received sighting,
+--   personal = original encounter when superseded on the map }
 Nearby.seen = {}
 Nearby.preview = false
 Nearby.ALERT_GAP = 10 -- seconds between new-enemy sounds
@@ -78,7 +73,7 @@ end
 
 -- Still remembered, and fully noted less than a second ago.
 local function Recent(e, now)
-  return e and now - e.last <= O("nearbyForget") and now - (e.noted or -math.huge) < 1
+  return e and not e.by and e.epoch == ns.WorldLayer.epoch and now - e.last <= O("nearbyForget") and now - (e.noted or -math.huge) < 1
 end
 
 -- A sighting. Returns true for a new (or forgotten and back) enemy.
@@ -91,16 +86,16 @@ function Nearby.Note(name, class, level, guild, unit, burst)
   local now = GetTime()
   local e = Nearby.seen[name]
   if burst and Recent(e, now) then
-    e.last = now
+    e.last, e.personalLast = now, now
     return false
   end
-  local forget = O("nearbyForget")
-  local fresh = not e or now - e.last > forget or not e.noted or now - e.noted > forget
+  e = e and (e.personal or e)
+  local fresh = not e or not e.personalLast or now - e.personalLast > O("nearbyForget")
   e = e or { name = name, first = now }
   e.class, e.level, e.guild = class or e.class, level or e.level, guild or e.guild
   e.zone = Util.ZoneName()
   if fresh then e.first, e.hidden = now, nil end
-  e.last, e.noted = now, now
+  e.last, e.noted, e.personalLast = now, now, now
   Nearby.seen[name] = e
   if ns.WorldShare then ns.WorldShare.Local(e, unit) end
   if fresh then Alert(name) end
@@ -143,8 +138,8 @@ function Nearby.NoteUnit(unit, aura)
   local name = UnitKey(unit)
   if not name then return end
   local e = Nearby.seen[name]
-  local hidden, fresh = e and e.hidden, false
-  if aura and Recent(e, GetTime()) then e.last, e.by, e.via = GetTime(), nil, nil; ns.WorldLayer.Stamp(e, "same")
+  local hidden, fresh, now = e and e.hidden, false, GetTime()
+  if aura and Recent(e, now) then e.last, e.personalLast = now, now
   else
     local _, class = Call(UnitClass, unit)
     local level = Plain(Call(UnitLevel, unit))
@@ -160,21 +155,31 @@ end
 -- Most recently seen first (enemies still in sight tie: newest spotted
 -- first), forgotten ones dropped. out is reused when given.
 local function Newer(a, b)
-  local la, lb = math.floor(a.last), math.floor(b.last)
+  local la, lb = math.floor(a.personalLast or a.last), math.floor(b.personalLast or b.last)
   if la ~= lb then return la > lb end
-  return a.first > b.first
+  if a.first ~= b.first then return (a.first or a.last) > (b.first or b.last) end
+  return a.name < b.name
 end
 
--- Shared sightings from another zone stay for the map only.
+function Nearby.Encounter(e, now, forget)
+  if not e or not e.personalLast then return end
+  if now - e.personalLast > (forget or O("nearbyForget")) then
+    e.personal, e.personalLast = nil, nil
+    return
+  end
+  local own = e.personal or e
+  if ns.WorldLayer.Shown(own) then return own end
+end
+
+-- Shared refreshes neither admit enemies nor extend personal encounter memory.
 local function Collect(now, out)
   local forget, n = O("nearbyForget"), 0
-  local zone = ns.WorldShare and ns.WorldShare.Here()
   for name, e in pairs(Nearby.seen) do
     if now - e.last > forget then
       Nearby.seen[name] = nil
-    elseif ns.WorldLayer.Shown(e) and (not (e.by and e.mapID ~= zone) or ns.Tracking and ns.Tracking.Get(name)) then
-      n = n + 1
-      out[n] = e
+    else
+      local own = Nearby.Encounter(e, now, forget)
+      if own then n = n + 1; out[n] = own end
     end
   end
   for i = #out, n + 1, -1 do out[i] = nil end
@@ -184,9 +189,6 @@ end
 
 function Nearby.List(now) return Collect(now, {}) end
 
--- Built on first use. Global names carry the addon's
--- prefix (ns.FRAME_PREFIX): HighgroundNearbyFrame in Highground,
--- HighgroundNearbyNearbyFrame in Highground Nearby.
 function Nearby.Build()
   if Nearby.win or InCombatLockdown() then return end
   local prefix = ns.FRAME_PREFIX or "Highground"
@@ -216,15 +218,14 @@ function Nearby.Build()
     local r = Hud.UnitRow(Nearby.win, prefix .. "NearbyRow" .. i, { height = Nearby.ROW_H, restore = true, enemy = true,
       nameRole = "rowNameLarge", briefTip = true, tip = function(self)
         local b = self.who and ns.Bounty and ns.Bounty.Enabled() and ns.Bounty.Find(self.who)
-        local e = self.who and Nearby.seen[self.who]
+        local e = self.who and Nearby.Encounter(Nearby.seen[self.who], GetTime())
         local lines = {}
         if e then
           lines[#lines + 1] = { (e.level and e.level > 0 and (ns.Locale:Format("shared.nearby.level_e_level.11d226", { e_level = e.level })) or "") .. (Util.ClassName(e.class) or ns.Locale:Get("shared.journal.unknown_class.b6275c")), "textMuted" }
           if e.guild and e.guild ~= "" then lines[#lines + 1] = { e.guild, "textMuted" } end
           if e.zone and e.zone ~= "" then lines[#lines + 1] = { ns.Locale:Format("shared.nearby.last_seen_e_zone.51d878", { e_zone = e.zone }), "textMuted" } end
-          if e.by then lines[#lines + 1] = { Nearby.SeenBy(e), "info" } end
           if ns.WorldLayer.Line(e) then lines[#lines + 1] = { ns.WorldLayer.Line(e) } end
-          if GetTime() - e.last >= 2 then lines[#lines + 1] = { ns.Locale:Get("shared.nearby.the_player_may_have_moved_away.7cd55b"), "textMuted" } end
+          if GetTime() - (e.personalLast or e.last) >= 2 then lines[#lines + 1] = { ns.Locale:Get("shared.nearby.the_player_may_have_moved_away.7cd55b"), "textMuted" } end
         end
         if b then
           local from = b.state == "public" and ns.Locale:Format("shared.nearby.from_value2.285e3d",
@@ -290,7 +291,7 @@ end
 
 local LEVEL, TITLE = {}, {}
 local function Fill(r, e, now, fade, zone, fighting)
-  local ago = now - e.last
+  local ago = now - (e.personalLast or e.last)
   local cc = ns.Util.ClassColor(e.class)
   Hud.PaintEnemy(r.classBg, cc)
   Kit.ClassIcon(r.icon, e.class)
@@ -302,10 +303,9 @@ local function Fill(r, e, now, fade, zone, fighting)
     LEVEL.e_level = e.level
     sub = ns.Locale:Format("shared.nearby.lv_e_level.4f13d0", LEVEL)
   end
-  -- A tracked enemy someone else saw: where, before who.
   local tracked = e.tracked or ns.Tracking and not Nearby.preview and ns.Tracking.Get(e.name)
   local away = e.zone and e.zone ~= "" and e.zone ~= zone and e.zone or nil
-  local detail = e.hidden and e.hidden.spell or tracked and e.by and away or e.by and Nearby.SeenBy(e) or away
+  local detail = e.hidden and e.hidden.spell or away
   if detail then sub = sub and (sub .. " · " .. detail) or detail end
   local tag = ns.WorldLayer.Tag(e)
   if tag then sub = sub and (sub .. " · " .. tag) or tag end
@@ -366,7 +366,7 @@ function Nearby.Update()
     wipe(shown)
     for i = 1, Nearby.shownCount or 0 do
       local r = Nearby.rows[i]
-      local e = r.who and Nearby.seen[r.who]
+      local e = r.who and Nearby.Encounter(Nearby.seen[r.who], now)
       if e then Fill(r, e, now, fade, zone, fighting) else r:SetAlpha(0.25) end
       if r.who then shown[r.who] = true end
     end

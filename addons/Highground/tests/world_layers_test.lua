@@ -105,7 +105,7 @@ test("16001: a group member's phase mark judges their sightings; other layers le
   sim.where.party1 = nil
   receive(sim, "Guilded", "GUILD", "Officer-Realm", 6000)
   equal(L.Status(N.seen.Guilded), nil, "the guild's: unknown")
-  assert(row(sim, "Here") and row(sim, "Guilded"), "your layer and unknown are listed")
+  assert(not row(sim, "Here") and not row(sim, "Guilded"), "all layers still require personal encounters")
   equal(row(sim, "Away"), nil, "another layer is not")
   local here
   for _, p in ipairs(pins(sim)) do
@@ -118,8 +118,7 @@ test("16001: a group member's phase mark judges their sightings; other layers le
   sim:command("nearby layers all")
   assert(sim.ns.Core.O("nearbyLayersAll"))
   local r = row(sim, "Away")
-  assert(r, "listed with all layers")
-  assert(r.sub.text:find("other layer", 1, true), "tagged: " .. r.sub.text)
+  equal(r, nil, "all layers does not admit shared-only rows")
   local away
   for _, p in ipairs(pins(sim)) do if p.sortKey == "world:Away" then away = p end end
   assert(away, "pinned with all layers")
@@ -214,7 +213,7 @@ for _, case in ipairs({ { "retail", 120100 }, { "cata", 40402 } }) do
     equal(L.Status(N.seen.Away), nil, "no group judgement")
     plate(sim, "Mine")
     sim:event("SHARD_TRANSFER")
-    assert(row(sim, "Away") and row(sim, "Mine"), "nothing is hidden")
+    assert(not row(sim, "Away") and row(sim, "Mine"), "personal encounters only on clients without layers too")
     sim.env.OpenWorldMap(HILLSBRAD)
     sim:advance(1)
     assert(not (L.chip and L.chip:IsShown()), "no Layers button")

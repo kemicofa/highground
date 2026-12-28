@@ -272,9 +272,9 @@ function Tracking.Receive(text, channel, sender, _, _, localID, channelName)
   local width = x and ns.WorldMap and ns.WorldMap.Width(map)
   local reach = width and math.floor(width / cells * 0.71) or nil
   local at = now - age
-  ns.WorldShare.Merge(name, class ~= "" and class or nil, level > 0 and level or nil, nil, map, x, y, reach, at, from, "world")
+  local _, why = ns.WorldShare.Merge(name, class ~= "" and class or nil, level > 0 and level or nil, nil, map, x, y, reach, at, from, "world")
+  if why == "stale" then return end
   Tracking.Spotted(name, { at = at, mapID = map, area = area ~= "" and area or nil, by = from, via = "world" })
-  if ns.Nearby.Refresh then ns.Nearby.Refresh() end
 end
 
 function Tracking.Status()

@@ -14,11 +14,7 @@ local Core = ns.Core
 -- replaces the copy, after which the old key is ignored.
 Core.LEGACY_WINDOWS = { bountyPoint = "bounty", macroPoint = "macros", hubPoint = "hub" }
 
--- A damaged marker (not a number) reruns its idempotent upgrade instead of
--- stopping the load.
-local function Versioned(db, field, version, fn)
-  ns.Saved.Migrate(db, field, version, fn)
-end
+local Versioned = ns.Saved.Migrate
 
 local function MigrateWindows(db)
   for legacy, key in pairs(Core.LEGACY_WINDOWS) do
@@ -68,7 +64,6 @@ local ACCOUNT = ns.SAVED_VARIABLE or "HighgroundDB"
 local CHARACTER = ACCOUNT:gsub("DB$", "CharDB")
 
 local function MigrateSniper(db)
-  if type(db.sniperVersion) == "number" and db.sniperVersion >= 5 then return end
   local function Upgrade(settings)
     local placement = settings.sniperPlacement
     if (placement == nil or placement == "body") and (settings.sniperY == nil or settings.sniperY == -62)
@@ -86,7 +81,6 @@ local function MigrateSniper(db)
     local setup = type(profile) == "table" and profile.setup
     if type(setup) == "table" and type(setup.preferences) == "table" then Upgrade(setup.preferences) end
   end
-  db.sniperVersion = 5
 end
 
 function Core.LoadSaved()
@@ -98,7 +92,7 @@ function Core.LoadSaved()
     ns.ApplyFirstRunDefaults(db)
     if not ns.SAVED_VARIABLE then db.locked = true end
   end
-  MigrateSniper(db)
+  Versioned(db, "sniperVersion", 5, MigrateSniper)
   -- Alert levels and the separate sound options became per-alert switches.
   if ns.Alerts then
     ns.Alerts.Upgrade(db, db)

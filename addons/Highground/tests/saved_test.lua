@@ -75,6 +75,14 @@ t.test("migrations run once, tolerate damaged markers and skip newer data", func
   db.rowsVersion = 5
   Saved.Migrate(db, "rowsVersion", 2, Upgrade)
   t.equal(runs, 2, "data from a newer release is not downgraded")
+  for _, marker in ipairs({ 0 / 0, math.huge, -math.huge, 3.5 }) do
+    local prior = runs
+    db.rowsVersion = marker
+    Saved.Migrate(db, "rowsVersion", 2, Upgrade)
+    Saved.Migrate(db, "rowsVersion", 2, Upgrade)
+    t.equal(runs, prior + 1, "damaged numeric marker reruns once")
+    t.equal(db.rowsVersion, 2, "damaged numeric marker repaired")
+  end
   t.equal(Saved.Count({ 1, 2, x = 3 }), 3, "count")
   t.equal(Saved.Count("x"), 0, "count of a damaged value")
   t.equal(Saved.Room({ 1, 2 }, 2), false, "full collection")

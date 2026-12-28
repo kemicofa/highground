@@ -83,7 +83,9 @@ end
 -- be idempotent: a damaged marker runs them again.
 function Saved.Migrate(db, field, version, fn)
   local current = db[field]
-  if type(current) ~= "number" or current ~= current then current = 1 end
+  -- Release markers are positive integers. A non-finite value also fails
+  -- the remainder check and must not suppress all subsequent upgrades.
+  if type(current) ~= "number" or current < 1 or current % 1 ~= 0 then current = 1 end
   if current < version then
     fn(db)
     db[field] = version

@@ -163,6 +163,15 @@ class RunnerCoverageTests(unittest.TestCase):
         self.addCleanup(contexts.close)
         contexts.enter_context(contextlib.redirect_stdout(io.StringIO()))
 
+    def test_relative_output_is_shared_with_workers_in_addon_directories(self):
+        directory = self.root / "relative coverage"
+        self.addCleanup(os.chdir, Path.cwd())
+        os.chdir(self.root)
+        with patch.object(coverage, "report", return_value="summary"):
+            result = run_tests.main(["--addons-only", "--coverage", "--coverage-dir", directory.name], root=self.root)
+        self.assertEqual(result, 0)
+        self.assertTrue((directory / "hits/0000.tsv").is_file())
+
     def test_coverage_wraps_each_suite_and_reports_after_failures(self):
         with patch.object(run_tests, "run_suites", return_value=1) as lua, \
                 patch.object(coverage, "report", return_value="summary") as report, \

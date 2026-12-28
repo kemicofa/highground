@@ -147,6 +147,8 @@ def run_with_coverage(suites: list[Suite], jobs: int, directory: Path, root: Pat
     """
     import json
     import lua_coverage  # scripts/ is on the path when run as a script or through tests/support.py
+    # Lua workers run inside addon folders. Resolve output from the caller once.
+    directory = directory.absolute()
     hits, history = directory / "hits", directory / "timings.json"
     try:
         previous = json.loads(history.read_text())

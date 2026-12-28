@@ -8,7 +8,7 @@ local aliases = { checklist = "addons", ["feature guide"] = "addons",
   ["nearby settings"] = "nearby", ["bounty settings"] = "bounty", ["nearby enemies"] = "nearby", ["guild bounties"] = "bounty" }
 -- Saved sections and /hg config links from before workspaces opened separately.
 local workspaces = { macros = "macros-settings", reputation = "reputation-settings", bountyboard = "bounty",
-  journal = "nearby", history = "battlegrounds-settings" }
+  journal = "nearby", history = ns.CommandCatalog.Owner("history") .. "-settings" }
 local labels = { ["macro builder"] = "macros", ["player reputation"] = "reputation", ["bounty board"] = "bountyboard",
   ["enemy journal"] = "journal", ["match history"] = "history" }
 for key, target in pairs(workspaces) do aliases[key] = target end

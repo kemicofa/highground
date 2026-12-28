@@ -240,9 +240,13 @@ function H.Build(provider)
         { label = ns.Locale:Get("shared.matchwindow.delete_entry.ccaf75"), run = function(entry)
           local removed, index
           local records = provider and provider.records or H.All()
-          for i, m in ipairs(records) do if m.id == entry.key then removed, index = table.remove(records, i), i; break end end
+          for i, m in ipairs(records) do if m == entry.match then removed, index = table.remove(records, i), i; break end end
+          local count = #records
           return true, ns.Locale:Get("shared.matchwindow.match_removed_you_can_undo_this_below.5afa45"), function()
-            if removed then table.insert(records, math.min(index, #records + 1), removed) end
+            if not removed or not provider and (records ~= H.All() or #records >= H.limit) then return end
+            for _, m in ipairs(records) do if m.id == removed.id then return end end
+            -- New matches are prepended while the window is open.
+            table.insert(records, math.min(index + math.max(0, #records - count), #records + 1), removed)
           end
         end },
       },

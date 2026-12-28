@@ -47,7 +47,7 @@ WoW reads an addon's SavedVariables only when it loads and leaves an unloaded ad
 - match history's detail view or **Full timeline** shows an archived match (waiting timelines and the guide's samples need no archive);
 - after a loading screen outside instances, 20 of the current character's timelines wait; in combat it waits for combat to end.
 
-On load, every character's waiting timelines move in; while it is loaded, a finished match goes straight there. Existing installations migrate this way: timelines move on the first load, summaries stay. Loading also drops timelines without a summary (deleted, past the 100-match cap, a reset `HighgroundDB`) and damaged entries; damaged events are skipped when shown.
+On load, every character's waiting timelines move into the archive. Subsequent matches go there when they finish. Summaries stay in `HighgroundDB`. Match IDs are local to a character. A previous name-based timeline can follow its summary to a GUID key when the old character name, scope and match start agree. Unrelated timelines with the same match ID stay separate. Loading discards orphaned timelines and unreadable rows, joins gaps in numeric order and updates event counts. After a reload, a resumed match can continue recording after a damaged event. The 100-match limit also removes the evicted timeline from a loaded archive.
 
 | Limit | Value | Why |
 | --- | --- | --- |

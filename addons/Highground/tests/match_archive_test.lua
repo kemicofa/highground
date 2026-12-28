@@ -165,6 +165,66 @@ for _, client in ipairs({ { "cata" }, { "retail" }, { "retail", 16001 } }) do
     s:assertHealthy()
   end)
 
+  t.test(name .. "damaged summaries and holes in saved timelines leave valid rows readable", function()
+    local first, archive = login(client[1], nil, nil, options), {}
+    local key = first.ns.Scope.Character()
+    local list = history(first, first.ns.MatchHistory.All(), 2, 4, "m", archive)
+    local events = archive.scoped.character[key].timelines.m1.events
+    events[2], events[3].at, events[9999999] = nil, math.huge, { at = 61, text = "Recovered" }
+    local m = list[1]
+    m.stats, m.duration, m.specName, m.result = false, "soon", {}, {}
+    list[1000000], list[7], list[3], list[2] = list[2], m, "bad", nil
+    local s = login(client[1], first.env.HighgroundDB, archive, options)
+    local H = s.ns.MatchHistory
+    s:command("history")
+    t.equal(#H.All(), 2, "one record per ID, with later valid records kept")
+    t.equal(H.All()[2].id, "m2", "numeric order")
+    local shown = lines(H)
+    t.equal(#shown, 3, "invalid and non-finite times are skipped")
+    t.equal(shown[3], "Recovered", "events after a gap are shown")
+    t.equal(H.All()[1].archived, 3, "summary count reconciled")
+    s:assertHealthy()
+  end)
+
+  t.test(name .. "a resumed match can append after damaged events without cutting a UTF-8 letter", function()
+    local first = login(client[1], nil, nil, options)
+    first:join()
+    local current = first.ns.MatchHistory.current
+    current.events, current.stats = { { at = 0, text = "Start" }, "broken" }, "invalid"
+    local s = login(client[1], first.env.HighgroundDB, nil, options)
+    s:join()
+    local H = s.ns.MatchHistory
+    t.equal(H.current.id, current.id, "same match")
+    H.Note("x" .. string.rep("é", 150))
+    local events = H.current.events
+    t.equal(#events, 2, "the damaged event made room for a new one")
+    t.equal(#events[2].text, 239, "the last full letter fits")
+    assert(events[2].text:match("é$"))
+    s:event("PVP_MATCH_COMPLETE")
+    t.equal(#H.All(), 1, "one summary on completion")
+    s:assertHealthy()
+  end)
+
+  t.test(name .. "a delayed winner updates the same result and undo keeps a newer match first", function()
+    local s = login(client[1], nil, nil, options)
+    local H = s.ns.MatchHistory
+    s:join(); s:event("PVP_MATCH_COMPLETE")
+    t.equal(H.All()[1].result, "Completed", "no winner yet")
+    s:command("history")
+    s.env.GetBattlefieldWinner = function() return 1 end
+    s:event("UPDATE_BATTLEFIELD_SCORE")
+    t.equal(H.All()[1].result, "Win", "delayed winner")
+    t.equal(H.win.profile.state:GetText(), "WIN", "open summary refreshes too")
+    s:leave()
+    local original = H.All()[1]
+    s.env.GetBattlefieldWinner = nil
+    click(H.win.actions[2])
+    play(s, 1)
+    click(H.win.undo)
+    t.equal(H.All()[2], original, "the newer match stays first")
+    s:assertHealthy()
+  end)
+
   t.test(name .. "a reload on the final scoreboard keeps one match after it was archived", function()
     local first, archive = login(client[1], nil, nil, options), {}
     history(first, first.ns.MatchHistory.All(), 1, 5, "old", archive)
@@ -195,6 +255,38 @@ t.test("different characters can own the same match ID without swapping timeline
   s.ns.MatchArchive.Load()
   t.equal(#H.Events(mine), 3, "my timeline stays in my history")
   t.equal(#timelines(s, other).m1.events, 5, "the other character keeps their timeline")
+  s:assertHealthy()
+end)
+
+t.test("an adopted pre-GUID archive moves with the named character only", function()
+  local s, archive = login("retail"), {}
+  local H = s.ns.MatchHistory
+  local prior = s.ns.Scope.Faction() .. ":Me-Realm"
+  local list = history(s, H.All(), 1, 4, "m", archive, prior)
+  local other = "Other:character"
+  history(s, list, 1, 6, "x", archive, other)
+  s.addonSaved[SAVED] = archive
+  s.ns.MatchArchive.Load()
+  t.equal(#H.Events(list[1]), 4, "a previous name-based timeline follows the summary")
+  t.equal(list[1].scope, s.ns.Scope.Character(), "updated scope")
+  t.equal(H.Events(list[2]), nil, "a foreign key is never adopted")
+  s:assertHealthy()
+end)
+
+t.test("a new match neither reuses an existing ID nor overfills history on undo", function()
+  local s = login("retail")
+  local H = s.ns.MatchHistory
+  local list = history(s, H.All(), 100, 1, "m")
+  local collision = s.env.time() .. ":529:1"
+  list[2].id = collision
+  s.ns.MatchArchive.Load()
+  s:command("history"); click(H.win.actions[2])
+  play(s, 1)
+  t.equal(#H.All(), 100, "full again")
+  assert(H.All()[1].id ~= collision and H.All()[2].id == collision, "same second, different IDs")
+  assert(not H.win.undoAction, "undo cannot push out another entry")
+  play(s, 1)
+  t.equal(timelines(s).m100, nil, "an evicted summary relinquishes its timeline")
   s:assertHealthy()
 end)
 

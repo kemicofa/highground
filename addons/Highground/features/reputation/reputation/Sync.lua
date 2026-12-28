@@ -80,7 +80,7 @@ function W.SendReports(c)
   if not W.Joined(c) then return end
   local moderators
   for id, pending in pairs(W.db.pending) do
-    if pending.community == c.id and pending.report.target.scope == W.Scope() and pending.report.by == W.Me() then
+    if pending.community == c.id and pending.report.by == W.Me() and W.QueuedReport(c, id, pending.report) then
       if W.CanModerate(c) then
         if W.MergeReport(c, pending.report, W.Me()) then
           c.reports[id].delivery, W.db.pending[id] = "received", nil
@@ -135,7 +135,7 @@ function W.Handle(packet, sender)
   elseif packet.kind == "report_received" and W.CanModerate(c, sender) then
     local pending = W.db.pending[packet.id]
     local delivered = W.deliveries[packet.id]
-    if pending and pending.community == c.id and pending.report.target.scope == W.Scope()
+    if pending and W.QueuedReport(c, packet.id, pending.report)
       and pending.report.by == W.Me() and pending.report.revision == packet.revision
       and delivered and delivered[sender] == packet.revision then
       W.db.pending[packet.id] = nil

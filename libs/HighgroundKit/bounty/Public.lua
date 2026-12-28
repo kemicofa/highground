@@ -159,7 +159,7 @@ function P.Post(name, gold, duration, note, enablePublishing, terms)
     or ns.Locale:Get("shared.public.use_an_exact_player_name_or_name.dc94c9") end
   if not P.Integer(gold, 1, B.MAX_GOLD) then return nil, ns.Locale:Get("shared.public.a_shared_pledge_needs_a_positive_whole.7434fb") end
   if not duration then return nil, ns.Locale:Get("shared.public.use_a_duration_from_5m_to_30d.b97eb0") end
-  if name == B.Me() then return nil, ns.Locale:Get("shared.public.you_cannot_put_a_shared_bounty_on.ac8d3e") end
+  if B.IsMe(name) then return nil, ns.Locale:Get("shared.public.you_cannot_put_a_shared_bounty_on.ac8d3e") end
   local now = P.Now()
   local old, guild, origin, started = P.PostingSource(name)
   if note == nil and (old or origin) then note = (old or origin).note end

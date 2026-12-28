@@ -128,6 +128,14 @@ function W.Flush()
       and (not chosen or item.priority > chosen.priority) then chosen, index = item, i end
   end
   if not chosen then return end
+  -- Dropping a superseded report must not discard other work for this peer.
+  if chosen.packet.kind == "report" then
+    local report = chosen.packet.report
+    if not W.QueuedReport(W.Get(chosen.packet.community), report.id, report) then
+      table.remove(W.outbox, index)
+      return
+    end
+  end
   -- Authorization is live at transmission, including retries and each part
   -- of a snapshot. Do not repeatedly validate all the other waiting peers.
   if Offline(chosen) or not W.AllowedSend(W.Get(chosen.packet.community), chosen.packet, chosen.target) then

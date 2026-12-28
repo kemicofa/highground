@@ -17,7 +17,7 @@ Unless marked as repository-root paths, paths below are relative to `addons/High
 | [libs/config/UI.lua](../../../libs/HighgroundKit/config/UI.lua) | Panel sizes, scale and opacity bounds, appearance choices, older colour names over the tokens |
 | [config/Focus.lua](../config/Focus.lua) | Teammate pressure shields: clients, count, size |
 | `features/battlegrounds/config/retail/`, `features/battlegrounds/config/forever/`, `features/battlegrounds/config/cata/` | Class IDs, spec profiles, matchups and range probes per game; Cata also auras, cooldown kits and spec clues |
-| [libs/config/Client.lua](../../../libs/HighgroundKit/config/Client.lua) | Per-game capabilities (`ns.Caps`); each game's name, label, arena size and shared content (`ns.Games`) |
+| [libs/config/Client.lua](../../../libs/HighgroundKit/config/Client.lua) | Per-game capabilities (`ns.Caps`), game metadata (`ns.Games`) and shared API adapters (`ns.Api`), including `LegacyUnitMenu` for Reputation and Bounties on clients without modern player menus |
 | [features/macros/config/Macros.lua](../features/macros/config/Macros.lua) | Macro vocabulary (`Macros.Config`): units, raid markers, modifiers, sequence resets, equipment slots |
 | [features/battlegrounds/config/Battlegrounds.lua](../features/battlegrounds/config/Battlegrounds.lua), `features/battlegrounds/config/battlegrounds/` | Battleground registry and resolver; one rules file per battleground ([battleground rules](battleground-rules.md)) |
 | [libs/config/Options.lua](../../../libs/HighgroundKit/config/Options.lua), `libs/config/catalog/` | Common settings and feature-specific catalogs: pages, switches, behavior, scoring, bounds and client visibility |
@@ -164,10 +164,10 @@ Other shared services worth knowing before adding a feature:
 | Shared board | `Public*.lua` | Shared contributions in `HighgroundBountyData`, wire schemas, transport and channel discovery, claims |
 | Pots | `Pot*.lua` | A pot is a view over live offers for one target, never another payable reward; contributions adopt the original's terms |
 | Claims and kills | `Ledger.lua`, `Kills.lua`, `Proof.lua`, `Terms.lua` | Claim reports (never proof of a kill or payment), kill evidence and proof posters, hunt terms |
-| Gold | `Gold.lua`, `Funding.lua`, `GoldView.lua`, `GoldTooltip.lua` | Account gold per realm or ruleset and reserved obligations |
+| Gold | `Gold.lua`, `Funding.lua`, `GoldView.lua`, `GoldTooltip.lua`, `Currency.lua` | Account gold per realm or ruleset, reserved obligations and whole-gold inputs with amount presets |
 | Suggestions | `Suggestions.lua`, `SuggestionSync.lua`, `SuggestionView.lua` | Death-report suggestions and their guild messages |
 | Sharing | `Share.lua`, `Import.lua`, `Exchange*.lua` | Chat links, export codes and Discord posts, reviewed imports |
-| Views | `Board*.lua`, `Form*.lua`, `Wanted.lua`, `Poster.lua`, `Portraits.lua`, `Details.lua`, `Navigation.lua`, `Widgets.lua` | The board, creation form, wanted posters and portraits |
+| Views | `Board*.lua`, `Form*.lua`, `Wanted.lua`, `Poster.lua`, `Portraits.lua`, `Details.lua`, `Navigation.lua`, `Widgets.lua` | The board, creation form, recent personal encounters, wanted posters and portraits. Regenerate the action icons and portrait fallback with `tools/bounty_icons.py` |
 | Previews | `Preview*.lua` | `/hg bounty test` and `/hg bounty guide` samples; they never touch live stores |
 | Boundaries | `Scope.lua` | Scoped storage and wire envelopes (game, region, realm, Forever ruleset) |
 
@@ -279,7 +279,7 @@ Motion, its lifecycle rules and HUD window placement are described in the [desig
 | `HighgroundDB` | Account | Live settings, every character's per-addon copies (`characters`) and imported profiles (`profileImports`), setup progress, appearance, alerts, personal/guild bounties, match and enemy histories, macro preferences/backups, learned battleground data and errors |
 | `HighgroundCharDB` | Character | Panel positions (`Core.POSITION_KEYS`), where Highground runs (`battlegroundSizes`), the battleground size picked (`scope`) and the one in the live settings (`liveScope`) |
 | `HighgroundBountyNetworkDB` | Account | Shared bounty identity, contributions, funding reports and claims; declared only by HighgroundBountyData |
-| `HighgroundReputationNetworkDB` | Account | Native organization opt-ins, reports and moderation history; declared only by HighgroundReputationData |
+| `HighgroundReputationNetworkDB` | Account | Native organization opt-ins, reports and moderation history, declared only by HighgroundReputationData. Reputation’s `State.lua` restores indexes and reconciles queued revisions on scope load. `reputation_model_test.lua` and `reputation_sync_test.lua` cover reload and delivery |
 | `HighgroundMatchArchiveDB` | Account | Archived match timelines, per character like `HighgroundDB`'s match history; declared only by the load-on-demand HighgroundMatchData ([saved data](saved-data.md#match-history-archive)) |
 
 In Highground, on `ADDON_LOADED`, `Core.LoadSaved` ([features/battlegrounds/core/Migrations.lua](../features/battlegrounds/core/Migrations.lua)) initializes `HighgroundDB` and `HighgroundCharDB`, fills defaults from `Core.DEFAULTS` ([features/battlegrounds/core/State.lua](../features/battlegrounds/core/State.lua)), resets damaged values with `Core.ValidateSaved` (shapes in `Core.SavedDefs`, [features/battlegrounds/core/Settings.lua](../features/battlegrounds/core/Settings.lua)) and runs one-time upgrades. Tuning values are checked against `Core.SettingDefs`. Profile imports are validated into a copy first ([options/ProfileData.lua](../options/ProfileData.lua)); an invalid known value rejects the whole profile, retired keys are ignored. Keep `false` booleans and explicit zero values.

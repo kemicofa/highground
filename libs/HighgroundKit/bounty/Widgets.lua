@@ -9,6 +9,58 @@ local W = {}
 Bounty.Widgets = W
 ns.Widgets = W
 
+-- One tinted sheet for all bounty controls. Icons complement the labels,
+-- and yield their space to a long translation on narrow controls.
+local ICONS = {
+  target = 0, personal = 1, guild = 2, public = 3,
+  gold = 4, wallet = 5, clock = 6, note = 7,
+  create = 8, claims = 9, import = 10, settings = 11,
+  help = 12, refresh = 13, track = 14, recent = 15,
+}
+
+function W.Icon(parent, key, tone, size)
+  local icon = parent:CreateTexture(nil, "OVERLAY")
+  local cell = assert(ICONS[key], key)
+  local x, y = cell % 4 / 4, math.floor(cell / 4) / 4
+  icon:SetTexture(ns.Core.BOUNTY_ICONS)
+  icon:SetTexCoord(x, x + 0.25, y, y + 0.25)
+  icon:SetSize(size or 18, size or 18)
+  Theme.Tint(icon, tone or "gold")
+  return icon
+end
+
+local function FitIcon(b)
+  local size = math.min(24, math.floor(b:GetHeight() * 0.64))
+  local show = size >= 12 and b.label:GetStringWidth() + size + 22 <= b:GetWidth()
+  b.symbol:SetShown(show)
+  Kit.Place(b.label, "CENTER", b, "CENTER", show and (size + 6) / 2 or 0, 0)
+  if show then Kit.Place(b.symbol, "RIGHT", b.label, "LEFT", -6, 0, size, size) end
+end
+W.FitIcon = FitIcon
+
+function W.CaptionIcon(field, key)
+  local caption = field.caption
+  local symbol = W.Icon(caption:GetParent(), key, "textMuted", 15)
+  symbol:SetPoint("RIGHT", caption, "LEFT", -5, 0)
+  caption:ClearAllPoints()
+  caption:SetPoint("BOTTOMLEFT", field, "TOPLEFT", 21, 5)
+  field.captionIcon = symbol
+end
+
+local function SetLabel(b, text)
+  b.setBountyLabel(b, text)
+  FitIcon(b)
+end
+
+function W.ButtonIcon(b, key, tone)
+  b.symbol = W.Icon(b, key, tone or b.label.wbToken)
+  b.wbIconWidth = 26
+  b.setBountyLabel, b.SetText = b.SetText, SetLabel
+  b:HookScript("OnSizeChanged", FitIcon)
+  FitIcon(b)
+  return b
+end
+
 -- Only one bounty popup at a time. Its entire frame tree sits above the
 -- board, including when the board has been reparented into the hub.
 local windows = {}

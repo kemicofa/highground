@@ -40,7 +40,10 @@ local tools = {
   history = { label = "tools.open.history", open = function() ns.MatchHistory.Open() end },
   journal = { label = "tools.open.journal", open = function(filter) ns.EnemyJournal.Open(nil, filter) end },
   activity = { label = "tools.open.activity", open = function() ns.WorldActivity.Open() end },
-  bountyboard = { label = "tools.open.bountyboard", open = function() ns.Bounty.Board.Open() end },
+  bountyboard = { label = "tools.open.bountyboard", open = function(mode)
+    if mode == "personal" or mode == "public" then return ns.Bounty.Form.Open(nil, mode) end
+    ns.Bounty.Board.Open()
+  end },
   reputation = { label = "tools.open.reputation", open = function() ns.Reputation.Open() end },
   macros = { label = "tools.open.macros", open = function() ns.Macros.Window.Open() end },
   healers = { label = "tools.open.healers", open = function() ns.TeamHealers.Open() end },

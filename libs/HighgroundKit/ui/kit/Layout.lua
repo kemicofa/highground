@@ -69,7 +69,8 @@ end
 -- Width that fits a button's label plus its inner margins (default lg on
 -- each side), never below minimum. FitButton also applies it.
 function Kit.LabelWidth(button, minimum, padding)
-  return math.max(minimum or 0, math.ceil(button.label:GetStringWidth() + (padding or Theme.Space("lg") * 2)))
+  return math.max(minimum or 0, math.ceil(button.label:GetStringWidth() + (button.wbIconWidth or 0)
+    + (padding or Theme.Space("lg") * 2)))
 end
 
 function Kit.FitButton(button, minimum, padding)

@@ -163,29 +163,44 @@ test("several organizations: the menu picks one or all, and the form saves in al
   s:assertHealthy()
 end)
 
-test("legacy dropdowns add one entry to player menus only", function()
+test("legacy player menus keep separate reputation and bounty entries", function()
   local s = F.new("Owner", { legacy = true, client = "cata", guild = "Test Guild" })
   local W = F.W(s)
   F.community(s)
   s.units.target = { name = "Enemy", realm = "OtherRealm", guid = "Player-9-Enemy" }
   s.env.UnitPopup_ShowMenu({}, "SELF", "player")
-  equal(s.legacyMenu, nil, "your own menu unchanged")
+  equal(#s.legacyMenus, 0, "your own menu unchanged")
   s.env.UIDROPDOWNMENU_MENU_LEVEL = 2
   s.env.UnitPopup_ShowMenu({}, "PLAYER", "target")
-  equal(s.legacyMenu, nil, "submenus unchanged")
+  equal(#s.legacyMenus, 0, "submenus unchanged")
   s.env.UIDROPDOWNMENU_MENU_LEVEL = 1
+  s.inBG = true
   s.env.UnitPopup_ShowMenu({}, "PLAYER", "target")
-  local info = assert(s.legacyMenu, "entry added")
-  equal(info.text, "Highground Reputation...", "entry text")
+  equal(#s.legacyMenus, 0, "both actions respect restrictions on legacy clients")
+  s.inBG = false
+  s.env.UnitPopup_ShowMenu({}, "PLAYER", "target")
+  local function entries()
+    equal(#s.legacyMenus, 2, "one entry per feature")
+    local found = {}
+    for _, info in ipairs(s.legacyMenus) do found[info.text] = info end
+    return assert(found["Highground Reputation..."]), assert(found["Highground: put a bounty"])
+  end
+  local info, bounty = entries()
   assert(info.notCheckable, "a plain action")
   info.func()
   equal(W.UI.report.name:GetText(), "Enemy-OtherRealm", "opens the report for that player")
   W.UI.report:Hide()
-  s.legacyMenu = nil
+  bounty.func()
+  equal(s.ns.Bounty.Form.win.name:GetText(), "Enemy-OtherRealm", "opens the bounty for that player")
+  s.ns.Bounty.Board.win:Hide()
+  s.legacyMenus = {}
   s.env.UnitPopup_ShowMenu({ name = "Chatter", server = "ThirdRealm" }, "CHAT_ROSTER", nil)
-  info = assert(s.legacyMenu, "chat roster entry without a unit")
+  info, bounty = entries()
   info.func()
   equal(W.UI.report.name:GetText(), "Chatter-ThirdRealm", "name and realm from the dropdown")
+  W.UI.report:Hide()
+  bounty.func()
+  equal(s.ns.Bounty.Form.win.name:GetText(), "Chatter-ThirdRealm", "bounty uses the same identity")
   s:assertHealthy()
 end)
 

@@ -6,7 +6,7 @@ Required internal storage bundled with Highground; keep it enabled. The deprecat
 
 The generated reporting identity is not a verified Blizzard account identifier and never grants moderator privileges. Migrating from standalone Reputation to Highground preserves these records. Switching characters still requires the current character's native membership and permissions.
 
-Back up `WTF/Account/<account>/SavedVariables/HighgroundReputationData.lua` before a reset. WoW saves on logout/reload. Unreleased Watch community records are not automatically migrated to native communities.
+Back up `WTF/Account/<account>/SavedVariables/HighgroundReputationData.lua` before a reset. WoW saves on logout/reload. Highground checks stored counters and record IDs when loading each scope and retries only the current queued report for its author. Unreleased Watch community records are not automatically migrated to native communities.
 
 See [Player reputation](../Highground/docs/reputation.md) for usage and sharing limits.
 

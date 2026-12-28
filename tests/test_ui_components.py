@@ -8,6 +8,15 @@ from support import addons, build
 
 
 class UIComponentTests(unittest.TestCase):
+    def test_bounty_controls_are_reproducible_and_packaged(self):
+        root = Path(__file__).resolve().parents[1]
+        generator = runpy.run_path(str(root / "tools/bounty_icons.py"))
+        sources = build.package_sources(addons.load()["Highground"])
+        for name, function in (("BountyIcons", "build"), ("BountyUnknown", "portrait")):
+            data = generator[function]()
+            self.assertEqual((root / f"libs/HighgroundKit/media/{name}.tga").read_bytes(), data)
+            self.assertEqual(sources[f"Highground/libs/media/{name}.tga"].read_bytes(), data)
+
     def test_progress_circle_is_reproducible_and_packaged(self):
         root = Path(__file__).resolve().parents[1]
         generate = runpy.run_path(str(root / "tools/progress_circle.py"))["build"]

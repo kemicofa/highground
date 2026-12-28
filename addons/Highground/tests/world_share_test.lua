@@ -101,6 +101,24 @@ for _, case in ipairs({ { "cata", 40402 }, { "retail", 120100 }, { "retail", 160
     sim:assertHealthy()
   end)
 
+  test(build .. ": unknown levels and long guild names keep sightings readable", function()
+    local sim, peer = setup(client, build), setup(client, build)
+    sim.ns.Nearby.Note("Shadow", "ROGUE", -1, string.rep("é", 180))
+    sim.ns.Nearby.Note("Second", "MAGE", 42, "Guild")
+    sim:advance(4)
+    local messages = sent(sim, "PARTY")
+    equal(#messages, 2)
+    for _, m in ipairs(messages) do
+      assert(#m.message <= 250)
+      receive(peer, m.message)
+    end
+    local shadow = peer.ns.Nearby.seen.Shadow
+    equal(shadow.level, nil, "a skull is an unknown level")
+    assert(shadow.guild:match("é$") and #shadow.guild > 150, "the guild ends on a complete letter")
+    equal(peer.ns.Nearby.seen.Second.level, 42, "a later sighting still arrives")
+    sim:assertHealthy(); peer:assertHealthy()
+  end)
+
   test(build .. ": stale, older, malformed and own messages change nothing", function()
     local sim = setup(client, build)
     local N = sim.ns.Nearby
@@ -115,7 +133,7 @@ for _, case in ipairs({ { "cata", 40402 }, { "retail", 120100 }, { "retail", 160
     receive(sim, "1:" .. HILLSBRAD .. ":Me-Realm,MAGE,60,100,100,60,1,", "PARTY", "Me-Realm")
     equal(N.seen.Me, nil, "your own messages are ignored")
     for _, bad in ipairs({ "2:1424:X-Realm,ROGUE,60,1,1,1,1,", "1:x:X-Realm,ROGUE,60,1,1,1,1,", "1:1424:X-Realm,rogue,60,1,1,1,1,",
-      "1:1424:;;", "1:1424:X-Realm,ROGUE" }) do
+      "1:1424:X-Realm,ROGUE,9876,1,1,1,1,", "1:1424:;;", "1:1424:X-Realm,ROGUE" }) do
       receive(sim, bad)
     end
     equal(N.seen.X, nil, "malformed messages are ignored")

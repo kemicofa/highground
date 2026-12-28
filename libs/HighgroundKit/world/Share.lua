@@ -4,18 +4,15 @@ ns.WorldShare = {}
 local Share = ns.WorldShare
 
 ---------------------------------------------------------------------------
--- Shared sightings (open world): the enemies Nearby lists, sent to your
--- party or raid and your guild under prefix HighgroundW, so their lists
--- and world maps show enemies you saw, and yours show theirs.
--- Battlegrounds block addon messages; the open world does not.
+-- Shared sightings (open world) put reports on recipients' maps.
+-- Only a personal encounter can add an enemy to the Nearby list.
 -- Message v1, one zone per message:
 --   1:<zone uiMapID>:Name-Realm,CLASS,level,x,y,yards,age,guild;...
 -- x/y in 1/10000 of the zone map (0,0: no position), yards: how far from
 -- that spot the enemy can be, age in seconds so clocks need not agree.
 -- The spot is where the observer stood, so it reveals the observer too:
 -- only your group and guild receive it.
--- Received sightings are not encounters: no journal entry, sound or bounty
--- sighting. The list shows them in your zone only; the map shows all.
+-- Received sightings can alert for tracked enemies without adding encounters.
 -- Nearby's tracking state gates both directions (open world, feature on).
 ---------------------------------------------------------------------------
 Share.PREFIX = "HighgroundW"
@@ -24,10 +21,8 @@ Share.GROUP_EVERY, Share.GUILD_EVERY, Share.WORLD_EVERY = 3, 10, 20 -- seconds b
 -- you have moved (MOVED of the zone map). Hearing someone else send it
 -- counts as sent: a raid reports each enemy about once, not once per member.
 Share.REPEAT = { group = 15, guild = 30, world = 60 }
--- Everyone (`nearbyShareWorld`, on by default): the realm/faction users channel
--- (core/Peers) gets a 20 x 20 map cell, never where you stood, and only
--- sightings from the reader's own zone are kept; other zones' only add
--- heat (world/Heat.lua).
+-- The realm/faction channel gets only a grid cell. Reports from other
+-- zones only contribute to heat (world/Heat.lua).
 Share.CELLS = 20
 Share.MOVED = 0.01
 Share.FRESH = 10 -- only sightings this recent are sent
@@ -38,6 +33,15 @@ Share.FAR = 60 -- yards: a nameplate's reach
 Share.stats = { sent = 0, recv = 0, unsent = 0, merged = 0 }
 
 local Plain, Clean = Util.plain, Util.Clean
+
+function Share.ValidName(name)
+  return type(name) == "string" and not Core.issecret(name) and #name <= 96 and name:match("^[^%s%-]")
+    and not name:find("[%c,;:|]") and name ~= UNKNOWNOBJECT and name ~= UNKNOWNBEING
+end
+
+function Share.Level(n)
+  return type(n) == "number" and n > 0 and n <= 255 and math.floor(n) or 0
+end
 
 local function Valid(x, y)
   return Plain(x) and Plain(y) and type(x) == "number" and type(y) == "number"
@@ -138,9 +142,7 @@ function Share.Local(e, unit)
   end
 end
 
----------------------------------------------------------------------------
 -- Sending
----------------------------------------------------------------------------
 -- coarse: the centre of the sighting's map cell, and that cell's reach.
 -- The centre of the coarse square a zone position (0-1) falls in.
 function Share.Cell(x, y)
@@ -158,7 +160,7 @@ local function Token(e, now, coarse)
   local x, y, r = e.x or 0, e.y or 0, e.r or 0
   if coarse and e.x then x, y = Share.Cell(x, y); r = Share.CoarseReach(e.mapID) or 0 end
   return string.format("%s,%s,%d,%d,%d,%d,%d,%s", Clean(Core.Canon(e.name) or e.name), Clean(e.class),
-    math.floor(tonumber(e.level) or 0), math.floor(x * 10000 + 0.5), math.floor(y * 10000 + 0.5),
+    Share.Level(e.level), math.floor(x * 10000 + 0.5), math.floor(y * 10000 + 0.5),
     math.floor(r), math.max(0, math.floor(now - e.last)), Clean(e.guild))
 end
 
@@ -174,7 +176,7 @@ local function Batch(audience, channel, now, target)
   local queue, seen = queues[audience], ns.Nearby.seen
   for name in pairs(queue) do
     local e = seen[name]
-    if not (e and not e.by and e.mapID and now - e.last <= Share.FRESH) then
+    if not (e and not e.by and e.mapID and now - e.last <= Share.FRESH and Share.ValidName(Core.Canon(name))) then
       queue[name] = nil
     else
       local list = byMap[e.mapID]
@@ -197,6 +199,7 @@ local function Batch(audience, channel, now, target)
       while i <= #list do
         local token = Token(list[i], now, audience == "world")
         if #tokens > 0 and len + #token + 1 > 250 then break end
+        if #token > 250 - #head then token = ns.Text.ClipBytes(token, 250 - #head) end
         tokens[#tokens + 1], entries[#entries + 1] = token, list[i]
         len, i = len + #token + 1, i + 1
       end
@@ -347,7 +350,7 @@ function Share.Receive(text, channel, sender, ...)
   for token in body:gmatch("[^;]+") do
     local name, class, level, x, y, r, age, guild = token:match("^([^,]+),(%u*),(%d+),(%d+),(%d+),(%d+),(%d+),(.*)$")
     age = tonumber(age)
-    if name and age <= Share.MAX_AGE then
+    if Share.ValidName(name) and #class <= 20 and tonumber(level) <= 255 and age <= Share.MAX_AGE then
       x, y = tonumber(x) / 10000, tonumber(y) / 10000
       if not Valid(x, y) then x, y = nil, nil end
       local at = now - age

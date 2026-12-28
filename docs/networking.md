@@ -111,6 +111,12 @@ Discovery settings and the last local update-notice time are the only saved stat
 
 WoW Forever's `addonRestrictionAdvisory` capability keeps the outgoing-restriction flag in diagnostics without treating it as a send veto. Forever can report that flag as `true` outside chat lockdown while guild and custom-channel addon messages work, as documented by [Campkeeper's in-game testing and transport](https://github.com/Vikquick/Campkeeper/blob/main/Campkeeper/Comm/Comm.lua). A Highground diagnostic report from build 71037 showed the same flags: the old guard skipped every join/send attempt. Forever still pauses during `InChatMessagingLockdown`, requires the sending API and backs off on actual send failures. Other clients retain their outgoing-restriction check.
 
+### Nearby watch requests
+
+With tracked alerts and world watching enabled, Highground sends the tracked names to its faction channel in the open world. Each `HighgroundW` v1 `1T` message contains complete realm-qualified names and fits within 250 bytes. Larger lists use multiple independent messages at least two seconds apart. A list change cancels unsent pages and can refresh the list five seconds after the last successful send. A refusal retries the same page after 5–60 seconds. Normal refresh runs every ten minutes. Turning watching off stops further requests and replies. Requests already received by peers expire after 25 minutes.
+
+A `1R` reply names the enemy and includes a zone, a coarse cell when known, the age and a subzone. Only a personal sighting can produce a reply. Invalid cells and old reports cannot suppress a fresh report. A received sighting can trigger a tracking alert and a map pin without creating a personal encounter.
+
 ## Directed messages: presence and outbox
 
 A whisper to an offline player prints "No player named … is currently playing". Retry directed addon messages only while the recipient seems online, using two core libraries loaded after `core/Comms.lua` in every host.

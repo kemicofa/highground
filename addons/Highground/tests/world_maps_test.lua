@@ -196,12 +196,15 @@ test("tracking data expires during chat lockdown and goes when watching stops", 
   local watch, reported = upvalue(T.Tick, "watch"), upvalue(T.Tick, "reported")
   receive(sim, "1T:Evil-Realm", "CHANNEL")
   receive(sim, "1R:" .. HILLSBRAD .. ":Other-Realm,ROGUE,60,3,4,10,Southshore", "CHANNEL")
-  assert(watch["Evil-Realm"] and reported["Other-Realm"], "a request and a report")
+  receive(sim, "1T:EVIL-realm", "CHANNEL")
+  receive(sim, "1R:" .. HILLSBRAD .. ":OTHER-realm,ROGUE,60,3,4,10,Southshore", "CHANNEL")
+  equal(size(watch), 1, "case variants share one request")
+  equal(size(reported), 1, "case variants share one report")
   sim.chatLockdown = true
   sim:advance(T.REPORT_GAP + 1)
-  equal(reported["Other-Realm"], nil, "reports expire in lockdown")
+  equal(size(reported), 0, "reports expire in lockdown")
   sim:advance(T.ASK_TTL)
-  equal(watch["Evil-Realm"], nil, "requests too")
+  equal(size(watch), 0, "requests too")
   sim.chatLockdown = false
   for i = 1, T.MAX_WATCH + 20 do
     receive(sim, "1R:" .. HILLSBRAD .. ":Name" .. i .. "-Realm,ROGUE,60,3,4,10,", "CHANNEL")

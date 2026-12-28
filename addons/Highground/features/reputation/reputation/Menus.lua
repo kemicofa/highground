@@ -69,21 +69,14 @@ function W.InstallMenus()
       end)
     end
     W.menusInstalled = true
-  elseif UnitPopup_ShowMenu and hooksecurefunc and UIDropDownMenu_CreateInfo and UIDropDownMenu_AddButton then
-    hooksecurefunc("UnitPopup_ShowMenu", function(dropdown, which, unit, name)
-      if not W.ready or UIDROPDOWNMENU_MENU_LEVEL and UIDROPDOWNMENU_MENU_LEVEL ~= 1 then return end
-      local allowed = false
-      for _, tag in ipairs(TAGS) do if which == tag then allowed = true end end
-      if not allowed then return end
-      local target = W.MenuTarget({ unit = unit, name = name or dropdown and dropdown.name,
-        server = dropdown and dropdown.server, guid = dropdown and dropdown.guid })
+  else
+    W.menusInstalled = ns.Api.LegacyUnitMenu(TAGS, function(context)
+      local target = W.ready and W.MenuTarget(context)
       if not target then return end
-      target = W.Copy(target)
-      -- One level only; the report form chooses the organization, or all.
-      local info = UIDropDownMenu_CreateInfo()
-      info.text, info.notCheckable, info.func = ns.Locale:Get("reputation.menus.highground_reputation.9b4583"), true, function() W.OpenReport(target, Default()) end
-      UIDropDownMenu_AddButton(info, 1)
+      local scope = W.Scope()
+      return ns.Locale:Get("reputation.menus.highground_reputation.9b4583"), function()
+        if W.ready and scope == W.Scope() and not U.Restricted() then W.OpenReport(target, Default()) end
+      end
     end)
-    W.menusInstalled = true
   end
 end

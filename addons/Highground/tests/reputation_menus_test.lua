@@ -174,6 +174,10 @@ test("legacy player menus keep separate reputation and bounty entries", function
   s.env.UnitPopup_ShowMenu({}, "PLAYER", "target")
   equal(#s.legacyMenus, 0, "submenus unchanged")
   s.env.UIDROPDOWNMENU_MENU_LEVEL = 1
+  s.inBG = true
+  s.env.UnitPopup_ShowMenu({}, "PLAYER", "target")
+  equal(#s.legacyMenus, 0, "both actions respect restrictions on legacy clients")
+  s.inBG = false
   s.env.UnitPopup_ShowMenu({}, "PLAYER", "target")
   local function entries()
     equal(#s.legacyMenus, 2, "one entry per feature")

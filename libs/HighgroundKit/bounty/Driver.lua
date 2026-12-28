@@ -39,8 +39,8 @@ end
 
 -- Chat and roster entries can have a player name but no unit. If a unit
 -- was supplied, require its own readable identity, never a fallback name.
-local MENUS = { TARGET = true, ENEMY_PLAYER = true, FOCUS = true, PLAYER = true,
-  PARTY = true, RAID_PLAYER = true, FRIEND = true, FRIEND_OFFLINE = true, GUILD = true, CHAT_ROSTER = true }
+local MENUS = { "TARGET", "ENEMY_PLAYER", "FOCUS", "PLAYER", "PARTY", "RAID_PLAYER",
+  "FRIEND", "FRIEND_OFFLINE", "GUILD", "CHAT_ROSTER" }
 local function Available()
   return Core.db and Util.ModuleEnabled("bounties") and not InCombatLockdown() and not Util.Restricted()
 end
@@ -74,7 +74,7 @@ local function MenuAction(context)
 end
 local function HookMenus()
   if Menu and Menu.ModifyMenu then
-    for tag in pairs(MENUS) do
+    for _, tag in ipairs(MENUS) do
       pcall(Menu.ModifyMenu, "MENU_UNIT_" .. tag, function(_, root, context)
         local label, open = MenuAction(context)
         if not open then return end
@@ -82,18 +82,7 @@ local function HookMenus()
         root:CreateButton(label, open)
       end)
     end
-  elseif UnitPopup_ShowMenu and hooksecurefunc and UIDropDownMenu_CreateInfo and UIDropDownMenu_AddButton then
-    hooksecurefunc("UnitPopup_ShowMenu", function(dropdown, which, unit, name)
-      if not MENUS[which] or UIDROPDOWNMENU_MENU_LEVEL and UIDROPDOWNMENU_MENU_LEVEL ~= 1 then return end
-      if not Available() then return end
-      local label, open = MenuAction({ unit = unit, name = name or dropdown and dropdown.name,
-        server = dropdown and dropdown.server, guid = dropdown and dropdown.guid })
-      if not open then return end
-      local info = UIDropDownMenu_CreateInfo()
-      info.text, info.notCheckable, info.func = label, true, open
-      UIDropDownMenu_AddButton(info, 1)
-    end)
-  end
+  else ns.Api.LegacyUnitMenu(MENUS, MenuAction) end
 end
 
 local synced

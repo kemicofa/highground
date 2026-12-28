@@ -66,7 +66,6 @@ Words in capitals are values; `a|b` means a choice. UI links open the relevant s
 | `/hg sizes preview` | Start or stop sample panels for the size you edit. | Preview → `battlegrounds-settings` |
 | `/hg kit` | Print tracked cooldowns for your target or kill target. (Cata) | Show target cooldowns |
 | `/hg exec PCT` | Set the execute health threshold. | Execute threshold → `behavior` |
-| `/hg history` | Review saved PvP results and observed objective timelines. | Open match history (separate window) |
 | `/hg bg test` | Start or stop battleground enemy rows, timers, objectives and flag carrier samples. | Battleground panel preview controls → `battlegrounds-previews` |
 | `/hg bg test stop` | Stop the battleground panel previews. | Stop battleground previews |
 | `/hg bg profiler start` | Record a battleground for analysis: events, timers and what Highground concluded. Stops when you leave. | Start battleground profiler |
@@ -141,6 +140,7 @@ Words in capitals are values; `a|b` means a choice. UI links open the relevant s
 | `/hg cap why` | Explain capture detection for your current target. | Explain capture detection |
 | `/hg cap probe` | Start or stop recording capture diagnostics. (Cata) | Toggle capture recording |
 | `/hg cap clear` | Clear capture diagnostics while preserving learned capture spells. | Clear capture diagnostics |
+| `/hg history` | Review saved PvP results and observed objective timelines. (listed under Arena when only Arena is enabled) | Open match history (separate window) |
 
 ## Arena
 

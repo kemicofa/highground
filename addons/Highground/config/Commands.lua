@@ -26,6 +26,15 @@ function C.Tool(command, description, tool, label, options)
   row.ui.command, row.ui.tool, row.ui.toolArg = nil, tool, row.toolArg
   return row
 end
+-- Both modules record PvP matches. Publish one history command in the
+-- active owner's catalog so dispatch, help and tool links always agree.
+function C.MatchHistory(owner)
+  local arenaOnly = ns.Modules and not ns.Modules.Active("battlegrounds") and ns.Modules.Active("arena")
+  if owner == (arenaOnly and "arena" or "battlegrounds") then
+    return C.Tool("history", "battlegrounds.commands.review_saved_pvp_results_and_observed_objective.8f8151",
+      "history", "highground.toursteps.open_match_history.2cef7d")
+  end
+end
 function C.Register(owner, label, rows, previews)
   local group = ns.Localization.Define({ owner = owner, commands = rows, previews = previews or {} }, { label = label })
   C.groups[#C.groups + 1] = group

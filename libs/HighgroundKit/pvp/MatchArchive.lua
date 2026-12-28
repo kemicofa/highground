@@ -33,15 +33,11 @@ end
 
 -- Without the archive: today's cap on the timelines HighgroundDB keeps.
 local function Fallback()
-  if A.trimmed then return end
-  A.trimmed = true
-  for _, match in ipairs(H.All()) do
-    local events = Waiting(match) and match.events or EMPTY
-    if #events > H.fallbackEvents then
-      local keep = {}
-      for i = #events - H.fallbackEvents + 1, #events do keep[#keep + 1] = events[i] end
-      match.events = keep
-    end
+  local list = H.All()
+  if A.trimmed == list then return end
+  A.trimmed = list
+  for _, match in ipairs(list) do
+    if Waiting(match) then H.CleanEvents(match.events, H.fallbackEvents) end
   end
 end
 
@@ -62,7 +58,7 @@ end
 
 local function Keep(db, key, match)
   local events = match.events
-  if #events > 0 then
+  if next(events) then
     Timelines(db, key, true)[match.id] = { started = tonumber(match.started) or 0, events = events }
   end
   match.events, match.archived = nil, #events
@@ -72,43 +68,55 @@ end
 local function Absorb(db)
   for key, store in pairs(Characters(ns.Core.db) or EMPTY) do
     local list = type(store) == "table" and store.matches
-    for _, match in ipairs(type(list) == "table" and list or EMPTY) do
+    for _, match in ipairs(type(list) == "table" and H.CleanMatches(list) or EMPTY) do
       if Waiting(match) then Keep(db, key, match) end
     end
   end
 end
 
--- Timelines without a summary (deleted, past the history cap, a reset
--- HighgroundDB) and damaged ones go; one under another key moves to its
--- summary's character.
+-- Match IDs are unique only within a character. A pre-GUID character
+-- bucket can be adopted by Scope.Resolve. Move only that character's old
+-- timelines, and never replace a newer timeline under the current key.
 local function Tidy(db)
-  local owners = {}
-  for key, store in pairs(Characters(ns.Core.db) or EMPTY) do
-    local list = type(store) == "table" and store.matches
-    for _, match in ipairs(type(list) == "table" and list or EMPTY) do
-      if type(match) == "table" and type(match.id) == "string" then owners[match.id] = key end
-    end
-  end
   local characters = Characters(db)
   if not characters then return end
-  local moved = {}
+  local keep, summaries = {}, Characters(ns.Core.db) or EMPTY
+  for key, store in pairs(summaries) do
+    local list = type(store) == "table" and store.matches
+    if type(list) == "table" then
+      local ids = {}
+      keep[key] = ids
+      local prefix = type(key) == "string" and key:match("^(.*:)[^:]+$")
+      for _, m in ipairs(list) do
+        ids[m.id] = m
+        local previous = m.scope
+        if previous ~= key and prefix and m.character and previous == prefix .. m.character and not summaries[previous] then
+          local old = Timelines(db, previous)
+          local timeline = old and old[m.id]
+          if type(timeline) == "table" and timeline.started == m.started and type(timeline.events) == "table" then
+            local current = Timelines(db, key, true)
+            if not current[m.id] then current[m.id] = timeline end
+          end
+          m.scope = key
+        end
+      end
+    end
+  end
   for key, store in pairs(characters) do
     local timelines = type(store) == "table" and store.timelines
-    if type(timelines) ~= "table" then
-      characters[key] = nil
-    else
+    local ids = keep[key]
+    if ids and type(timelines) == "table" then
       for id, timeline in pairs(timelines) do
-        local owner = owners[id]
-        if not owner or type(timeline) ~= "table" or type(timeline.events) ~= "table" then
-          timelines[id] = nil
-        elseif owner ~= key then
-          timelines[id], moved[#moved + 1] = nil, { owner, id, timeline }
+        local m = ids[id]
+        if not m or type(timeline) ~= "table" or type(timeline.events) ~= "table" then timelines[id] = nil
+        else
+          timeline.started, m.archived = m.started, #H.CleanEvents(timeline.events)
+          if m.archived == 0 then timelines[id] = nil end
         end
       end
       if next(timelines) == nil then characters[key] = nil end
-    end
+    else characters[key] = nil end
   end
-  for _, entry in ipairs(moved) do Timelines(db, entry[1], true)[entry[2]] = entry[3] end
 end
 
 -- Oldest timelines go first once the archive holds more than LIMIT events.
@@ -154,6 +162,14 @@ function A.Load()
   return db
 end
 
+-- A permanently evicted summary should not consume another character's
+-- share of the archive until the next reload. UI deletion allows undo.
+function A.Discard(match)
+  if not A.db then return end
+  local timelines = Timelines(A.db, ns.Scope.Character())
+  if timelines then timelines[match.id] = nil end
+end
+
 -- A finished match goes straight in while the archive is loaded.
 function A.Finished(match)
   if not (A.db and Waiting(match) and type(match.scope) == "string") then return end
@@ -165,7 +181,7 @@ end
 -- archive outside instances and combat (combat retries when it ends).
 function A.Check()
   A.retry = nil
-  if A.db or A.failed or U.read(IsInInstance) then return end
+  if A.db or U.read(IsInInstance) then return end
   if not A.Available() then Fallback(); return end
   local waiting = 0
   for _, match in ipairs(H.All()) do if Waiting(match) then waiting = waiting + 1 end end
@@ -174,26 +190,17 @@ function A.Check()
   A.Load()
 end
 
--- Removes damaged events in place: saved data can hold anything.
-local function Valid(events)
-  for i = #events, 1, -1 do
-    local event = events[i]
-    if type(event) ~= "table" or type(event.at) ~= "number" or type(event.text) ~= "string" then table.remove(events, i) end
-  end
-  return events
-end
-
 -- A match's events, waiting in HighgroundDB or archived (loads the archive).
 -- nil and "unavailable" (no archive addon) or "removed" (not archived any
 -- more) when they cannot be shown.
 function H.Events(match)
-  if type(match.events) == "table" then return Valid(match.events) end
+  if type(match.events) == "table" then return H.CleanEvents(match.events, A.Available() and H.eventLimit or H.fallbackEvents) end
   if (tonumber(match.archived) or 0) <= 0 then return EMPTY end
   local db = A.Available() and A.Load()
   if not db then return nil, "unavailable" end
   local timelines = Timelines(db, ns.Scope.Character() or "")
   local timeline = timelines and timelines[match.id]
-  if type(timeline) == "table" and type(timeline.events) == "table" then return Valid(timeline.events) end
+  if type(timeline) == "table" and type(timeline.events) == "table" then return H.CleanEvents(timeline.events) end
   return nil, "removed"
 end
 

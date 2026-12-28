@@ -131,7 +131,7 @@ for _, client in ipairs({ "cata", "retail", "forever" }) do
       local button = O.byKey[O.addonPages[entry[1]].settings].openTool
       equal(button:GetText(), translated["tools.open." .. entry[2]] or source, "partial translations fall back")
       assert(button.label:GetStringWidth() <= button:GetWidth() - 20, "longer labels fit at enlarged text")
-      local help = entry[2] == "history" and "Activez Battlegrounds" or translated["tools.window.help"]
+      local help = translated["tools.window.help"]
       assert(tooltip(button):find(help, 1, true), "tooltip uses the selected language and named addon")
       H.Open("module-" .. entry[1])
       for _, action in ipairs(H.BuildModules(entry[1]).actions) do
@@ -178,6 +178,42 @@ for _, client in ipairs({ "cata", "retail", "forever" }) do
     s:assertHealthy()
   end)
 
+  if client ~= "forever" then
+    test(client .. " Arena alone records matches and owns every route to match history", function()
+      local s = make(nil, { battlegrounds = true })
+      local O, H, M = s.ns.Options, s.ns.Hub, s.ns.MatchHistory
+      equal(O.ToolOwner("history"), "arena")
+      s:joinArena(); s:advance(2); s:leave()
+      equal(#M.All(), 1)
+      s:command("history")
+      assert(M.win:IsVisible() and #M.win.items == 1)
+      M.win:Hide()
+      s:command("config history")
+      equal(H.current, "arena-settings")
+      click(O.byKey["arena-settings"].openTool)
+      assert(M.win:IsVisible())
+      M.win:Hide()
+      H.Open("module-arena")
+      local history
+      for _, button in ipairs(H.BuildModules("arena").actions) do
+        if button.tool == "history" then history = button end
+      end
+      click(history); assert(M.win:IsVisible()); M.win:Hide()
+      for _, key in ipairs({ "arena-commands", "tools" }) do
+        H.Open(key)
+        local found = 0
+        for _, item in ipairs(O.byKey[key].commandRows) do
+          if item.definition.command == "history" then
+            found = found + 1
+            click(item.button); assert(M.win:IsVisible()); M.win:Hide()
+          end
+        end
+        equal(found, 1, "one history action in " .. key)
+      end
+      s:assertHealthy()
+    end)
+  end
+
   test(client .. " old workspace sections open their configuration and disabled tools stay closed", function()
     local destinations = { macros = "macros-settings", reputation = "reputation-settings", bountyboard = "bounty",
       journal = "nearby", history = "battlegrounds-settings" }
@@ -187,18 +223,9 @@ for _, client in ipairs({ "cata", "retail", "forever" }) do
       equal(s.ns.Hub.current, destination, "old workspace link resolves to its configuration")
       s:assertHealthy()
     end
-    local s = make(nil, { macros = true, reputation = true, bounties = true, nearby = true, battlegrounds = true })
+    local s = make(nil, { macros = true, reputation = true, bounties = true, nearby = true, battlegrounds = true, arena = true })
     local O, H = s.ns.Options, s.ns.Hub
-    if client ~= "forever" then -- no Arena on Forever
-      H.Open("arena-settings")
-      assert(not O.byKey["arena-settings"].openTool:IsEnabled(), "Arena cannot launch disabled Battlegrounds history")
-      H.Open("module-arena")
-      local history
-      for _, button in ipairs(H.BuildModules("arena").actions) do
-        if button:GetText() == "Open match history" then history = button end
-      end
-      assert(history and not history:IsEnabled(), "Overview respects the tool's owning addon")
-    end
+    assert(not O.ToolAvailable("history"), "both recording modules are unavailable")
     for _, key in ipairs({ "macros", "reputation", "bounties", "nearby" }) do
       s.ns.Hub.Open("module-" .. key)
       for _, button in ipairs(s.ns.Hub.BuildModules(key).actions) do

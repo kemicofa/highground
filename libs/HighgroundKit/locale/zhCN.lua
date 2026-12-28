@@ -3530,6 +3530,7 @@ assert((ns.Locale or HighgroundLocale):Register("zhCN", {
   ["shared.publicclaims.approve_the_claim_before_recording_payment.c35a25"] = "在记录付款之前批准领取申请。",
   ["shared.publicclaims.payment_recorded_manually_no_gold_was_transferred.e23388"] = "付款手动记录。Highground没有转移金币。",
   ["shared.publicstore.shared_bounty_data_needs_a_newer_addon.c4fea4"] = "共享悬赏数据需要更新的插件版本。使用它之前更新 Highground。",
+  ["bounty.recovery.notice"] = "Highground 已将无法读取的悬赏记录单独保存。发布悬赏前，请检查申领记录、付款记录和可用金币。",
   ["shared.publictransport.shared_bounties_off.1a557e"] = "共享悬赏",
   ["shared.publictransport.waiting_for_the_forever_ruleset.d9cc00"] = "等待Forever 的规则集",
   ["shared.publictransport.joining_realm_faction_bounty_channel.49e278"] = "加入王国/派系悬赏通道",

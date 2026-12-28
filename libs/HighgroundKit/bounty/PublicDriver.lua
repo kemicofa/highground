@@ -7,8 +7,7 @@ end
 
 U.Events({
   PLAYER_LOGIN = function()
-    P.Init()
-    B.Scope.Check()
+    B.Scope.Start()
     B.Gold.Record()
     P.quietUntil = GetTime() + 12
     P.Prune()

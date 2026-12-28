@@ -3530,6 +3530,7 @@ assert(ns.Locale:Register("enUS", {
   ["shared.publicclaims.approve_the_claim_before_recording_payment.c35a25"] = "Approve the claim before recording payment.",
   ["shared.publicclaims.payment_recorded_manually_no_gold_was_transferred.e23388"] = "Payment recorded manually. No gold was transferred by Highground.",
   ["shared.publicstore.shared_bounty_data_needs_a_newer_addon.c4fea4"] = "Shared bounty data needs a newer addon version. Update Highground before using it.",
+  ["bounty.recovery.notice"] = "Highground set aside unreadable bounty records. Check Claims & payments and your available gold before posting.",
   ["shared.publictransport.shared_bounties_off.1a557e"] = "Shared bounties off",
   ["shared.publictransport.waiting_for_the_forever_ruleset.d9cc00"] = "Waiting for the Forever ruleset",
   ["shared.publictransport.joining_realm_faction_bounty_channel.49e278"] = "Joining realm/faction bounty channel",

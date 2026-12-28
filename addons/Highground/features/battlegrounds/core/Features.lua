@@ -9,6 +9,7 @@ local EFFECTS = {
   compact = function(on) if ns.SetCompact then ns.SetCompact(on) end end,
   minimap = function() if ns.MinimapButton then ns.MinimapButton.Apply() end end,
   killorder = function() Core.ApplyKillOrder() end,
+  nearby = function() if ns.Nearby then ns.Nearby.Update() end end,
   quickCalls = function() if ns.QuickCalls then ns.QuickCalls.Update() end end,
   sniperSkull = function() if Core.RefreshScopes then Core.RefreshScopes() end end,
 }

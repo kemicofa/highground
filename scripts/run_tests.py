@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass, replace
+import math
 from pathlib import Path
 import shutil
 import signal
@@ -111,7 +112,7 @@ def run_suites(suites: list[Suite], jobs: int, timeout: float | None = None,
                 if process in expired:
                     print(f"Stopped after {timeout:g}s (--timeout).")
                 sys.stdout.flush()
-                if process.returncode:
+                if status != "PASS":
                     lines = [f"stopped after {timeout:g}s"] if process in expired else failure_lines(text)
                     failed.append((suite.name, lines))
     finally:
@@ -151,12 +152,21 @@ def run_with_coverage(suites: list[Suite], jobs: int, directory: Path, root: Pat
     directory = directory.absolute()
     hits, history = directory / "hits", directory / "timings.json"
     try:
-        previous = json.loads(history.read_text())
-    except (OSError, ValueError):
-        previous = {}
-    shutil.rmtree(hits, ignore_errors=True)
-    hits.mkdir(parents=True)
+        cached = json.loads(history.read_text())
+    except (OSError, ValueError, RecursionError):
+        cached = {}
+    # A previous run's schedule is only a hint. Keep usable entries when the
+    # cache is damaged, including zero durations but not booleans or infinities.
+    if not isinstance(cached, dict):
+        cached = {}
+    previous = {name: value for name, value in cached.items()
+                if type(value) in (int, float) and 0 <= value <= sys.float_info.max}
+    hits.mkdir(parents=True, exist_ok=True)
     outputs = [(hits / f"{index:04d}.tsv", suite.directory) for index, suite in enumerate(suites)]
+    # Failed workers may leave no output. Never merge stale data or remove
+    # unrelated files under a caller-supplied coverage directory.
+    for out, _ in outputs:
+        out.unlink(missing_ok=True)
     wrapped = [replace(suite, command=lua_coverage.command(suite.command, out))
                for suite, (out, _) in zip(suites, outputs)]
     wrapped.sort(key=lambda suite: -previous.get(suite.name, float("inf")))
@@ -172,8 +182,8 @@ def seconds(value: str) -> float:
         number = float(value)
     except ValueError:
         raise argparse.ArgumentTypeError("timeout must be a number of seconds") from None
-    if number < 0:
-        raise argparse.ArgumentTypeError("timeout must not be negative")
+    if not math.isfinite(number) or number < 0:
+        raise argparse.ArgumentTypeError("timeout must be finite and nonnegative")
     return number
 
 

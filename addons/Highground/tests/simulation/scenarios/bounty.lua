@@ -189,11 +189,16 @@ test("guild entries and kill reports check posters, versions and clocks", functi
   equal(#guildSent(sim, "^1:L,Thief%-Other,%d+,Rando%-Realm,paid,") - before, 1,
     "a sync replays a manual report's payment to a hunter who missed it")
 
+  guildMessage(sim, "1:A,Scout-Other,40,Member-Realm," .. now .. ",A,Officer-Realm,", "Officer-Realm")
+  local declined = assert(L.Record(entry("Scout-Other"), "Rando-Realm"))
+  assert(L.Change(declined, "rejected"))
   Bounty.Public.MAX_CLAIMS = #L.All()
   guildMessage(sim, "1:A,Raider-Other,40,Member-Realm," .. now .. ",A,Officer-Realm,", "Officer-Realm")
   assert(Bounty.Claim("Raider-Other", true, nil, nil, true), "a full ledger makes room")
   local function claims(name) local n = 0; for _, c in ipairs(L.All()) do if c.name == name then n = n + 1 end end; return n end
-  equal(claims("Thief-Other"), 0, "from its oldest settled claim")
+  equal(claims("Thief-Other"), 1, "a live reward still needs its paid kill")
+  equal(L.Progress(entry("Thief-Other")), 1, "discarding history cannot reopen the reward")
+  equal(claims("Scout-Other"), 0, "the oldest eligible settled claim leaves instead")
   equal(claims("Raider-Other"), 1, "for the new report")
   sim.now = sim.now + 120 * 86400
   Bounty.Public.Prune()

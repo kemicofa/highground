@@ -81,12 +81,12 @@ end
 
 function G.OtherHolds()
   if not G.Enabled() then return 0 end
-  local total, current = 0, G.Identity()
+  local total, current, now = 0, G.Identity(), P.Now()
   for id, row in pairs(Characters()) do
     if id ~= current and Valid(row) and type(row.obligations) == "table" then
       for _, hold in pairs(row.obligations) do
-        if type(hold) == "table" and P.Integer(hold.copper, 0, MAX_MONEY)
-          and P.Integer(hold.expiresAt, 0, 100000000000) and (hold.expiresAt == 0 or hold.expiresAt >= P.Now()) then
+        if type(hold) == "table" and P.Integer(hold.copper, 0, B.MAX_GOLD * B.Terms.MAX_KILLS * 10000)
+          and P.Integer(hold.expiresAt, 0, 100000000000) and (hold.expiresAt == 0 or hold.expiresAt > now) then
           total = total + hold.copper
         end
       end
@@ -102,20 +102,21 @@ function G.Offers()
   local scope = B.Scope.Key()
   local prefix = ns.Caps.rulesetRealms and (scope .. ":")
     or ((ns.GAME or ns.CLIENT) .. ":" .. (ns.Core.myRealm or "") .. ":")
-  local active = P.Data()
+  local active, enabled = P.Data(), G.Enabled()
   for key, data in pairs(P.db and P.db.scopes or {}) do
     local matches = type(key) == "string" and key:sub(1, #prefix) == prefix
     if type(data) == "table" then
       for id, p in pairs(data.offers or {}) do
-        if P.Mine(p) and not seen[id] and (G.Enabled() and (p.walletScope and p.walletScope == scope or not p.walletScope and matches)
-          or not G.Enabled() and data == active and P.CanManage(p)) then
-          seen[id] = true
-          out[#out + 1] = { offer = p, data = data }
+        if P.Mine(p) and not seen[id] and (enabled and (p.walletScope and p.walletScope == scope or not p.walletScope and matches)
+          or not enabled and data == active and P.CanManage(p)) then
+          local item = { offer = p, data = data }
+          seen[id] = item
+          out[#out + 1] = item
         end
       end
     end
   end
-  return out
+  return out, seen
 end
 
 function G.Format(copper, tooltip)

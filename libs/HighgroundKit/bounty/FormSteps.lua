@@ -27,7 +27,7 @@ function F.ValidateStep(w, step)
   end
   local terms, err = B.Terms.Validate(tonumber(w.kills:GetText()) or 0, B.TermsEditor.Read(w).killMethods)
   if not terms then w.customize = true; return err, w.kills end
-  -- Saving cuts a longer note at a byte, not a letter: block it instead.
+  -- Keep the whole note or let the author shorten it before saving.
   local note = B.Clean(w.note:GetText())
   if #note > B.NOTE_MAX then
     return ns.Locale:Format("bounty.form.note_too_long", { max = B.NOTE_MAX, used = #note }), w.note
@@ -38,8 +38,7 @@ function F.ValidateStep(w, step)
       return ns.Locale:Get("shared.formsteps.not_enough_sample_gold_change_the_reward.790c8d"), w.gold
     end
   else
-    local own = P.Own(name)
-    local warning = P.FundingWarning(gold * terms.killsRequired, own and own.id, B.GuildSource(name))
+    local warning = P.FundingWarning(F.Budget(w, name, gold, terms.killsRequired))
     if warning and B.Gold.Required() then return warning, w.gold end
   end
 end
@@ -96,7 +95,8 @@ local function ReviewDetails(w, width, terms, gold, count)
     or guild and ns.Locale:Get("shared.formsteps.members_of_your_organization.78701f") or ns.Locale:Get("shared.formsteps.private_tracking_and_alerts.564083"))
   p.metrics[1].value:SetText(tostring(count))
   p.metrics[2].value:SetText(w.duration:GetText()); p.metrics[2]:SetShown(shared)
-  p.metrics[3].value:SetText(ns.Util.Gold(gold * count))
+  local budget = F.Budget(w, F.Name(w), gold, count)
+  p.metrics[3].value:SetText(ns.Util.Gold(budget))
   local methods = B.Terms.Methods(terms)
   p.conditions:SetText(methods ~= "" and (ns.Locale:Format("shared.formsteps.preferred_finish_methods.ff9209", { methods = methods })) or ns.Locale:Get("shared.claimview.any_finish.36e00e"))
   local function Place(text, x, y, span)

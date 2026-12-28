@@ -50,13 +50,23 @@ function Form.Name(w)
   return text
 end
 
+function Form.Budget(w, name, gold, count)
+  if w.preview then return gold * count end
+  if w.formMode == "public" then
+    local own, guild, _, completed = P.PostingSource(name)
+    return gold * math.max(0, count - completed), own and own.id, guild
+  end
+  local shared = w.formMode == "guild" and P.Own(name)
+  return gold * math.max(0, count - (shared and shared.killsPaid or 0)), shared and shared.id
+end
+
 function Form.Funding(w)
   if w.preview then return B.Preview.Funding(w) end
   local name, gold = Form.Name(w), B.Terms.Gold(w.gold:GetText()) or 0
   local count = math.max(1, tonumber(w.kills and w.kills:GetText()) or 1)
-  if w.killBudget then w.killBudget:SetText(ns.Locale:Format("shared.form.value1_per_approved_kill_up_to_value3.2411d3", { value1 = ns.Util.Gold(gold), value3 = ns.Util.Gold(gold * count) })) end
-  local own, guild = P.Own(name), B.GuildSource(name)
-  local warning, available = P.FundingWarning(gold * count, own and own.id, guild)
+  local budget, skip, guild = Form.Budget(w, name, gold, count)
+  if w.killBudget then w.killBudget:SetText(ns.Locale:Format("shared.form.value1_per_approved_kill_up_to_value3.2411d3", { value1 = ns.Util.Gold(gold), value3 = ns.Util.Gold(budget) })) end
+  local warning, available = P.FundingWarning(budget, skip, guild)
   w.goldSummary:SetText(ns.Locale:Format("shared.form.value1_value3_available_value5.16f996", { value1 = (B.Gold.Enabled() and ns.Locale:Get("shared.form.account_gold.d091f7") or ns.Locale:Get("shared.form.character_gold.929e3b")), value3 = B.Scope.Label(), value5 = B.Gold.Format(available) }))
   w.goldWarning:SetText(warning and (warning .. (B.Gold.Required() and ns.Locale:Get("shared.form.add_gold_or_turn_off_require_enough.093433")
     or ns.Locale:Get("shared.form.you_can_still_create_this_bounty.734203"))) or "")

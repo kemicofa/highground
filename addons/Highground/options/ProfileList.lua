@@ -16,11 +16,11 @@ local function Valid(addon) for _, key in ipairs(Parts.ADDONS) do if key == addo
 -- scale and widths, compact) that each addon's own values derive from:
 -- derive them before taking one addon's part.
 local function Normalized(snap)
-  local setup = type(snap.setup) == "table" and snap.setup
-  if not setup then return snap end
+  local prepared = P.Prepare(snap)
+  if not prepared then return end
+  if not prepared.setup then return snap end
   local copy = ns.Saved.Copy(snap)
-  local prepared = P.PrepareSetup(ns.Saved.Copy(setup))
-  if prepared then copy.setup.style = prepared.style end
+  copy.setup.style = prepared.setup.style
   return copy
 end
 
@@ -28,13 +28,18 @@ end
 local function Data(source, addon)
   if source.character then
     local entry = CS.Entry(source.character)
-    return entry and entry.addons[addon]
+    local part = entry and entry.addons[addon]
+    return type(part) == "table" and part or nil
   end
   local item = Imports()[source.import]
   if type(item) ~= "table" then return end
-  if type(item.addons) == "table" then return item.addons[addon] end
+  if type(item.addons) == "table" then
+    local part = item.addons[addon]
+    return type(part) == "table" and part or nil
+  end
   if type(item.snap) ~= "table" then return end
   local snap = Normalized(item.snap)
+  if not snap then return end
   if addon ~= "battlegrounds" then return Parts.Filter(snap, addon) end
   local sizes = {}
   for _, scope in ipairs(CS.SCOPES) do sizes[scope] = Parts.Filter(snap, addon) end
@@ -47,12 +52,12 @@ function CS.Profiles(addon)
   local own, list = CS.Key(), {}
   for key, entry in pairs(type(Core.db.characters) == "table" and Core.db.characters or {}) do
     if key ~= own and type(entry) == "table" and type(entry.name) == "string" and Data({ character = key }, addon) then
-      list[#list + 1] = { source = { character = key }, name = entry.name, class = entry.class, kind = "character" }
+      list[#list + 1] = { source = { character = key }, record = entry, name = entry.name, class = entry.class, kind = "character" }
     end
   end
   for i, item in ipairs(Imports()) do
     if type(item) == "table" and type(item.name) == "string" and Data({ import = i }, addon) then
-      list[#list + 1] = { source = { import = i }, name = item.name, kind = "import", received = item.received }
+      list[#list + 1] = { source = { import = i }, record = item, name = item.name, kind = "import", received = item.received }
     end
   end
   table.sort(list, function(a, b)
@@ -65,6 +70,23 @@ end
 
 local function Fail(key) return false, L:Get(key) end
 
+-- Older exports may omit a size. Only a valid 10v10 snapshot can fill
+-- those gaps. Check every size before changing settings or ending previews.
+local function Check(snap, flavor)
+  if type(snap) ~= "table" then return false end
+  if flavor then snap.flavor = flavor end -- newly decoded imports only
+  return P.Prepare(snap) ~= nil
+end
+
+local function ValidData(addon, data, flavor)
+  if addon ~= "battlegrounds" then return Check(data, flavor) end
+  if type(data) ~= "table" or type(data.bg10) ~= "table" then return false end
+  for key, snap in pairs(data) do
+    if not CS.SCOPE_SET[key] or not Check(snap, flavor) then return false end
+  end
+  return true
+end
+
 -- Replace this character's settings for addon with a profile's.
 function CS.Copy(source, addon)
   if not Valid(addon) then return Fail("profiles.list.unknown_addon") end
@@ -72,13 +94,10 @@ function CS.Copy(source, addon)
   if source.character == CS.Key() then return Fail("profiles.list.same") end
   local data = Data(source, addon)
   if type(data) ~= "table" then return Fail("profiles.list.missing") end
+  if not ValidData(addon, data) then return Fail("profiles.list.invalid") end
   -- Panels unlocked for a preview or placement relock first.
   CS.StopPreview()
   if ns.Setup and ns.Setup.placement then ns.Setup.EndPlacement(false) end
-  -- Nothing is stored unless every part validates (older saved profiles).
-  for _, snap in pairs(addon == "battlegrounds" and data or { data }) do
-    if type(snap) ~= "table" or not P.Prepare(snap) then return Fail("profiles.list.invalid") end
-  end
   CS.Save()
   local entry = CS.Entry(nil, true)
   if addon == "battlegrounds" then
@@ -115,17 +134,12 @@ function CS.Export(addon)
   if not Valid(addon) then return nil end
   CS.Save()
   local data = CS.Entry(nil, true).addons[addon]
-  if type(data) ~= "table" then return nil end
+  if not ValidData(addon, data) then return nil end
+  local ok, packed = pcall(Codec.Pack, data)
+  if not ok or #packed > 131072 then return nil end
   local name = P.CleanName(CS.Name()) or "?"
   return Codec.Encode64(table.concat({ "WB2", "n=" .. name, "f=" .. ns.CLIENT, "a=" .. addon,
-    "x=" .. Codec.Encode64(Codec.Pack(data)) }, ";"))
-end
-
--- Every snapshot of an import must validate before anything is kept.
-local function Check(snap, flavor)
-  if type(snap) ~= "table" then return false end
-  snap.flavor = flavor
-  return P.Prepare(snap) ~= nil
+    "x=" .. Codec.Encode64(packed) }, ";"))
 end
 
 function CS.Parse(text)
@@ -137,14 +151,9 @@ function CS.Parse(text)
     local raw = fields.x and Codec.Decode64(fields.x)
     local data = raw and Codec.Unpack(raw)
     local addon, flavor = fields.a, fields.f
-    if not (Valid(addon) and type(data) == "table" and (flavor == "cata" or flavor == "retail")) then
+    if not (Valid(addon) and (flavor == "cata" or flavor == "retail") and ValidData(addon, data, flavor)) then
       return nil, L:Get("profiles.list.invalid")
     end
-    if addon == "battlegrounds" then
-      for key, snap in pairs(data) do
-        if not CS.SCOPE_SET[key] or not Check(snap, flavor) then return nil, L:Get("profiles.list.invalid") end
-      end
-    elseif not Check(data, flavor) then return nil, L:Get("profiles.list.invalid") end
     return { name = P.CleanName(fields.n), addons = { [addon] = data }, addon = addon }
   end
   local snap, err = P.ParseString(text)
@@ -155,7 +164,9 @@ end
 
 local function Unique(name)
   local taken = {}
-  for _, item in ipairs(Imports()) do if type(item) == "table" then taken[item.name] = true end end
+  for _, item in ipairs(Imports()) do
+    if type(item) == "table" and type(item.name) == "string" then taken[item.name] = true end
+  end
   if not taken[name] then return name end
   local n = 2
   while taken[name .. " (" .. n .. ")"] do n = n + 1 end

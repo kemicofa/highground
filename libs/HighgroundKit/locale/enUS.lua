@@ -1231,7 +1231,7 @@ assert(ns.Locale:Register("enUS", {
   ["highground.profilesharing.chat_sharing_is_unavailable_use_export_to.2cef83"] = "Chat sharing is unavailable. Use Export to copy this profile.",
   ["highground.profilesharing.your_character_name_is_not_available_yet.7536f7"] = "Your character name is not available yet.",
   ["highground.profilesharing.give_the_profile_a_name_without_line.1a98ba"] = "Give the profile a name without line breaks before sharing.",
-  ["highground.profilesharing.this_saved_profile_could_not_be_shared.7a864f"] = "This saved profile could not be shared. Save your current setup as a new profile.",
+  ["highground.profilesharing.this_saved_profile_could_not_be_shared.7a864f"] = "This profile cannot be shared. Check the saved settings for this addon.",
   ["highground.profilesharing.this_profile_is_too_large_for_chat.7bb31c"] = "This profile is too large for chat sharing. Use Export to copy it.",
   ["highground.profilesharing.eight_profiles_are_already_shared_wait_for.27ac59"] = "Eight profiles are already shared. Wait for a link to expire, or use Export.",
   ["highground.profilesharing.these_profile_details_are_too_long_for.8c88f6"] = "These profile details are too long for chat. Use Export instead.",

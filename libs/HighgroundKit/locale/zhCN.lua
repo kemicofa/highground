@@ -1231,7 +1231,7 @@ assert((ns.Locale or HighgroundLocale):Register("zhCN", {
   ["highground.profilesharing.chat_sharing_is_unavailable_use_export_to.2cef83"] = "聊天共享不可用。使用导出 复制此配置文件。",
   ["highground.profilesharing.your_character_name_is_not_available_yet.7536f7"] = "你的角色名称尚不可用。",
   ["highground.profilesharing.give_the_profile_a_name_without_line.1a98ba"] = "在共享之前，给配置文件一个不含换行符的名称。",
-  ["highground.profilesharing.this_saved_profile_could_not_be_shared.7a864f"] = "此保存的配置文件无法共享。将当前设置保存为新配置文件。",
+  ["highground.profilesharing.this_saved_profile_could_not_be_shared.7a864f"] = "无法分享此配置。请检查此插件已保存的设置。",
   ["highground.profilesharing.this_profile_is_too_large_for_chat.7bb31c"] = "此配置文件太大，无法进行聊天共享。使用导出 复制它。",
   ["highground.profilesharing.eight_profiles_are_already_shared_wait_for.27ac59"] = "已共享八个配置文件。请等待某个链接过期，或使用导出。",
   ["highground.profilesharing.these_profile_details_are_too_long_for.8c88f6"] = "这些配置文件详细信息对于聊天来说太长。相反，请使用导出。",

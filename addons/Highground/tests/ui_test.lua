@@ -78,6 +78,7 @@ local function client(saved)
     setfenv(assert(loadfile(path)), env)("Highground", ns)
   end
   ns.Options.Register = noop
+  setfenv(assert(loadfile("libs/ui/kit/Dialog.lua")), env)("Highground", ns)
   for _, path in ipairs({ "features/battlegrounds/core/ScoreSettings.lua", "features/battlegrounds/core/Settings.lua", "features/battlegrounds/ui/Scale.lua", "options/AddonPages.lua", "options/General.lua", "features/battlegrounds/core/Migrations.lua", "features/battlegrounds/core/Events.lua" }) do
     setfenv(assert(loadfile(path)), env)("Highground", ns)
   end

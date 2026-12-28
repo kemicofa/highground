@@ -62,7 +62,8 @@ local function EnemyTip(tt, item)
   if area then
     Line(tt, ns.Locale:Format("battlegrounds.layer.area_it_area.95e7a3", { it_area = area }), "info")
   end
-  Line(tt, item.fresh and (ns.Locale:Format("battlegrounds.layer.seen_now_by_it_by.123594", { it_by = by })) or ns.Locale:Format("battlegrounds.layer.last_seen_age_s_ago_by_it.37eade", { age = string.format("%d", age), it_by = string.format("%s", by) }),
+  local observer = by == "flag" and ns.Locale:Get("battlegrounds.map.flag") or by
+  Line(tt, item.fresh and (ns.Locale:Format("battlegrounds.layer.seen_now_by_it_by.123594", { it_by = observer })) or ns.Locale:Format("battlegrounds.layer.last_seen_age_s_ago_by_it.37eade", { age = string.format("%d", age), it_by = string.format("%s", observer) }),
     "textMuted")
   if by == "flag" then
     Line(tt, ns.Locale:Get("battlegrounds.layer.carrying_your_flag_exact_position.367e80"), "gold")

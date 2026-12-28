@@ -9,6 +9,7 @@ local Intel = ns.Intel
 local FLAG_FILES = { [137200] = "A", [137218] = "H" }
 
 function Intel.FlagTeam(tex)
+  if not Intel.plain(tex) then return end
   if FLAG_FILES[tex] then return FLAG_FILES[tex] end
   if type(tex) == "string" then
     if tex:find("Alliance") then
@@ -77,7 +78,7 @@ function Intel.ScanFlags(mapID, now)
   if Intel.ICarryFlag() then
     local flags, pick = Intel.Flags(mapID), nil
     for _, f in ipairs(flags) do
-      if f.team ~= Intel.MyTeam() then
+      if f.team and f.team ~= Intel.MyTeam() then
         pick = pick and "many" or f
       end
     end

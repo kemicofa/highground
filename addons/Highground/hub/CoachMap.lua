@@ -17,7 +17,7 @@ local function Samples(mapID)
   local data = { mapID = mapID, now = GetTime(), enemies = {}, intel = {} }
   for _, sample in ipairs({
     { "fresh", "Vexa", "ROGUE", 0.50, 0.44, 0, ns.Locale:Get("highground.coachmap.a_teammate.aa3d91"), "coords" },
-    { "healer", "Lunara", "PRIEST", 0.57, 0.49, 0, "you", "coords" },
+    { "healer", "Lunara", "PRIEST", 0.57, 0.49, 0, ns.Locale:Get("tracking.journal.you"), "coords" },
     { "old", "Ashveil", "MAGE", 0.39, 0.66, 36, ns.Locale:Get("highground.coachmap.a_teammate.aa3d91"), "coords" },
     { "rough", "Ironclaw", "WARRIOR", 0.50, 0.15, 12, ns.Locale:Get("highground.coachmap.a_teammate.aa3d91"), "area", ns.Locale:Get("highground.coachmap.silverwing_hold.e68140") },
     { "south", "Thorn", "HUNTER", 0.53, 0.85, 0, ns.Locale:Get("highground.coachmap.a_teammate.aa3d91"), "coords" },

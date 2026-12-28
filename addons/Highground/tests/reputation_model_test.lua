@@ -227,4 +227,17 @@ test("two copies of the same revision cannot acknowledge different report notes"
   s:assertHealthy()
 end)
 
+test("a damaged author counter cannot block the next decision after reload", function()
+  local s = F.new("Owner")
+  local W, c = F.W(s), F.community(s)
+  local first = assert(W.Decide(c, F.target(s), "ban", { toxic = true }, "Reason"))
+  c.sequences[W.Me()] = "old"
+  local again = F.new("Owner", { database = W.Copy(W.db), native = s.native })
+  local A = F.W(again)
+  local nextOp = assert(A.Decide(A.Get(c.id), F.target(again), "revoke", {}, "Corrected"))
+  equal(nextOp.sequence, first.sequence + 1, "resume from accepted history")
+  assert(not A.Match(F.target(again)), "the new decision takes effect")
+  again:assertHealthy()
+end)
+
 t.finish("Reputation model: " .. t.tests .. " scenarios")

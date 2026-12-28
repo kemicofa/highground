@@ -33,7 +33,25 @@ function W.ID(s) return W.String(s, 80) and not s:find("[^%w%.%-]") end
 function W.OrganizationID(s) return W.String(s, 512) and (s:match("^club:%d+$") or s:match("^guild:.+@.+$")) ~= nil end
 function W.Now() return U.read(GetServerTime) or time() end
 W.Scope = ns.Scope.Social
-function W.NewID() W.db.sequence = W.db.sequence + 1; return W.db.id .. "." .. W.db.sequence end
+local MAX_COUNTER = 1000000000
+local function NewPrefix()
+  local hash, seed = 5381, U.read(UnitGUID, "player") or W.Me() or "reputation"
+  for i = 1, #seed do hash = (hash * 33 + seed:byte(i)) % 2147483647 end
+  return string.format("%08x%08x%08x", W.Now(), hash, math.random(0, 2147483646))
+end
+
+-- Keep the account that owns historical votes. Only the prefix of new
+-- transfer and report IDs changes when the wire counter is exhausted.
+function W.NewID()
+  local db = W.db
+  if db.sequence >= MAX_COUNTER then
+    local prefix = NewPrefix()
+    if prefix == (db.series or db.id) then prefix = prefix .. ".next" end
+    db.series, db.sequence = prefix, 0
+  end
+  db.sequence = db.sequence + 1
+  return (db.series or db.id) .. "." .. db.sequence
+end
 function W.Say(text) return U.Say(ns.Locale:Format("reputation.state.reputation_value2.ea4a4f", { value2 = tostring(text) })) end
 function W.Listen(fn) W.listeners[#W.listeners + 1] = fn end
 function W.Changed(c)
@@ -70,6 +88,103 @@ function W.Status(c)
   return state.message
 end
 
+-- These records can be copied into a snapshot later. Drop unrelated fields
+-- (including malformed nested data) before making any recursive copies.
+local TARGET = { name = true, key = true, guid = true, scope = true }
+local OPERATION = { id = true, by = true, sequence = true, clock = true, at = true, target = true,
+  kind = true, categories = true, note = true, clears = true, reviewed = true }
+local REPORT = { id = true, account = true, by = true, target = true, categories = true,
+  note = true, revision = true, at = true, delivery = true }
+
+local function Trim(record, fields)
+  for key in pairs(record) do if not fields[key] then record[key] = nil end end
+end
+
+local function Counters(values)
+  if type(values) ~= "table" then return {} end
+  for author, n in pairs(values) do
+    if not W.String(author, 200) or not W.Int(n, 1, MAX_COUNTER) then values[author] = nil end
+  end
+  return values
+end
+
+-- Recover an unambiguous misplaced row only when no valid row already
+-- occupies its ID. Defer insertions until iteration over the table ends.
+local function Index(c, records, fields)
+  if type(records) ~= "table" then return {} end
+  local moved
+  for key, row in pairs(records) do
+    local valid
+    if fields == OPERATION then valid = W.ValidOperation(c, row) and not W.ClockAhead(row)
+    else valid = W.ValidReport(row) end
+    if not valid then records[key] = nil
+    else
+      Trim(row, fields); Trim(row.target, TARGET)
+      if fields == OPERATION and row.kind ~= "ban" then
+        local tags = row.categories
+        if type(tags) ~= "table" or next(tags) and not W.Categories(tags) then row.categories = {} end
+      end
+      if key ~= row.id then
+        moved = moved or {}
+        if moved[row.id] == nil then moved[row.id] = row else moved[row.id] = false end
+        records[key] = nil
+      end
+    end
+  end
+  if moved then
+    for id, row in pairs(moved) do if row and not records[id] then records[id] = row end end
+  end
+  return records
+end
+
+local function ReserveID(db, id)
+  local prefix, suffix = id:match("^(.+)%.(%d+)$")
+  local n = tonumber(suffix)
+  if prefix == (db.series or db.id) and W.Int(n, 1, MAX_COUNTER) then
+    db.sequence = math.max(db.sequence, n)
+  end
+end
+
+local function RestoreDeliveries(scope)
+  local db, missing = W.db, {}
+  for id, pending in pairs(db.pending) do
+    local copy = type(pending) == "table" and pending.report
+    local target = type(copy) == "table" and copy.target
+    if not W.ID(id) or type(target) ~= "table" or not W.OrganizationID(pending.community)
+      or type(target.scope) ~= "string" or id ~= copy.id or copy.account ~= db.id then
+      db.pending[id] = nil
+    elseif target.scope == scope then
+      local c = W.communities[pending.community]
+      local saved = c and c.reports[id]
+      -- Older queues had no delivery label. Only a matching copy proves
+      -- that the author intended to send this exact report.
+      if saved and saved.account == db.id and (saved.delivery == "queued"
+        or saved.delivery == nil and W.ValidReport(copy) and W.SameReport(saved, copy)) then
+        saved.delivery = "queued"
+        db.pending[id] = { community = c.id, report = W.ReportWire(saved) }
+      else db.pending[id] = nil end
+    else
+      -- A pending report from another realmset shares the account's ID space.
+      ReserveID(db, id)
+    end
+  end
+  for _, c in pairs(W.communities) do
+    for id, r in pairs(c.reports) do
+      if r.account == db.id then
+        ReserveID(db, id)
+        if r.delivery == "queued" and not db.pending[id] then
+          -- A lost queue entry can be restored from an explicit queued label.
+          -- If two organizations claim the same ID, never guess the recipient.
+          if missing[id] == nil then missing[id] = c else missing[id] = false end
+        elseif r.delivery ~= "received" and r.delivery ~= "queued" then r.delivery = nil end
+      else r.delivery = nil end
+    end
+  end
+  for id, c in pairs(missing) do
+    if c then db.pending[id] = { community = c.id, report = W.ReportWire(c.reports[id]) } end
+  end
+end
+
 function W.LoadScope()
   local scope = W.Scope()
   W.db.scopes[scope] = type(W.db.scopes[scope]) == "table" and W.db.scopes[scope] or {}
@@ -78,13 +193,12 @@ function W.LoadScope()
     if not W.OrganizationID(id) or type(c) ~= "table" or c.id ~= id or c.scope ~= scope then
       W.communities[id] = nil
     else
-      c.operations = type(c.operations) == "table" and c.operations or {}
-      c.reports = type(c.reports) == "table" and c.reports or {}
-      c.sequences = type(c.sequences) == "table" and c.sequences or {}
-      c.floors = type(c.floors) == "table" and c.floors or {}
-      for author, n in pairs(c.floors) do
-        if not W.String(author, 200) or not W.Int(n, 1, 1000000000) then c.floors[author] = nil end
-      end
+      c.operations = Index(c, c.operations, OPERATION)
+      c.reports = Index(c, c.reports, REPORT)
+      c.sequences, c.floors = Counters(c.sequences), Counters(c.floors)
+      if not W.Int(c.nextAuthority, 0, W.MAX_MEMBERS) then c.nextAuthority = nil end
+      if not W.Int(c.lastSync, 1, 4102444800) then c.lastSync = nil end
+      c.synced = c.synced == true
       -- A completed legacy snapshot (or local moderator activation) already
       -- established enablement. A member's old opt-in alone did not.
       c.activated = c.activated == true or c.synced == true
@@ -92,13 +206,12 @@ function W.LoadScope()
       -- the clock from what is left. It also made decisions too large for
       -- any packet; nobody else can hold those, so they are trimmed here.
       c.clock = 0
-      for key, op in pairs(c.operations) do
-        if not W.ValidOperation(c, op) or W.ClockAhead(op) then c.operations[key] = nil
-        else c.clock = math.max(c.clock, W.FitOperation(op, W.MAX_PACKET).clock) end
+      for _, op in pairs(c.operations) do
+        c.clock = math.max(c.clock, W.FitOperation(op, W.MAX_PACKET).clock)
       end
-      for key, report in pairs(c.reports) do if not W.ValidReport(report) then c.reports[key] = nil end end
     end
   end
+  RestoreDeliveries(scope)
 end
 
 function W.Init()
@@ -110,22 +223,19 @@ function W.Init()
   end
   db = type(db) == "table" and db or {}
   db.version = W.VERSION
-  if not W.ID(db.id) then
-    local hash, seed = 5381, U.read(UnitGUID, "player") or W.Me() or "reputation"
-    for i = 1, #seed do hash = (hash * 33 + seed:byte(i)) % 2147483647 end
-    db.id = string.format("%08x%08x%08x", W.Now(), hash, math.random(0, 2147483646))
-  end
-  db.sequence = W.Int(db.sequence, 0, 1000000000) and db.sequence or 0
+  if not W.ID(db.id) then db.id, db.series = NewPrefix(), nil end
+  -- W.ID allows 80 bytes, including a dot and up to ten decimal digits.
+  if not W.ID(db.series) or #db.series > 69 then db.series = #db.id > 69 and NewPrefix() or nil end
+  db.sequence = W.Int(db.sequence, 0, MAX_COUNTER) and db.sequence or 0
   for _, field in ipairs({ "scopes", "settings", "replies", "pending", "sends" }) do
     db[field] = type(db[field]) == "table" and db[field] or {}
   end
+  if not W.OrganizationID(db.selected) then db.selected = nil end
+  -- Missing preferences use the defaults. An unreadable reply toggle must
+  -- not silently opt the character into auto-replies.
+  if db.settings.reply ~= nil and type(db.settings.reply) ~= "boolean" then db.settings.reply = false end
   W.db, _G.HighgroundReputationNetworkDB, W.ready = db, db, true
   W.LoadScope()
-  for id, pending in pairs(db.pending) do
-    if not W.ID(id) or type(pending) ~= "table" or not W.OrganizationID(pending.community)
-      or type(pending.report) ~= "table" or type(pending.report.target) ~= "table"
-      or pending.report.target.scope == W.Scope() and not W.ValidReport(pending.report) then db.pending[id] = nil end
-  end
   W.Changed()
   return true
 end

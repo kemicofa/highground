@@ -346,4 +346,47 @@ test("an impossible decision clock is refused and later decisions stay valid", f
   owner:assertHealthy(); moderator:assertHealthy()
 end)
 
+test("reload retries only the current character's own queued notes", function()
+  local owner, member, c, native = pair()
+  local W, M, mc = F.W(owner), F.W(member), F.community(member)
+  local r = assert(M.Submit(mc, F.target(member), { toxic = true }, "Current"))
+  local db = M.Copy(M.db)
+  db.pending[r.id].report.note = "Replaced note"
+  db.pending.stale = M.Copy(db.pending[r.id])
+  db.pending.stale.community = "club:99"
+  local other = M.Copy(db.pending[r.id])
+  other.report.id, other.report.target.scope = "other", "OtherScope"
+  db.pending.other = other
+  local alt = F.new("Moderator", { database = db, native = native })
+  local A = F.W(alt)
+  A.SendReports(A.Get(c.id))
+  assert(A.db.pending[r.id] and not A.db.pending.stale)
+  equal(A.db.pending[r.id].report.note, "Current", "retry carries the saved note")
+  equal(A.db.pending.other, other, "other scopes remain untouched")
+  for _, item in ipairs(A.outbox) do assert(item.packet.kind ~= "report", "wrong character cannot retry") end
+  local login = F.new("Member", { database = M.Copy(A.db), native = native })
+  local L = F.W(login)
+  F.join(owner, login, c)
+  F.pump({ owner, login }, 40)
+  equal(c.reports[r.id].note, "Current", "the stale note was never delivered")
+  assert(not L.db.pending[r.id] and L.db.pending.other and W.Count(c.reports) == 1)
+  owner:assertHealthy(); alt:assertHealthy(); login:assertHealthy()
+end)
+
+test("a retired proposal drops its queued fragment without discarding other work", function()
+  local owner, member, c = pair()
+  local M, mc = F.W(member), F.join(owner, member, c)
+  M.outbox = {}
+  local r = assert(M.Submit(mc, F.target(member), { toxic = true }, "Old"))
+  local nextReport = assert(M.Submit(mc, F.target(member, "Other-Realm"), { scamming = true }, "Keep"))
+  equal(#M.outbox, 2, "two original proposals")
+  M.db.pending[r.id] = nil
+  local before = #member.sent
+  M.Flush()
+  equal(#member.sent, before, "a cancelled note sends no fragment")
+  equal(#M.outbox, 1, "unrelated work remains")
+  equal(M.outbox[1].packet.report.id, nextReport.id, "right report preserved")
+  owner:assertHealthy(); member:assertHealthy()
+end)
+
 t.finish("Reputation native sync: " .. t.tests .. " scenarios")

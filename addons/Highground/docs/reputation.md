@@ -47,7 +47,7 @@ Reports go to moderators. Approved explanations, decisions and revocations are s
 
 One generated reporting identity spans characters in this installation. It is not a Blizzard account identifier: resetting saved data or using another installation can bypass deduplication, but one character still counts once per reported player. Notes should contain only information intended for the recipient group. Previously received copies cannot be remotely erased.
 
-The data addon owns reports, moderation history, pending deliveries and feature preferences. It stores native organization IDs as references, without duplicating their membership or permissions. Data is written by WoW on logout/reload. Back up `HighgroundReputationData.lua` before resetting it.
+The data addon owns reports, moderation history, pending deliveries and feature preferences. It stores native organization IDs as references, without duplicating their membership or permissions. WoW writes this data on logout or reload. Highground recovers misplaced reports and decisions when their IDs are unambiguous. Retries use the reporting character’s current queued note. A missing queue entry with conflicting recipients stays local. Back up `HighgroundReputationData.lua` before resetting it.
 
 Each organization retains up to 2,000 reports, at most 50 from one character. Reviewed reports expire after 180 days, including queued copies with missing receipts. A new report about the same player then returns to **Proposals**. If one decision cannot cover every report in a single message, the remaining reports stay in **Proposals** and come first on the next decision.
 

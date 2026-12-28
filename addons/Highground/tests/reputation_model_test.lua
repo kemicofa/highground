@@ -227,4 +227,99 @@ test("two copies of the same revision cannot acknowledge different report notes"
   s:assertHealthy()
 end)
 
+test("a damaged author counter cannot block the next decision after reload", function()
+  local s = F.new("Owner")
+  local W, c = F.W(s), F.community(s)
+  local first = assert(W.Decide(c, F.target(s), "ban", { toxic = true }, "Reason"))
+  c.sequences[W.Me()] = "old"
+  local again = F.new("Owner", { database = W.Copy(W.db), native = s.native })
+  local A = F.W(again)
+  local nextOp = assert(A.Decide(A.Get(c.id), F.target(again), "revoke", {}, "Corrected"))
+  equal(nextOp.sequence, first.sequence + 1, "resume from accepted history")
+  assert(not A.Match(F.target(again)), "the new decision takes effect")
+  again:assertHealthy()
+end)
+
+test("saved indexes recover valid history, approved corrections and queued revisions", function()
+  local s = F.new("Owner")
+  local W, c = F.W(s), F.community(s)
+  local ban = assert(W.Decide(c, F.target(s), "ban", { toxic = true }, "Reason"))
+  local cleared = assert(W.Decide(c, F.target(s), "revoke", {}, "Corrected"))
+  local r = assert(W.Submit(c, F.target(s, "Other-Realm"), { scamming = true }, "Original"))
+  c.operations.wrong, c.operations[cleared.id] = c.operations[cleared.id], nil
+  c.reports.old, c.reports[r.id] = c.reports[r.id], nil
+  c.operations[ban.id].bad = 0/0
+  c.reports.old.target.extra = 0/0
+  c.sequences[W.Me()] = math.huge
+  c.floors = { [W.Me()] = cleared.sequence, bad = 0/0 }
+  c.nextAuthority, c.lastSync = "gone", {}
+  W.db.selected, W.db.settings.reply = {}, "no"
+  W.db.pending.bad = { community = c.id, report = W.ReportWire(r) }
+  W.db.pending[r.id] = W.Copy(W.db.pending.bad)
+  W.db.pending[r.id].report.note = "Conflicting text"
+  local again = F.new("Owner", { database = W.Copy(W.db), native = s.native })
+  local A = F.W(again)
+  local current = A.Get(c.id)
+  assert(not A.Match(F.target(again)), "a displaced revocation remains effective")
+  equal(A.Count(current.operations), 2, "both decisions retained")
+  equal(A.Count(current.floors), 1, "only valid floors")
+  equal(current.operations[cleared.id].note, "Corrected", "recovered correction")
+  equal(current.reports[r.id].note, "Original", "preserved note")
+  assert(not A.db.pending.bad and not A.db.pending[r.id], "a received report cannot be requeued by a stale copy")
+  assert(not A.db.settings.reply and not current.lastSync)
+  assert(A.Digest(current))
+  A.StartSnapshot(current, "Moderator-Realm", "new", {})
+  A.RequestSync(current, true); A.SendReports(current)
+  local action = assert(A.Decide(current, F.target(again), "ban", { toxic = true }, "New review"))
+  equal(action.sequence, cleared.sequence + 1, "no sequence reuse")
+  equal(action.clears[A.Me()], cleared.sequence, "reinstatement refers to the revocation")
+  again:assertHealthy()
+end)
+
+test("reset and exhausted counters keep account ownership and distinct report IDs", function()
+  local s = F.new("Owner")
+  local W, c = F.W(s), F.community(s)
+  local r = assert(W.Submit(c, F.target(s), { toxic = true }, "Original"))
+  local prefix, suffix = r.id:match("^(.+)%.(%d+)$")
+  equal(prefix, W.db.id, "original ID series")
+  W.db.sequence = "invalid"
+  local again = F.new("Owner", { database = W.Copy(W.db), native = s.native })
+  local A = F.W(again)
+  assert(A.db.sequence >= tonumber(suffix), "reserve the stored report ID")
+  local second = assert(A.Submit(A.Get(c.id), F.target(again, "Other-Realm"), { other = true }, "New"))
+  assert(second.id ~= r.id)
+  A.db.sequence = 1000000000
+  local new = A.NewID()
+  assert(A.ID(new) and new ~= r.id and A.db.sequence == 1, "wire format still fits")
+  equal(A.db.id, W.db.id, "stable account")
+  equal(A.OwnReport(A.Get(c.id), F.target(again)).note, "Original", "ownership retained")
+  local long = string.rep("a", 80)
+  local B = F.W(F.new("Owner", { database = { id = long } }))
+  assert(B.ID(B.NewID()) and B.db.id == long, "a long legacy account ID remains usable")
+  again:assertHealthy()
+end)
+
+test("pending recovery respects other scopes and never guesses between organizations", function()
+  local s = F.new("Member", { native = F.native("Owner") })
+  local W, c = F.W(s), F.community(s)
+  local r = assert(W.Submit(c, F.target(s), { toxic = true }, "Member only"))
+  W.db.pending[r.id] = nil
+  local other = W.ReportWire(r)
+  other.id, other.target.scope = W.db.id .. ".999", "DifferentScope"
+  W.db.pending[other.id] = { community = c.id, report = other }
+  W.LoadScope()
+  equal(W.db.pending[r.id].community, c.id, "explicitly queued local report restored")
+  assert(W.db.pending[other.id] and W.db.sequence >= 999, "another scope retains its ID")
+  local second = W.Copy(c)
+  second.id = "club:99"
+  W.communities[second.id] = second
+  W.LoadScope()
+  equal(W.db.pending[r.id].community, c.id, "original recipient survives a conflicting copy")
+  W.db.pending[r.id] = nil
+  W.LoadScope()
+  assert(not W.db.pending[r.id], "a duplicated proposal stays local until a recipient is clear")
+  assert(W.Get(c.id).reports[r.id] and W.Get(second.id).reports[r.id], "both originals remain available")
+  s:assertHealthy()
+end)
+
 t.finish("Reputation model: " .. t.tests .. " scenarios")

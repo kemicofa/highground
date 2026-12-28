@@ -99,11 +99,12 @@ for _, client in ipairs({ "cata", "retail", "forever" }) do
     local ok, _, index = CS.Import(code, "My colours")
     assert(ok and CS.Copy({ import = index }, "battlegrounds")); sim:advance(0.2); AssertColors()
     sim:event("PLAYER_LOGOUT")
+    assert(not C.sniperTest.on, "logout retires the sample")
     local again = make(sim.env.HighgroundDB)
     equal(again.ns.Core.db.sniperRingColor, "a040ff", "ring persists on reload")
     equal(again.ns.Core.db.sniperSkullColor, "33bb77", "skull persists on reload")
     equal(again.ns.Core.db.sniperAimColor, "ff8800", "aim persists on reload")
-    sim:command("go"); sim:advance(0.2)
+    sim, C, page = again, again.ns.Core, again.ns.Options.byKey["battlegrounds-appearance"]
     page.sniperColors.ring.reset:Click()
     equal(C.SniperHex(C.sniper.reticle.vertexColor), C.SniperHex(C.SNIPER_COLORS.cyan), "ring Default restores old named colour")
     sim:command("sniper color magenta")

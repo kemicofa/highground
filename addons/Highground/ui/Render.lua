@@ -341,6 +341,7 @@ function Core.Render(relaid)
     Core.UpdateSniper(recommended, recommendedGo)
   end
   if panel then Core.UpdateHero(recommended, recommendedGo) end
+  if not inCombat and not Core.testMode then Core.ArmCalls() end
   Core.RefreshTooltip()
   Core.RefreshSpecPicker()
   if not panel then return end

@@ -213,7 +213,7 @@ function O.Explore(action)
   if action.bounties and not (ns.Bounty and ns.Bounty.Preview and ns.Bounty.Preview.StartGuided) then
     return Refuse(ns.Locale:Get("highground.onboarding.the_bounty_tour_is_unavailable_open_bounties.b0fa39"))
   end
-  if ns.PreviewTests and ns.PreviewTests.managed then ns.PreviewTests.StopAll() end
+  if ns.PreviewTests and ns.PreviewTests.SamplesActive() then ns.PreviewTests.StopSamples() end
   O.active = action.review or O.Current().key
   O.exploring = action.preview and "preview" or action.map and "map" or action.bounties and "bounties"
     or action.quickCalls and "calls" or action.native and "native" or "page"

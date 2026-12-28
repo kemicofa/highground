@@ -49,9 +49,7 @@ function Chat.Macro(channel, text)
   if type(text) ~= "string" or Util.secret(text) then return nil end
   text = Util.Trim((text:gsub("[%c|]", " ")))
   if text == "" then return nil end
-  local line = (channel or "/s ") .. text
-  if #line > MAX_CHAT then line = (line:sub(1, MAX_CHAT):gsub("[\192-\255][\128-\191]*$", "")) end
-  return line
+  return ns.Text.ClipBytes((channel or "/s ") .. text, MAX_CHAT)
 end
 
 -- Blizzard's InsecureActionButtonTemplate runs its macro out of combat
@@ -109,7 +107,9 @@ function Chat.Draft(token, channel)
   else
     local open = ChatFrameUtil and ChatFrameUtil.OpenChat or ChatFrame_OpenChat
     if not open then return nil, "unavailable" end
-    open((channel or "") .. token)
+    local draft = (channel or "") .. token
+    if #draft > MAX_CHAT then return nil, "full" end
+    open(draft)
   end
   return true
 end

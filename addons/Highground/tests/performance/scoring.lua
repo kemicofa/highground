@@ -63,3 +63,30 @@ for _, client in ipairs({ "cata", "retail" }) do
     sim:assertHealthy()
   end)
 end
+
+t.test("a full roster keeps unchanged call macros across renders", function()
+  local sim = new("retail", {})
+  local C = sim.ns.Core
+  for i = 1, C.MAX_ROWS do sim:enemy("Player" .. i) end
+  sim:join()
+  assert(C.rows[C.MAX_ROWS].entry, "all enemy rows are bound")
+  local formats, writes, call = 0, 0, C.CallText
+  C.CallText = function(...) formats = formats + 1; return call(...) end
+  for _, row in ipairs(C.rows) do
+    local set = row.SetAttribute
+    row.SetAttribute = function(self, key, value)
+      if key == "shift-macrotext1" then writes = writes + 1 end
+      return set(self, key, value)
+    end
+  end
+  for _ = 1, 20 do C.Render() end
+  t.equal(formats, 0, "no formatting on steady renders")
+  t.equal(writes, 0, "no secure writes on steady renders")
+  local entry = C.rows[2].entry
+  entry.carrier, entry.testStacks = true, 3
+  C.Render()
+  t.equal(formats, 1, "only the changed enemy needs a new message")
+  t.equal(writes, 1, "only the changed row gets a new macro")
+  assert(C.rows[2]:GetAttribute("shift-macrotext1"):find("3 stacks", 1, true))
+  sim:assertHealthy()
+end)

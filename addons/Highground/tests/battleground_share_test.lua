@@ -68,6 +68,27 @@ t.test("Forever shares current countdowns and forecast on the chosen channel dur
   sim:assertHealthy()
 end)
 
+t.test("Forever channel changes arm kill calls and quick calls together before combat", function()
+  local sim = new("retail", { quickCalls = true }, forever)
+  sim:enemy("Caller")
+  sim:join()
+  sim:command("call /y")
+  sim:setCombat(true) -- no refresh tick between the command and lockdown
+  local help = sim.ns.QuickCalls.win.buttons[1].fire
+  sim:click("HighgroundCallButton")
+  sim:click(help, "LeftButton", true)
+  equal(sim.chat[1].channel, "YELL", "kill call uses the selected channel")
+  equal(sim.chat[2].channel, "YELL", "Shift-click uses the same channel")
+  sim:command("call /i")
+  sim:setCombat(false)
+  sim:setCombat(true)
+  sim:click("HighgroundCallButton")
+  sim:click(help, "LeftButton", true)
+  equal(sim.chat[3].channel, "INSTANCE_CHAT", "kill call catches up after combat")
+  equal(sim.chat[4].channel, "INSTANCE_CHAT", "quick call catches up after combat")
+  sim:assertHealthy()
+end)
+
 t.test("Forever quick calls use Instance unless Shift selects the shared channel", function()
   local sim = new("retail", { quickCalls = true, quickCallsDestinations = true, quickCallsRoutes = true, callChannel = "s" }, forever)
   sim:join()
@@ -166,6 +187,53 @@ t.test("enemy rows and the call key binding send the kill call as a macro, kept 
   equal(last(sim), "SAY {rt8} KILL Caller (MAGE1 MAGE) {rt8}", "in combat the call armed as combat started, without the expiring part")
   equal(#sim.chat, 4, "both still send")
   sim.combat = false
+end)
+
+t.test("the first combat click works even when buttons lock before the event", function()
+  local sim = new("retail", {})
+  local C = sim.ns.Core
+  C.SetElement("hero", true)
+  sim:enemy("Fresh")
+  sim:join()
+  sim:command("call party")
+  sim:setCombat(true)
+  sim:click(C.rows[1], "LeftButton", true)
+  sim:click(C.heroBtn, "LeftButton", true)
+  sim:click("HighgroundCallButton")
+  equal(#sim.chat, 3, "row, card and key were armed before combat")
+  for _, line in ipairs(sim.chat) do
+    equal(line.channel, "PARTY", "the channel change took effect before the next tick")
+    assert(line.macro and line.text:find("KILL Fresh", 1, true))
+  end
+  sim:setCombat(false)
+  C.callEntry.burnedAt = sim.env.GetTime()
+  sim:click("HighgroundCallButton")
+  assert(last(sim):find("defensive down", 1, true), "an immediate click includes the live cue")
+  sim:setCombat(true)
+  sim:click("HighgroundCallButton")
+  equal(#sim.chat, 5, "each click sent once")
+  assert(not last(sim):find("defensive down", 1, true), "the live cue never stays on the button")
+end)
+
+t.test("leaving a match retires calls, including a protected macro after combat", function()
+  local sim = new("retail", {})
+  sim:enemy("Caller")
+  for _, combat in ipairs({ false, true }) do
+    sim:join()
+    sim:click("HighgroundCallButton")
+    assert(last(sim):find("Caller", 1, true), "live calls work again on re-entry")
+    local sent = #sim.chat
+    if combat then sim:setCombat(true) end
+    sim:leave()
+    sim:command("call")
+    equal(#sim.chat, sent, "no slash call after leaving")
+    if combat then sim:setCombat(false) end
+    equal(sim.env.HighgroundCallButton.attrs.macrotext, "", "the old macro is disarmed before another combat")
+    sim:setCombat(true)
+    sim:click("HighgroundCallButton")
+    equal(#sim.chat, sent, "no old target in a later fight")
+    sim:setCombat(false)
+  end
 end)
 
 t.test("the call key binding's keys click the call button, changed out of combat only", function()

@@ -186,6 +186,18 @@ for _, client in ipairs({ { "cata" }, { "retail" }, { "retail", 16001 } }) do
   end)
 end
 
+t.test("different characters can own the same match ID without swapping timelines", function()
+  local s = login("retail")
+  local H, other = s.ns.MatchHistory, "Other:character"
+  local mine = history(s, H.All(), 1, 3, "m")[1]
+  local theirs = history(s, {}, 1, 5, "m", nil, other)
+  s.env.HighgroundDB.scoped.character[other] = { matches = theirs }
+  s.ns.MatchArchive.Load()
+  t.equal(#H.Events(mine), 3, "my timeline stays in my history")
+  t.equal(#timelines(s, other).m1.events, 5, "the other character keeps their timeline")
+  s:assertHealthy()
+end)
+
 t.test("the archive keeps 50,000 events: the oldest timelines go, summaries stay", function()
   local s = login("retail")
   local A, H = s.ns.MatchArchive, s.ns.MatchHistory

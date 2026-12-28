@@ -142,6 +142,15 @@ function P.PublishChange(p)
   B.Emit("updated")
 end
 
+-- The form, review and actual post must budget the same remaining kills.
+function P.PostingSource(name)
+  local old, guild = P.Own(name), B.GuildSource(name)
+  local personal = B.Personal()[B.Key(name)]
+  local origin = guild or personal and personal.by == B.Me() and B.Pot.Live(personal) and personal
+  local completed = old and (old.killsPaid or 0) or origin and math.max(B.Ledger.Progress(origin), B.Pot.DecisionProgress(B.Pot.ID(origin))) or 0
+  return old, guild, origin, completed
+end
+
 function P.Post(name, gold, duration, note, enablePublishing, terms)
   if not P.ready then return nil, ns.Locale:Get("shared.potcontributions.bounties_are_still_loading.4cfe40") end
   if not P.Publishing() and not enablePublishing then return nil, ns.Locale:Get("shared.public.enable_shared_publishing_or_use_create_bounty.0e4368") end
@@ -151,10 +160,8 @@ function P.Post(name, gold, duration, note, enablePublishing, terms)
   if not P.Integer(gold, 1, B.MAX_GOLD) then return nil, ns.Locale:Get("shared.public.a_shared_pledge_needs_a_positive_whole.7434fb") end
   if not duration then return nil, ns.Locale:Get("shared.public.use_a_duration_from_5m_to_30d.b97eb0") end
   if name == B.Me() then return nil, ns.Locale:Get("shared.public.you_cannot_put_a_shared_bounty_on.ac8d3e") end
-  local old, now = P.Own(name), P.Now()
-  local guild = B.GuildSource(name)
-  local personal = B.Personal()[B.Key(name)]
-  local origin = guild or personal and personal.by == B.Me() and B.Pot.Live(personal) and personal
+  local now = P.Now()
+  local old, guild, origin, started = P.PostingSource(name)
   if note == nil and (old or origin) then note = (old or origin).note end
   terms = terms or old or origin
   local validated, err = B.Terms.Validate(terms and terms.killsRequired, terms and terms.killMethods)
@@ -183,9 +190,10 @@ function P.Post(name, gold, duration, note, enablePublishing, terms)
   local count = 0
   for _, p in pairs(P.Data().offers) do if P.CanManage(p) and P.Active(p) then count = count + 1 end end
   if not old and count >= P.MAX_OWN then return nil, ns.Locale:Format("shared.public.you_can_have_at_most_p_max.1df393", { P_MAX_OWN = P.MAX_OWN }) end
+  if not old and Count(P.Data().offers) >= P.MAX_OFFERS then return nil, ns.Locale:Get("shared.potcontributions.your_bounty_limit_has_been_reached.4410ad") end
   -- Kills already counted on the bounty being shared stay done.
-  local started = not old and origin and math.max(B.Ledger.Progress(origin), B.Pot.DecisionProgress(B.Pot.ID(origin))) or 0
-  local allowed, warning, available = P.CheckReward(gold * (validated.killsRequired - started), old and old.id, guild)
+  local budget = gold * math.max(0, validated.killsRequired - started)
+  local allowed, warning, available = P.CheckReward(budget, old and old.id, guild)
   if not allowed then return nil, warning end
   if enablePublishing and not P.Publishing() then
     ns.Core.SetOption("bountyPublish", true)
@@ -203,7 +211,7 @@ function P.Post(name, gold, duration, note, enablePublishing, terms)
   p.gold, p.expiresAt, p.note = gold, expires, clipped
   p.revision, p.changedAt, p.state = p.revision + 1, now, "active"
   p.walletScope = B.Scope.Key() -- local only; never sent on the wire
-  p.funds = available == nil and "unknown" or B.Terms.Budget(p) * 10000 <= available and "available" or "insufficient"
+  p.funds = available == nil and "unknown" or budget * 10000 <= available and "available" or "insufficient"
   p.checkedAt, p.fundsRevision = now, p.fundsRevision + 1
   if guild then
     p.guild, p.guildAt, p.organization = not guild.organization and B.GuildKey() or nil, guild.at, guild.organization
@@ -224,6 +232,7 @@ end
 
 function P.Withdraw(p)
   if not p or not P.CanManage(p) then return nil, ns.Locale:Get("shared.public.only_the_posting_character_can_withdraw_this.052f78") end
+  if P.Data().offers[p.id] ~= p then return nil, ns.Locale:Get("shared.publicclaims.contribution_unavailable.763211") end
   if p.state ~= "active" then return nil, ns.Locale:Get("shared.public.this_pledge_is_already_closed.641dc1") end
   if P.HasClaims(p.id) then return nil, ns.Locale:Get("shared.public.review_outstanding_claims_before_withdrawing_this_pledge.75c197") end
   p.history[p.revision] = P.Snapshot(p)
@@ -284,25 +293,40 @@ function P.Find(name, alert)
   end
 end
 
+P.KEEP_SETTLED = 1000
 function P.Prune()
-  local now = P.Now()
+  local now, data = P.Now(), P.Data()
   local pending, settled = {}, {}
-  for id, c in pairs(P.Data().claims) do
-    if c.state == "claimed" or c.state == "approved" then
-      -- An unsettled claim waits this long after its last change for a
-      -- review or payment, then goes with its offer.
-      if now > (c.at or 0) + P.CONTRACT_GRACE then P.Data().claims[id] = nil else pending[c.pledge] = true end
-    else settled[#settled + 1] = { id = id, at = c.at } end
+  for id, c in pairs(data.claims) do
+    if c.state == "claimed" and now > (c.at or 0) + P.CONTRACT_GRACE then
+      data.claims[id] = nil
+    elseif c.state == "claimed" or c.state == "approved" then
+      -- Approved payments keep their offer until the poster marks them paid.
+      pending[c.pledge] = true
+    else settled[#settled + 1] = id end
   end
-  table.sort(settled, function(a, b) return a.at > b.at end)
-  for i = 1001, #settled do P.Data().claims[settled[i].id] = nil end
-  for id, p in pairs(P.Data().offers) do
+  if #settled > P.KEEP_SETTLED then
+    table.sort(settled, function(a, b)
+      local x, y = data.claims[a].at, data.claims[b].at
+      return x > y or x == y and a < b
+    end)
+    for i = P.KEEP_SETTLED + 1, #settled do
+      local id = settled[i]
+      local c = data.claims[id]
+      local p = data.offers[c.pledge]
+      -- A pending report may cite the same death, even after expiry.
+      if c.state ~= "paid" or not p or p.state == "paid" or not pending[c.pledge] and now > p.expiresAt + P.CLAIM_WINDOW then
+        data.claims[id] = nil
+      end
+    end
+  end
+  for id, p in pairs(data.offers) do
     -- Keep an unexpired tombstone until the original offer cannot return.
     if now > p.expiresAt + P.CLAIM_WINDOW and not pending[id]
       and (not p.contract or p.state == "paid" or now > p.expiresAt + P.CONTRACT_GRACE) then
-      local b = B.Guild(p.organization)[B.Key(p.name)]
+      local b = not P.pruning and B.Guild(p.organization)[B.Key(p.name)]
       if b and b.publicID == p.id and b.by == p.by then b.publicClosed = true end
-      P.Data().offers[id] = nil
+      data.offers[id] = nil
     end
     for rev, snapshot in pairs(p.history or {}) do
       if not p.contract and now > snapshot.expiresAt + P.CLAIM_WINDOW then p.history[rev] = nil end

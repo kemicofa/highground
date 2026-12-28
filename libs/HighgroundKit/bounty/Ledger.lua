@@ -41,9 +41,8 @@ function L.ForBounty(row)
   return found
 end
 
--- Claims are history once their bounty ended long ago: tracking notes and
--- unreviewed reports stay "claimed" and must not fill the ledger. Past
--- `keep`, settled claims go too, oldest first.
+-- Old tracking notes and unanswered reports can age out. Keep approved
+-- payments and the paid kills still needed for a live bounty's progress.
 L.KEEP = 200
 local function Ended(c)
   local contract = type(c.contract) == "table" and c.contract
@@ -51,10 +50,27 @@ local function Ended(c)
 end
 function L.Prune(now, keep)
   local all = L.All()
+  keep = keep or L.KEEP
+  local reviewing
+  if #all > keep then
+    reviewing = {}
+    for _, c in ipairs(all) do
+      if type(c) == "table" and c.state == "claimed" and c.name and Ended(c) + B.Public.CONTRACT_GRACE >= now then
+        reviewing[c.name] = true
+      end
+    end
+  end
   for i = #all, 1, -1 do
     local c = all[i]
-    if type(c) ~= "table" or Ended(c) + B.Public.CONTRACT_GRACE < now
-      or #all > (keep or L.KEEP) and (c.state == "paid" or c.state == "rejected") then table.remove(all, i) end
+    if type(c) ~= "table" then table.remove(all, i)
+    elseif c.state ~= "approved" then
+      local ended = Ended(c)
+      if ended + B.Public.CONTRACT_GRACE < now or #all > keep
+        and (c.state == "rejected" or c.state == "paid" and not reviewing[c.name] and ended + B.Public.CLAIM_WINDOW < now) then
+        if c.id then pending[c.id] = nil end
+        table.remove(all, i)
+      end
+    end
   end
 end
 
@@ -78,13 +94,15 @@ function L.Record(b, from, killedAt, evidence, cause)
   for _, c in ipairs(L.All()) do if c.id == id then return c end end
   if #L.All() >= B.Public.MAX_CLAIMS then L.Prune(B.Public.Now(), B.Public.MAX_CLAIMS - 1) end
   if #L.All() >= B.Public.MAX_CLAIMS then return nil end
-  local reports = 0
+  local reports, awarded = 0, 0
   for _, c in ipairs(L.All()) do
-    if B.Pot.MatchesClaim(c, b) and c.claimant == from and c.killedAt == killedAt then return c end
-    if B.Pot.MatchesClaim(c, b) and c.state ~= "rejected"
-      and (c.claimant == from or c.state == "approved" or c.state == "paid") then reports = reports + 1 end
+    if B.Pot.MatchesClaim(c, b) then
+      if c.claimant == from and c.killedAt == killedAt then return c end
+      if c.claimant == from and c.state ~= "rejected" then reports = reports + 1 end
+      if c.state == "approved" or c.state == "paid" then awarded = awarded + 1 end
+    end
   end
-  if reports >= B.Terms.Count(b) then return nil end
+  if reports >= B.Terms.Count(b) or awarded >= B.Terms.Count(b) then return nil end
   local c = { id = id, name = b.name, gold = b.gold, by = b.by, offerAt = b.at,
     claimant = from, killedAt = killedAt, evidence = evidence or "manual report", claimedAt = B.Public.Now(), at = B.Public.Now(), state = "claimed", personal = b.state == "personal",
     organization = b.organization, guild = b.state ~= "personal" and not b.organization and B.GuildKey() or nil, cause = cause and B.Public.Copy(cause) }
@@ -94,7 +112,7 @@ function L.Record(b, from, killedAt, evidence, cause)
   table.insert(L.All(), 1, c)
   if #L.All() > L.KEEP then L.Prune(B.Public.Now()) end
   if L.win then L.win:Refresh() end
-  return c
+  return c, true
 end
 
 function L.CanManage(c, who)
@@ -111,22 +129,27 @@ end
 local CHANGE_ERRORS = { settled = "shared.ledger.this_claim_is_already_settled.b46ca8",
   unknown = "shared.ledger.unknown_claim_state.ff2f4a", unapproved = "shared.ledger.approve_the_claim_before_marking_it_paid.32b8ad",
   obligation = "shared.ledger.an_approved_payment_obligation_cannot_be_cancelled.328913" }
+local function AwardError(c)
+  local awarded = 0
+  for _, other in ipairs(L.All()) do
+    if other.name == c.name and other.by == c.by and (other.offerAt == c.offerAt or other.contract and c.contract and other.contract.id == c.contract.id) and other.guild == c.guild and other.organization == c.organization
+      and (other.state == "approved" or other.state == "paid") then
+      if other.killedAt and other.killedAt == c.killedAt then return "shared.ledger.this_death_has_already_been_approved.a3f892" end
+      awarded = awarded + 1
+    end
+  end
+  if awarded >= B.Terms.Count(c) then return "shared.ledger.all_requested_kills_have_already_been_approved.2c1c3f" end
+end
 function L.Change(c, state)
   if c.public then return B.Public.ChangeClaim(c, state) end
+  local current = false
+  for _, row in ipairs(L.All()) do if row == c then current = true; break end end
+  if not current then return false, ns.Locale:Get("shared.potexchange.bounty_unavailable.3d389d") end
   if not L.CanManage(c) then return false, ns.Locale:Get("shared.ledger.only_the_poster_or_an_organization_moderator.78ed58") end
   local allowed, why = B.Public.ClaimStep(c.state, state)
   if not allowed then return false, ns.Locale:Get(CHANGE_ERRORS[why]) end
-  if state == "approved" then
-    local awarded = 0
-    for _, other in ipairs(L.All()) do
-      if other.name == c.name and other.by == c.by and (other.offerAt == c.offerAt or other.contract and c.contract and other.contract.id == c.contract.id) and other.guild == c.guild and other.organization == c.organization
-        and (other.state == "approved" or other.state == "paid") then
-        if other.killedAt and other.killedAt == c.killedAt then return false, ns.Locale:Get("shared.ledger.this_death_has_already_been_approved.a3f892") end
-        awarded = awarded + 1
-      end
-    end
-    if awarded >= B.Terms.Count(c) then return false, ns.Locale:Get("shared.ledger.all_requested_kills_have_already_been_approved.2c1c3f") end
-  end
+  local err = state == "approved" and AwardError(c)
+  if err then return false, ns.Locale:Get(err) end
   c.state, c.at, c.reviewedBy = state, math.max(B.Public.Now(), c.at + 1), B.Me()
   if state == "paid" then c.paidAt = B.Public.Now() end
   if not c.personal and (c.organization and B.Organizations.Member(c) or c.guild == B.GuildKey()) then
@@ -176,20 +199,17 @@ function L.Receive(rest, from, version, organization)
     or B.Public.Name(claimant) ~= claimant then return end
   if version == "4" or version == "5" then
     local b = B.Guild(organization)[B.Key(name)]
-    if b and b.at == offerAt and b.state == "approved" and (from == b.by or B.IsOfficer(from, organization)) then
-      local known = false
-      for _, c in ipairs(L.All()) do
-        if c.organization == organization and c.name == name and c.offerAt == offerAt and c.claimant == claimant and c.killedAt == killedAt then known = true; break end
-      end
-      if not known then
-        local c = L.Record(b, claimant, killedAt, proof and proof.evidence, proof and proof.cause)
-        if c then c.at = 0; c.claimedAt = killedAt end
-      end
+    if b and not b.publicID and b.at == offerAt and b.state == "approved" and (from == b.by or B.IsOfficer(from, organization)) then
+      local c, created = L.Record(b, claimant, killedAt, proof and proof.evidence, proof and proof.cause)
+      -- A later report may resolve to the existing single-kill row.
+      if created then c.at = 0; c.claimedAt = killedAt end
     end
   end
   for _, c in ipairs(L.All()) do
     if c.organization == organization and c.name == name and c.offerAt == offerAt and c.claimant == claimant and not c.personal and (organization ~= nil or c.guild == B.GuildKey())
-      and (not killedAt or c.killedAt == killedAt) and at > c.at and L.CanManage(c, from) and B.Public.ClaimStep(c.state, state, true) then
+      and (killedAt and c.killedAt == killedAt or not killedAt and B.Terms.Count(c) == 1)
+      and at > c.at and L.CanManage(c, from) and B.Public.ClaimStep(c.state, state, true)
+      and (state == "rejected" or c.state == "approved" or not AwardError(c)) then
       c.state, c.at, c.reviewedBy = state, at, from
       if state == "paid" then c.paidAt = at end
     end

@@ -34,7 +34,7 @@ local function Asked(c) return "status:" .. c.id .. ":" .. c.revision end
 local function Push(c, force) -- reviews retry for up to a week
   return P.Retry(Pushed(c), c.claimant, c.at + 7 * 86400, function() return P.QueueClaim(c) end, force)
 end
--- Status queries stop when P.Prune would drop the unsettled claim.
+-- Status queries are bounded even when an approved payment is still outstanding.
 local function Ask(c, send, force)
   return P.Retry(Asked(c), c.by, (c.at or 0) + P.CONTRACT_GRACE, send, force)
 end
@@ -179,8 +179,9 @@ local STEP_ERRORS = { settled = "shared.ledger.this_claim_is_already_settled.b46
   unknown = "shared.ledger.unknown_claim_state.ff2f4a", unapproved = "shared.publicclaims.approve_the_claim_before_recording_payment.c35a25",
   obligation = "shared.ledger.an_approved_payment_obligation_cannot_be_cancelled.328913" }
 function P.ApplyClaimState(c, state, reviewer)
-  local p = P.Data().offers[c.pledge]
-  if not p then return false, ns.Locale:Get("shared.publicclaims.contribution_unavailable.763211") end
+  local data = P.Data()
+  local p = data.offers[c.pledge]
+  if not p or data.claims[c.id] ~= c then return false, ns.Locale:Get("shared.publicclaims.contribution_unavailable.763211") end
   local allowed, why = P.ClaimStep(c.state, state)
   if not allowed then return false, ns.Locale:Get(STEP_ERRORS[why]) end
   local awarded = p.killsAwarded or (p.winner ~= "" and 1 or 0)

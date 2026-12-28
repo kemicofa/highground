@@ -1,7 +1,7 @@
 local _, ns = ...
 local M, Panel = ns.Macros, ns.Macros.BuildPanel
 local Host = M.Host
-local Kit, L, Localization = Host.Kit, Host.Messages, Host.Localization
+local Kit, Localization = Host.Kit, Host.Localization
 
 -- The list field remains the source of truth for typing, pasting and
 -- suggestions. Unlike Host.Split this preserves empty steps during edits.

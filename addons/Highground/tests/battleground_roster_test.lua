@@ -116,4 +116,27 @@ t.test("unreadable scoreboard rows are counted and never listed", function()
   equal(Core.enemies["Nowhere-Realm"], nil, "unreadable faction never listed")
 end)
 
+t.test("a partially loaded scoreboard retains enemy state until a complete refresh", function()
+  local sim = new("retail", {})
+  sim:enemy("Kept")
+  sim:enemy("Other")
+  sim:join()
+  local Core = sim.ns.Core
+  local known = assert(sim:entry("Kept"))
+  known.lastDeath = sim.now - 1
+  local original = sim.scores[2]
+  sim.scores[2] = { name = { secret = true }, classToken = "MAGE", faction = 0 }
+  sim:enemy("Arriving")
+  Core.RefreshRoster()
+  assert(sim:entry("Arriving"), "readable new rows can already be listed")
+  equal(sim:entry("Kept"), known, "one unreadable name cannot evict its earlier row")
+  sim.scores[2] = original
+  Core.RefreshRoster()
+  equal(sim:entry("Kept").lastDeath, sim.now - 1, "the same enemy retains its death clock")
+  table.remove(sim.scores, 2)
+  Core.RefreshRoster()
+  equal(sim:entry("Kept"), nil, "a complete read retires the departed enemy")
+  sim:assertHealthy()
+end)
+
 t.finish("Battleground roster: " .. t.tests .. " tests")

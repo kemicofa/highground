@@ -9,7 +9,7 @@ local USAGE = ns.Locale:Format("shared.commands.cmd_board_list_add_gold_name_not
 local function NameArg(text)
   text = ns.Util.Trim(text)
   if text:lower() == "target" then
-    return UnitExists("target") and Core.CanonUnit("target") or nil
+    return (ns.Bounty.Board.TargetPlayer())
   end
   return text ~= "" and text or nil
 end
@@ -45,11 +45,13 @@ function Commands.bounty(arg, msg, say)
     say(ns.Locale:Format("shared.commands.bounty_alerts_value2.41d0af", { value2 = (Core.SetFeature("bounty", sub == "on") and "on" or "OFF") }))
   elseif sub == "add" then
     -- Gold is optional: "add 500 Name" or "add Name" (names never start with a digit).
-    local gold, who = rest:match("^(%d+[gG]?)%s+(.+)$")
-    who = who or rest
+    local gold, who = Bounty.Terms.SplitGold(rest)
     local name, note = (who or ""):match("^([^;]-)%s*;%s*(.*)$")
     name = NameArg(name or who)
     if not name then return say(ns.Locale:Format("shared.commands.usage_cmd_add_gold_name_note.fd63aa", { CMD = CMD })) end
+    if not gold and not note and Bounty.Personal()[Bounty.Key(name)] then
+      return say(ns.Locale:Get("bounty.form.changed"))
+    end
     local b, err = Bounty.Add(name, gold, note)
     if not b then return say(err or ns.Locale:Get("shared.commands.bounty_not_added.b3001e")) end
     say(M.AddedPersonal(b))

@@ -33,7 +33,7 @@ local function hover(sim, unit)
   return table.concat(tip.lines, "\n")
 end
 
-local function menu(sim, tag, unit)
+local function menu(sim, tag, unit, context)
   local root = { buttons = {} }
   function root:CreateDivider() self.divider = true end
   function root:CreateTitle() end
@@ -42,7 +42,7 @@ local function menu(sim, tag, unit)
     self.buttons[#self.buttons + 1] = button
     return button
   end
-  for _, callback in ipairs(sim.menus[tag] or {}) do callback(nil, root, { unit = unit }) end
+  for _, callback in ipairs(sim.menus[tag] or {}) do callback(nil, root, context or { unit = unit }) end
   for _, button in ipairs(root.buttons) do
     if button.text == "Highground: put a bounty" then return button, root end
   end
@@ -96,6 +96,75 @@ t.test("player menus offer to put a bounty on other players only", function()
   for _, tag in ipairs({ "MENU_UNIT_ENEMY_PLAYER", "MENU_UNIT_FOCUS", "MENU_UNIT_PLAYER" }) do
     assert(sim.menus[tag], "hooked " .. tag)
   end
+end)
+
+t.test("chat and roster menus keep exact identities and never create or publish on click", function()
+  local sim = new("retail", {}, modern)
+  local B = sim.ns.Bounty
+  local tag = "MENU_UNIT_CHAT_ROSTER"
+  local context = { name = "Iron Hand", server = "Area 52", guid = "Player-1-abcdef" }
+  local button = assert(menu(sim, tag, nil, context))
+  context.name = "Changed"
+  sim.units.target = { name = "Someone", enemy = true }
+  button.run()
+  assert(B.Form.win and B.Form.win:IsVisible())
+  equal(B.Form.Name(B.Form.win), "Iron Hand-Area52", "an old menu keeps the selected name")
+  assert(B.Form.win.step == 1 and not next(B.Personal()) and not B.Public.Publishing())
+  B.Board.win:Hide()
+  for _, bad in ipairs({ { name = "ME-Realm" }, { name = "Creature", guid = "Creature-1-2" },
+    { name = { secret = true } }, { name = "Someone", server = { secret = true } },
+    { name = "Someone", unit = { secret = true } }, { name = "Someone", unit = "missing" } }) do
+    equal(menu(sim, tag, nil, bad), nil, "unusable, own and restricted identities are ignored")
+  end
+  sim:setCombat(true)
+  button.run()
+  assert(not B.Board.win:IsVisible(), "combat beginning after the menu opened blocks navigation")
+  equal(menu(sim, tag, nil, context), nil, "no menu in combat")
+  sim:setCombat(false)
+  sim:assertHealthy()
+end)
+
+t.test("Forever takes both names from chat and hides its ruleset on the form", function()
+  local sim = new("retail", {}, function(s, env)
+    modern(s, env)
+    env.GetBuildInfo = function() return "1.60.1", "71037", "", 16001 end
+  end)
+  local tag = "MENU_UNIT_PLAYER"
+  equal(menu(sim, tag, nil, { name = "Incomplete" }), nil, "no guessed surname")
+  local choice = assert(menu(sim, tag, nil, { name = "Night Shade", server = "Other" }))
+  choice.run()
+  local F = sim.ns.Bounty.Form
+  equal(F.win.name:GetText(), "Night Shade", "surname remains visible")
+  equal(F.Name(F.win), "Night Shade-Other", "the hidden suffix stays attached")
+  sim:assertHealthy()
+end)
+
+t.test("older dropdowns offer a single guarded entry on player menus", function()
+  local hooks, items = {}, {}
+  local sim = new("cata", {}, function(_, env)
+    env.Menu = nil
+    env.UnitPopup_ShowMenu = function() end
+    env.hooksecurefunc = function(name, hook)
+      if name == "UnitPopup_ShowMenu" then hooks[#hooks + 1] = hook end
+    end
+    env.UIDropDownMenu_CreateInfo = function() return {} end
+    env.UIDropDownMenu_AddButton = function(info, level)
+      if level == 1 and info.text == "Highground: put a bounty" then items[#items + 1] = info end
+    end
+  end)
+  local function show(which)
+    for _, hook in ipairs(hooks) do hook({ name = "Enemy", server = "Other" }, which) end
+  end
+  show("PET")
+  sim.env.UIDROPDOWNMENU_MENU_LEVEL = 2
+  show("PLAYER")
+  equal(#items, 0, "pets and submenus ignored")
+  sim.env.UIDROPDOWNMENU_MENU_LEVEL = 1
+  show("PLAYER")
+  equal(#items, 1, "one first-level entry")
+  items[1].func()
+  equal(sim.ns.Bounty.Form.win.name:GetText(), "Enemy-Other", "old dropdown opens the same form")
+  sim:assertHealthy()
 end)
 
 -- Menus built in PvP instances or under addon restrictions can hold secret

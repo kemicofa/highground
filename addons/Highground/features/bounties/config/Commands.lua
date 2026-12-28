@@ -7,8 +7,8 @@ local function Name() return { { label = ns.Locale:Get("bounties.commands.player
 C.Register("bounties", "highground.modules.bounties.eba0bf", {
   C.Tool("bounty", "bounties.commands.open_or_close_the_bounty_board.4b3051", "bountyboard", "highground.modules.open_bounty_board.69b5a7", { aliases = { "bounty board" } }),
   A("bounty shared", "bounties.commands.open_shared_realm_faction_bounties.a77741", "bounties.commands.open_shared_bounties.dbb58f", { aliases = { "bounty shared board" } }),
-  C.Tool("bounty add", "bounties.commands.create_a_personal_bounty_optionally_with_gold.2e500f", "bountyboard", "bounties.commands.create_a_bounty.de852e", { usage = "[GOLD] NAME [; note]" }),
-  C.Tool("bounty shared add", "bounties.commands.publish_a_shared_pledge_with_an_expiry.84d8df", "bountyboard", "bounties.commands.create_a_shared_bounty.36ee9b", { usage = "GOLD DURATION NAME [; note]" }),
+  C.Tool("bounty add", "bounties.commands.create_a_personal_bounty_optionally_with_gold.2e500f", "bountyboard", "bounties.commands.create_a_bounty.de852e", { usage = "[GOLD] NAME [; note]", toolArg = "personal" }),
+  C.Tool("bounty shared add", "bounties.commands.publish_a_shared_pledge_with_an_expiry.84d8df", "bountyboard", "bounties.commands.create_a_shared_bounty.36ee9b", { usage = "GOLD DURATION NAME [; note]", toolArg = "public" }),
   L("bounty shared receive", "bounties.commands.enable_or_disable_receiving_shared_bounties.81dd5a", "bounty", "bounties.commands.shared_bounty_receiving.243c41", { usage = "on|off" }),
   L("bounty shared publish", "bounties.commands.enable_or_disable_publishing_shared_bounties.94c901", "bounty", "bounties.commands.shared_bounty_publishing.2b1c5d", { usage = "on|off" }),
   L("bounty shared threshold", "bounties.commands.set_the_minimum_shared_bounty_gold_value.56080d", "bounty", "bounties.commands.shared_bounty_alert_threshold.915e6a", { usage = "GOLD" }),

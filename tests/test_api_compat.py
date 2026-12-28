@@ -39,7 +39,7 @@ ALLOWED = {
         {"DisableAddOn", "EnableAddOn", "GetAddOnEnableState", "GetAddOnMetadata", "SaveAddOns"}, LEGACY),
     "addons/Highground/options/Register.lua": (
         {"InterfaceOptionsFrame_OpenToCategory", "InterfaceOptions_AddCategory"}, LEGACY),
-    "addons/Highground/features/reputation/reputation/Menus.lua": (
+    "libs/HighgroundKit/config/Client.lua": (
         {"UIDropDownMenu_AddButton", "UIDropDownMenu_CreateInfo"}, LEGACY),
     "addons/Highground/features/battlegrounds/map/Flags.lua": (
         {"GetBattlefieldFlagPosition", "GetNumBattlefieldFlagPositions"}, LEGACY),

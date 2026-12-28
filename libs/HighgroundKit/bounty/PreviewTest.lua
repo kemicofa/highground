@@ -80,7 +80,7 @@ function provider.runPrimary(row)
     D.OpenCreate("personal")
   else D.Interest(row.tracking and "ignored" or "tracking") end
 end
-provider.create = function() D.SelectTest("create") end
+provider.create = function() D.SelectTest("create", provider.board.win.createMode) end
 provider.details = function(row) D.TestDetails(row) end
 provider.claims = function() D.OpenClaims() end
 provider.import = function() B.Exchange.OpenImport(D.CODE, true) end
@@ -137,7 +137,7 @@ local function Nearby()
   ns.Nearby.Update()
 end
 
-function D.SelectTest(key)
+function D.SelectTest(key, mode)
   if not D.testing or not D.Prepare(key) then return end
   D.state.editingSample = nil
   if key == "create" then D.state.draft, D.state.draftMode = nil, nil end
@@ -154,7 +154,7 @@ function D.SelectTest(key)
         and D.scene.key == "kill" and B.Proof.previewWin:IsShown() then D.Capture("saved") end
     end)
   elseif key == "board" then return D.TestBoard()
-  elseif key == "create" then return D.OpenCreate()
+  elseif key == "create" then return B.Form.Open(D.Sample("create").name, mode or "personal", nil, true)
   elseif key == "gold" then return B.GoldView.Open(true)
   elseif key == "claims" then return D.OpenClaims()
   elseif key == "pot" then return B.Pot.Open(D.bounty.contributions[1], true)

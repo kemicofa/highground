@@ -25,6 +25,7 @@ function V.Review(name)
       w:SetTitle(ns.Locale:Get("shared.suggestionview.review_bounty.f4228b"))
       w.gold:SetText(""); w.note:SetText(S.Reason(row))
       w.suggestionTarget = row.name
+      w:LayoutPage()
       return
     end
   end

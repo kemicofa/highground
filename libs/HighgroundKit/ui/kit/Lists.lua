@@ -264,7 +264,8 @@ function D.Accept(i)
   D.Hide()
   box.wbAccepting = true
   box.wbSuppressCompletion = true
-  if box.SetPlainText then box:SetPlainText(newText) else box:SetText(newText) end
+  -- A completion is a user edit. Recolouring alone suppresses OnTextChanged.
+  if box.SetPlainText then box:SetPlainText(newText, true) else box:SetText(newText) end
   local to = start + #it.text + #l.suffix
   if box.SetPlainCursor then box:SetPlainCursor(to) elseif box.SetCursorPosition then box:SetCursorPosition(to) end
   box.wbAccepting = nil

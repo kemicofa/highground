@@ -262,7 +262,10 @@ function Kit.ColorEditBox(box, colorize, onChange)
     return #Strip(text:sub(1, pos))
   end
   function box:SetPlainCursor(n) if self.SetCursorPosition then self:SetCursorPosition(CodedIndex(self:GetText() or "", n)) end end
-  function box:SetPlainText(plain) Show(plain or "", nil) end
+  function box:SetPlainText(plain, notify)
+    Show(plain or "", nil)
+    if notify and onChange then onChange(self, plain or "", true) end
+  end
   box:SetScript("OnTextChanged", function(self, userInput)
     if busy then return end
     local plain, cursor = self:GetPlainText(), self:GetPlainCursor()

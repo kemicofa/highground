@@ -2,15 +2,15 @@ local _, ns = ...
 local Locale, Localization = ns.Macros.Host.Messages, ns.Macros.Host.Localization
 local Macros = ns.Macros
 local Theme, Kit = Macros.Host.Theme, Macros.Host.Kit
-Macros.BuildPanel = { opts = { name = "", spell = "" } }
+Macros.BuildPanel = { opts = { spell = "" } }
 local Panel = Macros.BuildPanel
 
 -- A scrollable recipe beside an independent editor. Optional groups keep
 -- their values when folded; the live explanation always describes them.
 Panel.CAPTIONS = Localization.Define({ cast = Locale:Get("macros.buildpanel.spell_name.18fc9e"), use = Locale:Get("macros.buildpanel.item_name_or_equipment_slot.fc4cc9"),
   castsequence = Locale:Get("macros.buildpanel.spells_in_order_comma_separated.ab51b7"), castrandom = Locale:Get("macros.buildpanel.spells_comma_separated.9b4414") }, { cast = "macros.buildpanel.spell_name.18fc9e", use = "macros.buildpanel.item_name_or_equipment_slot.fc4cc9", castsequence = "macros.buildpanel.spells_in_order_comma_separated.ab51b7", castrandom = "macros.buildpanel.spells_comma_separated.9b4414" })
--- The recipe's text fields (p[key]), cleared together and kept by navigation.
-Panel.FIELDS = { "name", "spell", "rank", "unitName", "aura", "item", "resetSeconds", "scriptName", "scriptCount",
+-- Text fields belonging to the selected action. Name and destination are shared.
+Panel.FIELDS = { "spell", "rank", "unitName", "aura", "item", "resetSeconds", "scriptName", "scriptCount",
   "altSpell", "altRank", "sayText", "equip" }
 -- Keep generous hit areas at small text sizes. At 150% the 40px controls
 -- still fit the text; growing every gap further would crowd out review.
@@ -19,10 +19,12 @@ function Panel.Scale() return math.min(1.25, math.max(1, Macros.Host.FontScale()
 -- A recipe group on a Kit.SectionCard: a titled card for the required
 -- steps, a fold button (+/-, with its active count) for optional ones.
 -- g.body holds the controls (Panel.At coordinates); folded, it hides.
-function Panel.Group(p, title, optional, open)
+function Panel.Group(p, key, optional, open)
+  local title = Locale:Get(key)
   local g = CreateFrame("Frame", nil, p.form.body)
-  g.optional, g.open, g.label = optional, open ~= false, title
+  g.optional, g.open, g.label = optional, open ~= false, key
   g.card = Kit.SectionCard(g, { title = not optional and title or nil })
+  if not optional then Localization.Bind(g.card.title, key) end
   g.card:SetPoint("TOPLEFT")
   local inner = g.card.body
   if optional then
@@ -48,34 +50,52 @@ function Panel.At(p, control, parent, x, y, width, height)
   p.placements[#p.placements + 1] = { control, parent, x, y, width, height }
   return control
 end
+-- A tab or an Add button can focus a field below the current viewport.
+-- Leave room for its caption and move the list before showing suggestions.
+function Panel.RevealField(field)
+  local form = Panel.frame.form
+  local _, y = field:GetCenter()
+  local _, mid = form.view:GetCenter()
+  if not y or not mid then return end
+  local visible = (form.view:GetHeight() - field:GetHeight()) / 2
+  if y - mid > visible - 32 or mid - y > visible - 8 then
+    form:Scroll(form.offset + mid - y)
+  end
+end
+
 function Panel.Field(p, parent, key, label, y, width)
-  local f = Kit.Input(parent, type(width) == "number" and width or 260, label)
+  local f = Kit.Input(parent, type(width) == "number" and width or 260, "")
+  Localization.Bind(f.caption, label)
+  f:HookScript("OnEditFocusGained", Panel.RevealField)
   Panel.At(p, f, parent, 0, y, width or "full", 32)
   p[key] = f
   p.inputs[#p.inputs + 1] = f
-  f:SetScript("OnTextChanged", function(self)
-    Panel.opts[key] = self:GetText()
+  Kit.OnTextChange(f, function(_, value)
+    Panel.opts[key] = value
+    if key == "unitName" and value:match("%S") then Panel.opts.target = "name" end
     Panel.Update()
   end)
   return f
 end
 
 local function Action(p)
-  local g = Panel.Group(p, Locale:Get("macros.buildpanel.1_choose_an_action.f17152"))
+  local g = Panel.Group(p, "macros.buildpanel.1_choose_an_action.f17152")
   p.actionGroup, p.verbs = g, {}
-  for i, v in ipairs({ { "cast", Locale:Get("macros.buildpanel.cast_spell.26627e") }, { "use", Locale:Get("macros.buildpanel.use_item.f76d18") },
-    { "castsequence", Locale:Get("macros.buildpanel.sequence.5c8f4e") }, { "castrandom", Locale:Get("macros.buildpanel.random.58d888") } }) do
-    local b = Kit.Choice(g.body, v[2], 130, "radio", function(self)
+  for i, v in ipairs({ { "cast", "macros.buildpanel.cast_spell.26627e" }, { "use", "macros.buildpanel.use_item.f76d18" },
+    { "castsequence", "macros.buildpanel.sequence.5c8f4e" }, { "castrandom", "macros.buildpanel.random.58d888" } }) do
+    local b = Kit.Choice(g.body, "", 130, "radio", function(self)
+      Kit.Dropdown.Hide()
+      p.spell:ClearFocus(); p.stepSpell:ClearFocus()
       Panel.opts.verb = self.value
       p.spell.caption:SetText(Panel.CAPTIONS[self.value])
       Panel.Update()
     end)
+    Localization.Bind(b, v[2])
     b.value = v[1]
     Panel.At(p, b, g.body, (i - 1) % 2 == 0 and 0 or "half", math.floor((i - 1) / 2) * 38, "half", 32)
     p.verbs[i] = b
   end
-  local spell = Panel.Field(p, g.body, "spell", Panel.CAPTIONS.cast, 100, Macros.Ranks.Supported() and "spell" or nil)
-  spell:SetScript("OnTextChanged", function(self) Panel.opts.spell = self:GetText(); Panel.Update() end)
+  local spell = Panel.Field(p, g.body, "spell", "macros.buildpanel.spell_name.18fc9e", 100, Macros.Ranks.Supported() and "spell" or nil)
   Macros.Suggest.Attach(spell, function(text)
     local verb = Panel.opts.verb
     if verb == "use" then return Macros.Suggest.ItemProvider(text) end
@@ -84,7 +104,7 @@ local function Action(p)
     return provider(text)
   end)
   Kit.Tooltip(spell, function() return { Locale:Get("macros.buildpanel.spell_or_item.6b8104"), Locale:Get("macros.buildpanel.use_its_exact_name_click_for_suggestions.ced43e") } end)
-  local rank = Panel.Field(p, g.body, "rank", Locale:Get("macros.buildoptions.rank.dd48a1"), 100, 44)
+  local rank = Panel.Field(p, g.body, "rank", "macros.buildoptions.rank.dd48a1", 100, 44)
   p.placements[#p.placements][3] = "rank"
   rank:SetMaxLetters(2)
   rank:SetShown(Macros.Ranks.Supported())
@@ -93,9 +113,7 @@ local function Action(p)
   g.contentHeight = 132
 end
 
-local function Target(p)
-  local g = Panel.Group(p, Locale:Get("macros.buildpanel.2_choose_a_target.97e399"))
-  p.targetGroup = g
+local function TargetChoices()
   local choices = { { key = "auto", label = Locale:Get("macros.buildpanel.normal_spell_targeting.124553") } }
   for _, key in ipairs({ "target", "focus", "mouseover", "player", "cursor" }) do
     choices[#choices + 1] = { key = key, label = Macros.Config.UNITS[key].tip }
@@ -105,7 +123,12 @@ local function Target(p)
     choices[#choices + 1] = { key = "arena" .. i, label = Locale:Format("macros.buildpanel.arena_enemy_i.42da6a", { i = i }) }
   end
   choices[#choices + 1] = { key = "name", label = Locale:Get("macros.buildpanel.a_named_group_member.614f32") }
-  p.target = Kit.Select(g.body, { width = 260, menu = true, choices = choices, value = "auto",
+  return choices
+end
+local function Target(p)
+  local g = Panel.Group(p, "macros.buildpanel.2_choose_a_target.97e399")
+  p.targetGroup = g
+  p.target = Kit.Select(g.body, { width = 260, menu = true, choices = TargetChoices(), value = "auto",
     onChange = function(_, key)
       Panel.opts.target = key ~= "auto" and key or nil
       Panel.Update()
@@ -126,12 +149,7 @@ local function Target(p)
   p.targetHint = Theme.Text(g.body, "body", "textMuted")
   p.targetHint:SetJustifyH("LEFT"); p.targetHint:SetJustifyV("TOP"); p.targetHint:SetWordWrap(true)
   Panel.At(p, p.targetHint, g.body, 0, 40, "full", 36)
-  p.unitName = Panel.Field(p, g.body, "unitName", Locale:Get("macros.buildpanel.player_name_in_your_party_or_raid.84c973"), 104)
-  p.unitName:SetScript("OnTextChanged", function(self)
-    Panel.opts.unitName = self:GetText()
-    if Panel.opts.unitName:match("%S") then Panel.opts.target = "name" end
-    Panel.Update()
-  end)
+  p.unitName = Panel.Field(p, g.body, "unitName", "macros.buildpanel.player_name_in_your_party_or_raid.84c973", 104)
   g.contentHeight = 76
 end
 
@@ -190,7 +208,7 @@ function Panel.Layout()
         Kit.Place(g, "TOPLEFT", p.form.body, "TOPLEFT", 0, -y, card, h)
       end
       if g.optional then
-        g.header:SetText((g.open and "-  " or "+  ") .. g.label .. (g.active > 0 and (" (" .. g.active .. ")") or ""))
+        g.header:SetText((g.open and "-  " or "+  ") .. Locale:Get(g.label) .. (g.active > 0 and (" (" .. g.active .. ")") or ""))
       end
       y = y + h + 8 * scale
     end
@@ -214,7 +232,9 @@ function Panel.Create(w, top)
   p.right.bg:SetPoint("TOPLEFT", -12, 12); p.right.bg:SetPoint("BOTTOMRIGHT", 12, -12)
   p.right.edge = Kit.Outline(p.right, "border", -12)
   p.right.bevel = Kit.Bevel(p.right, -11)
+  Panel.ActionList(p)
   Action(p)
+  Panel.StepList(p)
   Target(p)
   Panel.Options(p)
   Panel.Editor(p)
@@ -230,6 +250,12 @@ function Panel.Create(w, top)
   end
   Theme.OnChange(Remeasure)
   Macros.Host.OnFontScaleChange(Remeasure)
+  Kit.OnLocale(p, function()
+    p.target:SetChoices(TargetChoices())
+    p.spell.caption:SetText(Panel.CAPTIONS[Panel.opts.verb or "cast"])
+    Remeasure()
+    Panel.Update()
+  end)
   Panel.Layout()
   p:Hide()
 end

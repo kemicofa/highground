@@ -222,7 +222,7 @@ function C.Compile(text, game)
     if level == "error" then out.errors = out.errors + 1 else out.warnings = out.warnings + 1 end
   end
   if #text > Macros.BODY_MAX then
-    report(0, "error", Locale:Format("macros.compiler.value1_characters_wow_allows_macros_body_max.e60e39", { value1 = string.format("%d", #text), Macros_BODY_MAX = string.format("%d", Macros.BODY_MAX) }))
+    report(0, "error", Locale:Format("macros.body.length", { used = #text, limit = Macros.BODY_MAX }))
   end
   if Trim(text) == "" then report(0, "error", Locale:Get("macros.compiler.the_macro_is_empty.333985")) end
   local n, firstCode, markers = 0, nil, 0
@@ -264,6 +264,7 @@ function C.Compile(text, game)
         entry.clauses = C.Clauses(entry.args, add, game)
         for _, c in ipairs(entry.clauses) do
           if C.NEEDS_ACTION[cmd] and c.action == "" then add("error", Locale:Format("macros.compiler.cmd_needs_a_spell_or_item_after.a98603", { cmd = cmd })) end
+          local list
           if kind == "seq" then
             local reset, rest = c.action:match("^reset=(%S+)%s*(.*)$")
             c.reset = reset
@@ -272,8 +273,14 @@ function C.Compile(text, game)
                 add("error", "reset=" .. r .. ": " .. RESET_HINT)
               end
             end
-            c.steps = Host.Split(rest or c.action)
+            list = rest or c.action
+            c.steps = Host.Split(list)
             if #c.steps == 0 then add("error", Locale:Get("shared.copy.castsequence_needs_spells_separated_by_commas.b6d748")) end
+          elseif cmd == "castrandom" or cmd == "userandom" then
+            list = c.action
+          end
+          if list and list:match("%S") and ("," .. list .. ","):find(",%s*,") then
+            add("error", Locale:Get("macros.steps.missing"))
           end
         end
       elseif cmd == "run" or cmd == "script" then

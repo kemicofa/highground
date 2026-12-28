@@ -58,7 +58,7 @@ Highground is a PvP addon for World of Warcraft Retail, WoW Forever and Cataclys
 ### 🧙 Macros
 
 - **Ready-made macros:** PvP and PvE macros for your class: interrupts, crowd control, mouseover heals and more.
-- **Builder:** write your own; each line is explained in plain English and mistakes are flagged as you type.
+- **Builder** lets you order spells and items, set individual targets and build sequences. Check each line before saving.
 - **Spell ranks:** on WoW Forever, buttons and macros move to your highest rank.
 
 ### 🪟 Highground window

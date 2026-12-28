@@ -141,8 +141,8 @@ function Macros.CombatMessage() return Locale:Get("macros.store.leave_combat_fir
 function Macros.Save(name, body, perCharacter, expected, batch)
   if InCombatLockdown() then return false, Macros.CombatMessage() end
   name = type(name) == "string" and Host.Trim(name) or ""
-  if name == "" or #name > Macros.NAME_MAX or name:find("%c") then return false, Locale:Get("macros.store.name_must_be_1_to_16_characters.2c9301") end
-  if type(body) ~= "string" or #body > Macros.BODY_MAX then return false, Locale:Get("macros.store.macro_must_be_255_characters_or_fewer.41c338") end
+  if name == "" or #name > Macros.NAME_MAX or name:find("%c") then return false, Locale:Get("macros.name.limit") end
+  if type(body) ~= "string" or #body > Macros.BODY_MAX then return false, Locale:Format("macros.body.limit", { limit = Macros.BODY_MAX }) end
   local tab = perCharacter and "character" or "general"
   local old, readable = Macros.Unique(name, perCharacter, batch)
   if not readable then return false, Locale:Format("macros.save.unverified", { name = name }) end

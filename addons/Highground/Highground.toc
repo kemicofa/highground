@@ -321,12 +321,14 @@ libs/bounty/Kills.lua
 libs/bounty/Recovery.lua
 libs/bounty/Marks.lua
 libs/bounty/Widgets.lua
+libs/bounty/Currency.lua
 libs/bounty/Navigation.lua
 libs/bounty/GoldView.lua
 libs/bounty/GoldTooltip.lua
 libs/bounty/TermsEditor.lua
 libs/bounty/Form.lua
 libs/bounty/FormSteps.lua
+libs/bounty/FormTargets.lua
 libs/bounty/Preferences.lua
 libs/bounty/BoardModel.lua
 libs/bounty/BoardActions.lua

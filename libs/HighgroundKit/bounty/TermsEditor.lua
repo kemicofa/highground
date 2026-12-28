@@ -3,12 +3,19 @@ local B, Kit, Theme = ns.Bounty, ns.Kit, ns.Theme
 local E = {}
 B.TermsEditor = E
 
+function E.Count(w)
+  local value = w.kills and w.kills:GetText()
+  local n = value and value:match("^%s*(%d%d?)%s*$")
+  n = tonumber(n)
+  return n and n >= 1 and n <= B.Terms.MAX_KILLS and n or nil
+end
+
 function E.Read(w)
   local methods = {}
   for _, method in ipairs(B.Terms.methods) do
     if w.selectedMethods[method.id] then methods[#methods + 1] = method.id end
   end
-  return { killsRequired = tonumber(w.kills:GetText()), killMethods = table.concat(methods, ".") }
+  return { killsRequired = E.Count(w), killMethods = table.concat(methods, ".") }
 end
 
 function E.Set(w, b)
@@ -29,8 +36,8 @@ function E.Build(w, parent)
   w.huntSummary = Theme.Text(parent, "bodySmall", "textMuted")
   w.huntSummary:SetJustifyH("LEFT"); w.huntSummary:SetWordWrap(true)
   w.kills = ns.Localization.BindWidget(Kit.Input(parent, 120, ns.Locale:Get("shared.termseditor.number_of_kills_1_20.665199")), { caption = "shared.termseditor.number_of_kills_1_20.665199" })
-  w.kills:SetMaxLetters(2)
-  w.killBudget = Theme.Text(parent, "bodySmall", "textMuted")
+  -- Keep an oversized paste visible so 200 is rejected, never saved as 20.
+  w.killBudget = Theme.Text(parent, "heading", "gold")
   w.killBudget:SetJustifyH("LEFT"); w.killBudget:SetJustifyV("TOP"); w.killBudget:SetWordWrap(true)
   w.methodLabel = Theme.Text(parent, "heading", "text"); ns.Localization.Bind(w.methodLabel, "shared.termseditor.preferred_finish_optional.511b37")
   w.methodHint = Theme.Text(parent, "bodySmall", "textMuted")
@@ -46,7 +53,11 @@ function E.Build(w, parent)
     Kit.Tooltip(button, { B.Terms.Label(method), method.hint })
     w.methodButtons[method.id] = button
   end
-  Kit.OnTextChange(w.kills, function() w.error:SetText(""); B.Form.Funding(w); if w.LayoutPage then w:LayoutPage() end end)
+  Kit.OnTextChange(w.kills, function()
+    w.error:SetText("")
+    if w.step == 2 then B.Form.Funding(w) end
+    if w.LayoutPage then w:LayoutPage() end
+  end)
   w.kills:SetScript("OnEnterPressed", function(self) self:ClearFocus(); w.note:SetFocus() end)
 end
 
@@ -57,19 +68,17 @@ function E.Layout(w, width, y, extra)
   w.huntSummary:ClearAllPoints(); w.huntSummary:SetPoint("TOPLEFT", w.customizeButton, "TOPRIGHT", 14, 0)
   w.huntSummary:SetWidth(width - w.customizeButton:GetWidth() - 14)
   local terms = E.Read(w)
-  local count = terms.killsRequired or 1
+  local count = terms.killsRequired or "—"
   w.huntSummary:SetText(count .. (count == 1 and ns.Locale:Get("shared.termseditor.kill.fab24c") or ns.Locale:Get("shared.termseditor.kills.e2a521")) .. " · "
-    .. (terms.killMethods ~= "" and ns.Locale:Get("shared.termseditor.preferred_finish_selected.eefa81") or ns.Locale:Get("shared.claimview.any_finish.36e00e"))
-    .. (count > 1 and (ns.Locale:Format("shared.termseditor.value2_total_reward.191eda", { value2 = ns.Util.Gold((B.Terms.Gold(w.gold:GetText()) or 0) * count) })) or ""))
+    .. (terms.killMethods ~= "" and ns.Locale:Get("shared.termseditor.preferred_finish_selected.eefa81") or ns.Locale:Get("shared.claimview.any_finish.36e00e")))
   w.huntSummary:SetHeight(w.huntSummary:GetStringHeight())
-  y = y + math.max(w.customizeButton:GetHeight(), w.huntSummary:GetHeight()) + 32
-  for _, control in ipairs({ w.kills, w.kills.caption, w.killBudget, w.methodLabel, w.methodHint }) do control:SetShown(w.customize == true) end
+  y = y + math.max(w.customizeButton:GetHeight(), w.huntSummary:GetHeight()) + (w.customize and 30 * (extra + 1) or 8)
+  for _, control in ipairs({ w.kills, w.kills.caption, w.methodLabel, w.methodHint }) do control:SetShown(w.customize == true) end
   for _, button in pairs(w.methodButtons) do button:SetShown(w.customize == true) end
   if not w.customize then return y end
+  w.fieldY[w.kills] = y
   Kit.Place(w.kills, "TOPLEFT", w.kills:GetParent(), "TOPLEFT", 0, -y, width * 0.42, w.kills:GetHeight())
-  w.killBudget:ClearAllPoints(); w.killBudget:SetPoint("TOPLEFT", w.kills, "TOPRIGHT", 14, 0)
-  w.killBudget:SetWidth(width * 0.58 - 14); w.killBudget:SetHeight(w.killBudget:GetStringHeight())
-  y = y + math.max(w.kills:GetHeight(), w.killBudget:GetHeight()) + 24
+  y = y + w.kills:GetHeight() + 16
   w.methodLabel:ClearAllPoints(); w.methodLabel:SetPoint("TOPLEFT", 0, -y); w.methodLabel:SetWidth(width)
   y = y + w.methodLabel:GetStringHeight() + 10
   w.methodHint:ClearAllPoints(); w.methodHint:SetPoint("TOPLEFT", 0, -y); w.methodHint:SetWidth(width)

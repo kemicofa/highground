@@ -19,8 +19,8 @@ local function Layout(w)
   w.content:SetPoint("BOTTOMRIGHT", -12, 82 + errorHeight)
   local width = w:GetWidth() - 48
   w.content.body:SetWidth(width)
-  local card, entered = w.targetCard, B.Terms.Gold(w.gold:GetText()) or 0
-  local amount = w.editing and entered - w.ownGold or entered
+  local card, entered = w.targetCard, B.Terms.Gold(w.gold:GetText())
+  local amount = w.editing and math.max(0, (entered or 0) - w.ownGold) or entered or 0
   card:ClearAllPoints(); card:SetPoint("TOPLEFT"); card:SetWidth(width)
   for _, key in ipairs({ "status", "trackingLabel", "class", "rewardLabel", "killProgress", "note", "owner", "location", "detail", "rule" }) do card[key]:Hide() end
   local portrait, x = 88 + (scale - 1) * 24, 132 + (scale - 1) * 24
@@ -30,21 +30,19 @@ local function Layout(w)
   local y = 20 + Place(card.title, ns.Locale:Get("shared.marks.wanted.a5eefe"), x, 20, width - x - 24) + 6
   y = y + Place(card.name, nil, x, y, width - x - 24) + 16
   local column = (width - x - 48) / 2
-  Place(w.currentLabel, ns.Locale:Get("shared.potview.current_pot.4cf7ef"), x, y, column)
-  y = y + Place(w.newLabel, ns.Locale:Get("shared.potview.with_your_gold.518e7d"), x + column + 24, y, column) + 4
+  local left = Place(w.currentLabel, ns.Locale:Get("shared.potview.current_pot.4cf7ef"), x, y, column)
+  local right = Place(w.newLabel, ns.Locale:Get("shared.potview.with_your_gold.518e7d"), x + column + 24, y, column)
+  y = y + math.max(left, right) + 4
   local old = Place(w.current, ns.Util.Gold(w.currentGold), x, y, column)
   local updated = Place(card.reward, ns.Util.Gold(w.currentGold + amount), x + column + 24, y, column)
   y = y + math.max(old, updated) + 12
   y = y + Place(w.perKill, ns.Locale:Get("shared.potview.gold_per_approved_kill.80751f"), x, y, width - x - 24) + 16
   card:SetHeight(math.max(y, portrait + card.likeness:GetHeight() + 54)); card:Show()
   y = card:GetHeight() + 42
-  w.gold:ClearAllPoints(); w.gold:SetPoint("TOPLEFT", 4, -y); w.gold:SetSize(width - 8, 38 * scale)
-  y = y + w.gold:GetHeight() + 10
-  Kit.LayoutGrid(w.amounts, { width = width - 8, columns = 4, height = 30 * scale, x = 4, y = -y })
-  for _, button in ipairs(w.amounts) do button:SetSelected(not w.editing and amount == button.amount) end
-  y = y + 30 * scale + 14
+  y = B.Currency.Layout(w, width - 8, 4, y, scale) + 14
   local total = (w.ownGold + amount) * w.remaining
-  y = y + Place(w.commitment, ns.Locale:Format("shared.potview.your_reward_value2_per_kill_up_to.6a0f23", { value2 = ns.Util.Gold(w.ownGold + amount), value4 = ns.Util.Gold(total), w_remaining = w.remaining, value8 = (w.remaining == 1 and "kill" or "kills") }), 4, y, width - 8) + 22
+  local unit = ns.Locale:Get(w.remaining == 1 and "shared.termseditor.kill.fab24c" or "shared.termseditor.kills.e2a521")
+  y = y + Place(w.commitment, ns.Locale:Format("shared.potview.your_reward_value2_per_kill_up_to.6a0f23", { value2 = ns.Util.Gold(w.ownGold + amount), value4 = ns.Util.Gold(total), w_remaining = w.remaining, value8 = ns.Util.Trim(unit) }), 4, y, width - 8) + 22
   y = y + Place(w.conditions, nil, 4, y, width - 8) + 14
   y = y + Place(w.terms, nil, 4, y, width - 8) + 10
   w.content.body:SetHeight(y); w.content:Refresh()
@@ -68,12 +66,7 @@ function M.Open(source, preview)
     w.current, w.perKill = B.Wanted.Text(card, "displayLarge", "posterMuted"), B.Wanted.Text(card, "bodySmall", "posterMuted")
     for _, text in ipairs({ w.currentLabel, w.newLabel, w.current, w.perKill }) do text:SetJustifyH("CENTER") end
     w.gold = ns.Localization.BindWidget(Kit.Input(w.content.body, 560, ns.Locale:Get("shared.potview.your_gold_to_add_per_approved_kill.aa25a6")), { caption = "shared.potview.your_gold_to_add_per_approved_kill.aa25a6" })
-    T.SetRole(w.gold, "number")
-    w.amounts = {}
-    for i, amount in ipairs({ "10", "50", "100", "500" }) do
-      local button = Kit.Choice(w.content.body, "+" .. amount .. "g", 100, "check", function() w.gold:SetText(tostring((w.editing and w.ownGold or 0) + tonumber(amount))); w.gold:ClearFocus() end)
-      button.amount = tonumber(amount); w.amounts[i] = button
-    end
+    B.Currency.Build(w, true)
     w.commitment, w.conditions, w.terms = T.Text(w.content.body, "body", "gold"), T.Text(w.content.body, "body", "text"), T.Text(w.content.body, "bodySmall", "textMuted")
     for _, text in ipairs({ w.commitment, w.conditions, w.terms }) do text:SetWordWrap(true); text:SetJustifyH("LEFT"); text:SetJustifyV("TOP") end
     w.error = T.Text(w, "body", "warning"); w.error:SetWordWrap(true); w.error:SetJustifyH("LEFT")
@@ -98,11 +91,12 @@ function M.Open(source, preview)
       w:Hide(); B.Say(ns.Locale:Get("shared.potview.reward_updated_open_the_bounty_and_choose.d6ce81"))
     end }), "shared.potview.accept_terms_add_gold.559dfb"); w.add:SetPoint("BOTTOMRIGHT", -24, 24)
     w.Layout = Layout
-    w.gold:HookScript("OnTextChanged", function() w.error:SetText(""); w:Layout() end)
+    Kit.OnTextChange(w.gold, function() w.error:SetText(""); w:Layout() end)
     ns.Core.OnFontScaleChange(function() w:Layout() end)
   end
   local w = M[field]
-  local pot = preview and B.Preview.bounty or M.Find(source.name)
+  w.sample = preview and B.Preview.bounty or nil
+  local pot = w.sample or M.Find(source.name)
   w.sourceID, w.contract = M.ID(source), M.Contract(source)
   local own = preview and B.Preview.state.addedContribution or not preview and M.Own(source.name)
   local progress = own or not preview and M.Source(w.contract.id) or source

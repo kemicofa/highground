@@ -24,8 +24,13 @@ p.add_argument('--standalones', action='store_true', help='Show all six redundan
 a = p.parse_args()
 data = json.loads(subprocess.check_output(['luajit', '../../tools/macro_preview.lua', a.theme, a.scale, a.state, a.chapter, a.step, a.map_art, 'standalones' if a.standalones else '', a.locale], cwd=ROOT/'addons/Highground'))
 css = []
+if any(f.get('bountyIcon') for f in data['frames']):
+    sheet = tga_data(ROOT / 'libs/HighgroundKit/media/BountyIcons.tga')
+    css.append(f'body{{--bounty-icons:url({sheet})}}')
 crest = crest_data()
 logos = {path.stem: tga_data(path) for path in (ROOT/'addons/Highground/assets/logos').glob('*.tga')}
+if any(f.get('guideLogo') == 'BountyUnknown' for f in data['frames']):
+    logos['BountyUnknown'] = tga_data(ROOT / 'libs/HighgroundKit/media/BountyUnknown.tga')
 for font in (ROOT/'libs/HighgroundKit/media').glob('*.ttf'):
     encoded = base64.b64encode(font.read_bytes()).decode()
     css.append(f'@font-face{{font-family:"{font.stem}";src:url(data:font/ttf;base64,{encoded})}}')
@@ -66,6 +71,11 @@ for f in data['frames']:
         style.append(f'background:url({crest}) center/contain no-repeat')
     if f.get('guideLogo'):
         style.append(f'background:url({logos[f["guideLogo"]]}) center/contain no-repeat')
+    if f.get('bountyIcon'):
+        left, right, top, bottom = f['texCoord']
+        xpos, ypos = -left * w / (right - left), -top * h / (bottom - top)
+        style.append(f'mask:var(--bounty-icons) {xpos}px {ypos}px/400% 400% no-repeat')
+        style.append('background:' + rgba(f.get('vertex') or [1, 1, 1, 1]))
     if f.get('sampleTile'):
         tile = Path(a.map_art) / f'WarsongGulch{f["sampleTile"]}.PNG'
         encoded = base64.b64encode(tile.read_bytes()).decode()
@@ -96,7 +106,8 @@ for f in data['frames']:
         cx, cy, cw, ch = f['clip']
         style.append(f'clip-path:inset({max(0, cy-y)}px {max(0, x+w-cx-cw)}px {max(0, y+h-cy-ch)}px {max(0, cx-x)}px)')
     if f['kind']=='EditBox':
-        style.append('padding-left:4px')
+        left, right = (f.get('insets') or [4, 4])[:2]
+        style.append(f'padding:0 {right}px 0 {left}px;line-height:{h}px')
     if f.get('check'):
         style.append('color:#338b46;font:24px Arial;text-align:center')
     text = '✓' if f.get('check') else colored(f.get('text') or '')

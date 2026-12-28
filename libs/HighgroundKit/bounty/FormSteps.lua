@@ -13,11 +13,16 @@ end
 
 function F.ValidateStep(w, step)
   local name = P.Name(F.Name(w))
-  if not name or name == B.Me() and not w.preview then return ns.Locale:Get("shared.formsteps.enter_another_player_s_name.669f81"), w.name end
+  if not name or not w.preview and B.IsMe(name) then
+    return ns.Locale:Get("shared.formsteps.enter_another_player_s_name.669f81"), w.name
+  end
   if w.formMode == "guild" and not w.preview and not B.Organizations.Member(w.organizationID) then
     return ns.Locale:Get("shared.formsteps.join_a_guild_or_community_choose_it.5c2fb2"), w.name
   end
-  if step == 1 then return end
+  if step == 1 then
+    if not w.preview and F.Changed(w, name) then return ns.Locale:Get("bounty.form.changed"), w.name end
+    return
+  end
   local gold = B.Terms.Gold(w.gold:GetText())
   if not gold or w.formMode == "public" and gold < 1 then
     return ns.Locale:Format("shared.formsteps.enter_a_whole_gold_amount_value2.ff320f", { value2 = (w.formMode == "public" and ns.Locale:Get("shared.formsteps.of_at_least_1g.ab8a96") or ns.Locale:Get("shared.formsteps.or_leave_it_blank_for_tracking.bf19e3")) }), w.gold
@@ -25,7 +30,7 @@ function F.ValidateStep(w, step)
   if w.formMode == "public" and not P.Duration(w.duration:GetText()) then
     return ns.Locale:Get("shared.formsteps.choose_an_expiry_from_5_minutes_to.ed2c89"), w.duration
   end
-  local terms, err = B.Terms.Validate(tonumber(w.kills:GetText()) or 0, B.TermsEditor.Read(w).killMethods)
+  local terms, err = B.Terms.Validate(B.TermsEditor.Count(w) or 0, B.TermsEditor.Read(w).killMethods)
   if not terms then w.customize = true; return err, w.kills end
   -- Keep the whole note or let the author shorten it before saving.
   local note = B.Clean(w.note:GetText())
@@ -51,7 +56,42 @@ function F.Advance(w)
     if field:IsShown() then field:SetFocus() end
     return
   end
-  if w.step < 3 then F.Step(w, w.step + 1) else F.Save(w) end
+  if w.step == 1 then
+    F.Step(w, 2)
+    w.gold:SetFocus()
+    w.gold:HighlightText()
+  elseif w.step == 2 then F.Step(w, 3)
+  else F.Save(w) end
+end
+
+-- Tab cycles the visible fields in reading order. Enter can reach the
+-- review, but only the explicit final button commits a reward.
+function F.Keyboard(w)
+  local order = { w.gold, w.duration, w.kills, w.note }
+  local function Tab(field)
+    local direction = IsShiftKeyDown and IsShiftKeyDown() and -1 or 1
+    for i, current in ipairs(order) do
+      if current == field then
+        for offset = 1, #order do
+          local nextField = order[(i - 1 + direction * offset) % #order + 1]
+          if nextField:IsVisible() then
+            field:ClearFocus()
+            nextField:SetFocus()
+            return
+          end
+        end
+      end
+    end
+  end
+  for _, field in ipairs(order) do field:SetScript("OnTabPressed", Tab) end
+  local function Advance(field)
+    if not field:IsVisible() or w.step == 3 then return end
+    field:ClearFocus()
+    F.Advance(w)
+  end
+  w.name:SetScript("OnEnterPressed", Advance)
+  w.gold:SetScript("OnEnterPressed", Advance)
+  w.note:SetScript("OnEnterPressed", Advance)
 end
 
 -- Match the journal profile's hierarchy: accented identity, one stats strip,
@@ -133,7 +173,8 @@ function F.BuildSteps(w)
   w.step = 1
   w.stepper = Kit.ProgressStepper(w, { steps = LABELS, tone = "gold", onSelect = function(_, index) F.Step(w, index) end })
   w.steps = w.stepper.buttons
-  w.stepTitle = Kit.Paragraph(w.fields.body, "heading", "text")
+  w.stepTitle = Kit.Paragraph(w.fields.body, "bodyLarge", "gold")
+  w.stepTitle:SetNonSpaceWrap(true)
   w.reviewPoster = B.Wanted.Build(w.fields.body)
   w.review = BuildReview(w)
   w.previous = ns.Localization.Bind(Kit.Button(w, ns.Locale:Get("highground.coachview.back.b52b36"), 110, 32, { onClick = function() F.Step(w, w.step - 1) end }), "highground.coachview.back.b52b36")
@@ -171,26 +212,35 @@ function F.Layout(w)
   w.stepper:SetCurrent(step)
   w.stepper:Layout()
   local function Show(controls, on)
-    for _, control in ipairs(controls) do control:SetShown(on); if control.caption then control.caption:SetShown(on) end end
+    for _, control in ipairs(controls) do
+      control:SetShown(on)
+      if control.caption then control.caption:SetShown(on) end
+      if control.captionIcon then control.captionIcon:SetShown(on) end
+    end
   end
   Show({ w.name, w.target, w.audienceLabel, w.audienceHint }, step == 1)
   w.modeSelect:SetShown(step == 1)
   w.organization:SetShown(step == 1 and w.formMode == "guild" and not w.preview)
-  Show({ w.gold, w.goldSummary, w.goldWarning, w.goldDetails, w.note, w.customizeButton, w.huntSummary }, step == 2)
+  Show({ w.gold, w.goldSummary, w.goldWarning, w.goldDetails, w.note, w.customizeButton, w.huntSummary, w.killBudget }, step == 2)
+  Show(w.amounts, step == 2)
   Show({ w.expiry }, step == 2 and w.formMode == "public")
   Show({ w.duration }, step == 2 and w.formMode == "public" and w.durationChoice == "custom")
-  Show({ w.kills, w.killBudget, w.methodLabel, w.methodHint }, step == 2 and w.customize == true)
+  Show({ w.kills, w.methodLabel, w.methodHint }, step == 2 and w.customize == true)
   for _, button in pairs(w.methodButtons) do button:SetShown(step == 2 and w.customize == true) end
   w.reviewPoster:SetShown(step == 3); w.review:SetShown(step == 3); w.terms:SetShown(step == 3)
   w.previous:SetShown(step > 1)
   w.previous:ClearAllPoints(); w.previous:SetPoint("BOTTOMLEFT", 24, 22)
   w.previous:SetSize(110 * scale, 32 * scale)
   w.cancel:SetShown(step == 1); w.cancel:SetText(w.preview and ns.Locale:Get("shared.form.return.24f096") or ns.Locale:Get("highground.root.cancel.77dfd2"))
-  w.cancel:SetSize(110 * scale, 32 * scale)
+  w.cancel:SetSize(Kit.LabelWidth(w.cancel, 94 * scale), 32 * scale)
   w.action:SetSize(math.max(180 * scale, w.action.label:GetStringWidth() + 28), 32 * scale)
+  local stacked = F.LayoutQuick(w, scale)
+  w.error:ClearAllPoints()
+  w.error:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", 24, 32 + 32 * scale + stacked)
+  w.error:SetPoint("RIGHT", w, "RIGHT", -24, 0)
   w.error:SetHeight(44 * scale)
   w.fields:ClearAllPoints(); w.fields:SetPoint("TOPLEFT", w.stepper, "BOTTOMLEFT", 0, -20)
-  w.fields:SetPoint("BOTTOMRIGHT", -24, 120 + 24 * extra)
+  w.fields:SetPoint("BOTTOMRIGHT", -24, 44 + 76 * scale + stacked)
   local y = 0
   local function Text(text, value, gap)
     text:ClearAllPoints(); text:SetPoint("TOPLEFT", 0, -y); text:SetWidth(width)
@@ -208,32 +258,52 @@ function F.Layout(w)
     y = y + input:GetHeight() + 16
   end
   w.stepTitle:SetShown(step < 3)
-  if step < 3 then Text(w.stepTitle, step == 1 and ns.Locale:Get("shared.formsteps.choose_your_target.80b504") or ns.Locale:Get("shared.formsteps.set_the_reward.cb2e12"), 16) end
   if step == 1 then
-    local targetWidth = 120 * scale
+    Text(w.stepTitle, ns.Locale:Get("shared.formsteps.choose_your_target.80b504"), 8)
+  elseif step == 2 then
+    local name = P.Name(F.Name(w))
+    local audience = w.formMode == "guild" and not w.preview and B.Organizations.Label(w.organizationID)
+      or w.modes[w.formMode].label:GetText()
+    Text(w.stepTitle, name and ns.Core.DisplayName(name, true) .. "  ·  " .. audience
+      or ns.Locale:Get("shared.formsteps.set_the_reward.cb2e12"), 6)
+  end
+  if step ~= 1 then F.LayoutTargets(w, width, scale, 0) end
+  if step == 1 then
+    local targetWidth = math.min(width * 0.48, Kit.LabelWidth(w.target, 142 * scale))
     Input(w.name, width - targetWidth - 12)
     Kit.Place(w.target, "TOPRIGHT", w.fields.body, "TOPRIGHT", 0, -w.fieldY[w.name], targetWidth, w.name:GetHeight())
+    B.Widgets.FitIcon(w.target)
+    y = F.LayoutTargets(w, width, scale, y)
     y = y + 12; Text(w.audienceLabel, ns.Locale:Get("shared.formsteps.who_can_see_this_bounty.618611"), 12)
     Kit.Place(w.modeSelect, "TOPLEFT", w.fields.body, "TOPLEFT", 0, -y)
     y = y + w.modeSelect:Layout(width) + 14
+    for _, button in pairs(w.modes) do B.Widgets.FitIcon(button) end
     Text(w.audienceHint)
     if w.organization:IsShown() then w.organization:ClearAllPoints(); w.organization:SetPoint("TOPLEFT", 0, -y); w.organization:SetWidth(width); y = y + 44 * scale end
   elseif step == 2 then
-    Input(w.gold)
-    Text(w.goldSummary, nil, 12)
-    w.goldDetails:ClearAllPoints(); w.goldDetails:SetPoint("TOPLEFT", 0, -y); w.goldDetails:SetSize(160 * scale, 28 * scale)
-    y = y + 28 * scale + 14
-    if w.goldWarning:GetText() ~= "" then Text(w.goldWarning) else w.goldWarning:Hide() end
+    y = y + 24 * scale
+    w.fieldY[w.gold] = y
+    y = B.Currency.Layout(w, width, 0, y, scale) + 8
+    Text(w.killBudget, nil, 10)
+    local settings = math.min(width, Kit.LabelWidth(w.goldDetails, 154 * scale))
+    local stacked = width - settings < 200 * scale
+    Kit.Place(w.goldSummary, "TOPLEFT", w.fields.body, "TOPLEFT", 0, -y, stacked and width or width - settings - 16, 0)
+    w.goldSummary:SetHeight(math.ceil(w.goldSummary:GetStringHeight()) + 2)
+    local h = w.goldSummary:GetHeight()
+    if stacked then y, h = y + h + 8, 0 end
+    Kit.Place(w.goldDetails, "TOPLEFT", w.fields.body, "TOPLEFT", stacked and 0 or width - settings, -y, settings, 28 * scale)
+    B.Widgets.FitIcon(w.goldDetails)
+    y = y + math.max(h, w.goldDetails:GetHeight()) + 10
+    if w.goldWarning:GetText() ~= "" then Text(w.goldWarning, nil, 10) else w.goldWarning:Hide() end
     if w.formMode == "public" then
       y = y + 24 * scale
       Kit.Place(w.expiry, "TOPLEFT", w.fields.body, "TOPLEFT", 0, -y)
       Kit.Place(w.expirySelect, "TOPLEFT", w.expiry, "TOPLEFT", 0, 0)
       local height = w.expirySelect:Layout(width)
       w.expiry:SetSize(width, height)
-      y = y + height + 16
+      y = y + height + 12
       if w.durationChoice == "custom" then Input(w.duration) end
     end
-    w.fieldY[w.kills] = y + 60
     y = B.TermsEditor.Layout(w, width, y, extra)
     Input(w.note)
   else

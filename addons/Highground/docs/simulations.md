@@ -95,7 +95,7 @@ The runner prints each scenario's result and exits unsuccessfully if any asserti
 | `bountyboard` | Bounties in battlegrounds and arenas, shared sightings, `/hg bounty`, board tabs, search and purse, alerts, theme and position |
 | `bountyshare` | Chat links between Highground players, including return to the separate board after import |
 | `bountypreview` | Local nearby, guild, shared and kill/claim previews; no real data or network changes |
-| `bountypublic` | Shared bounty commands, creation audiences, draft handling, preferences and board layout |
+| `bountypublic` | Shared bounty commands, creation audiences, draft handling, preferences and board layout. See also `tests/bounty_steps.lua` for keyboard navigation, recent enemies, the private shortcut, stale drafts and currency entry, and `tests/bounty_live_preview.lua` for local saves and contributions |
 | `macros` | Macro catalog in every game, copying to General and Character, the build tab, compiler diagnostics, autocomplete, existing macros, base64 sharing, saved variants, window position |
 | `macroforever` | WoW Forever presets: new spells and talents, renamed and removed spells, kept off Classic Era and TBC |
 | `macroedges` | Byte limits with localized names, form choices that no longer apply, unique ranked preset names, explicit editor save states, import and combat failures |

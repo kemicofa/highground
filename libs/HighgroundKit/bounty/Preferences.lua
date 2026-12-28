@@ -17,9 +17,10 @@ function Pref.Build(preview)
   w.receive:SetPoint("TOPLEFT", 24, -90)
   Kit.Tooltip(w.receive, function() return { ns.Locale:Get("shared.board.join_the_shared_board.fd8f75"), ns.Locale:Get("shared.preferences.receive_contributions_from_participating_players_on_your.4b4445") } end)
   w.threshold = ns.Localization.BindWidget(Kit.Input(w, 230, ns.Locale:Get("shared.preferences.notify_me_from_gold.090c60")), { caption = "shared.preferences.notify_me_from_gold.090c60" }); w.threshold:SetPoint("TOPLEFT", 24, -170)
+  B.Currency.Decorate(w.threshold)
   local function Save(self)
-    local value = tonumber(self:GetText())
-    if P.Integer(value, 0, 999999999) then
+    local value = B.Terms.Threshold(self:GetText())
+    if value then
       w.status:SetText("")
       if preview then B.Preview.state.minGold = value
       else ns.Core.SetOption("bountyMinGold", value); B.Board.Refresh() end

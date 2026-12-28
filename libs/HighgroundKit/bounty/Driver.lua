@@ -37,20 +37,61 @@ local function HookTooltip()
   end
 end
 
--- "Put a bounty" in other players' right-click menus (Retail and Forever
--- menus), except where Util.Restricted() would let it break the menu.
-local MENUS = { "MENU_UNIT_TARGET", "MENU_UNIT_ENEMY_PLAYER", "MENU_UNIT_FOCUS", "MENU_UNIT_PLAYER" }
+-- Chat and roster entries can have a player name but no unit. If a unit
+-- was supplied, require its own readable identity, never a fallback name.
+local MENUS = { TARGET = true, ENEMY_PLAYER = true, FOCUS = true, PLAYER = true,
+  PARTY = true, RAID_PLAYER = true, FRIEND = true, FRIEND_OFFLINE = true, GUILD = true, CHAT_ROSTER = true }
+local function Available()
+  return Core.db and Util.ModuleEnabled("bounties") and not InCombatLockdown() and not Util.Restricted()
+end
+local function MenuPlayer(context)
+  if type(context) ~= "table" or Util.secret(context.unit) then return end
+  local unit = context.unit
+  if unit then
+    if type(unit) ~= "string" or not Bounty.IsOtherPlayer(unit) then return end
+    return Core.CanonUnit(unit)
+  end
+  if Util.secret(context.server) or Util.secret(context.guid) then return end
+  local name, realm, guid = Plain(context.name), context.server, context.guid
+  if type(name) ~= "string" or name == UNKNOWNOBJECT or name == UNKNOWNBEING then return end
+  if guid and (type(guid) ~= "string" or not guid:match("^Player%-%w[%w%-]*$")) then return end
+  if ns.Caps.hideRealmNames and not guid and not name:match("%S%s+%S") then return end
+  if realm and realm ~= "" and not name:find("-", 1, true) then
+    if type(realm) ~= "string" then return end
+    name = name .. "-" .. realm
+  end
+  return Bounty.Public.Name(name)
+end
+local function MenuAction(context)
+  if not Available() then return end
+  local name = MenuPlayer(context)
+  if not name or Bounty.IsMe(name) then return end
+  local scope = Bounty.Scope.Key()
+  -- Keep the player whose menu was opened even if the target has changed.
+  return ns.Locale:Format("shared.driver.value1_put_a_bounty.ef359c", { value1 = ns.LABEL or "Highground" }), function()
+    if Available() and scope == Bounty.Scope.Key() then Bounty.Board.Open(name) end
+  end
+end
 local function HookMenus()
-  if not (Menu and Menu.ModifyMenu) then return end
-  for _, tag in ipairs(MENUS) do
-    pcall(Menu.ModifyMenu, tag, function(_, root, context)
-      if Util.Restricted() then return end
-      local unit = context and context.unit
-      if not (unit and Bounty.IsOtherPlayer(unit)) then return end
-      local key = Core.CanonUnit(unit)
-      if not key then return end
-      root:CreateDivider()
-      root:CreateButton(ns.Locale:Format("shared.driver.value1_put_a_bounty.ef359c", { value1 = (ns.LABEL or "Highground") }), function() Bounty.Board.Open(key) end)
+  if Menu and Menu.ModifyMenu then
+    for tag in pairs(MENUS) do
+      pcall(Menu.ModifyMenu, "MENU_UNIT_" .. tag, function(_, root, context)
+        local label, open = MenuAction(context)
+        if not open then return end
+        root:CreateDivider()
+        root:CreateButton(label, open)
+      end)
+    end
+  elseif UnitPopup_ShowMenu and hooksecurefunc and UIDropDownMenu_CreateInfo and UIDropDownMenu_AddButton then
+    hooksecurefunc("UnitPopup_ShowMenu", function(dropdown, which, unit, name)
+      if not MENUS[which] or UIDROPDOWNMENU_MENU_LEVEL and UIDROPDOWNMENU_MENU_LEVEL ~= 1 then return end
+      if not Available() then return end
+      local label, open = MenuAction({ unit = unit, name = name or dropdown and dropdown.name,
+        server = dropdown and dropdown.server, guid = dropdown and dropdown.guid })
+      if not open then return end
+      local info = UIDropDownMenu_CreateInfo()
+      info.text, info.notCheckable, info.func = label, true, open
+      UIDropDownMenu_AddButton(info, 1)
     end)
   end
 end

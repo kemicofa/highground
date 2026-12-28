@@ -137,7 +137,10 @@ t.test("a reflowed name field neither recomputes funding nor clears a validation
   t.equal(fundings, 0, "an unchanged name does not recompute funding")
   w.name:SetText("Enemy")
   t.equal(w.error:GetText(), "", "an edit clears the error")
-  t.equal(fundings, 1, "an edit recomputes funding once")
+  t.equal(fundings, 0, "editing a name does not scan the wallet")
+  B.Form.Advance(w)
+  t.equal(w.step, 2, "the typed name is valid")
+  t.equal(fundings, 1, "the reward step computes funding once for the final name")
   B.Form.Funding, w.name.SetWidth = funding, nil
   s:assertHealthy()
 end)

@@ -30,6 +30,35 @@ test("funding scans each wallet board once regardless of offer count", function(
   s:assertHealthy()
 end)
 
+test("a full queue does not consume a contribution's first directed offer", function()
+  local poster, contributor = F.new("Alice"), F.new("Bob")
+  local root = F.post(poster)
+  F.deliver(poster, contributor)
+  local B, public = contributor.ns.Bounty, P(contributor)
+  local original, calls, accept = public.Enqueue, 0, false
+  public.Enqueue = function(kind, value, target, ...)
+    if kind == "offer" and target == root.by then
+      calls = calls + 1
+      if not accept then return false end
+    end
+    return original(kind, value, target, ...)
+  end
+  contributor.ns.Presence.Clear()
+  local p = assert(B.Pot.Add(public.Data().offers[root.id], 100, true))
+  assert(calls > 0 and not public.Online(root.by), "the first queue was full and the poster is away")
+  accept, calls = true, 0
+  B.Pot.Queue(p)
+  equal(calls, 1, "an accepted first send can still happen")
+  B.Pot.Queue(p)
+  equal(calls, 1, "further funding updates require presence")
+  public.Heard(root.by)
+  B.Pot.Queue(p)
+  equal(calls, 2, "online recipients get the next update")
+  F.deliver(contributor, poster)
+  equal(P(poster).Data().offers[p.id].gold, 100, "the poster received the right contribution")
+  poster:assertHealthy(); contributor:assertHealthy()
+end)
+
 test("sharing is explicitly off by default and opt-out leaves the channel", function()
   local s = F.new("Alice", { saved = {} })
   equal(s.joins, 0, "no channel before consent")

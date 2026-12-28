@@ -151,6 +151,12 @@ class ReportTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(coverage.function_name(text, 7), name)
 
+    def test_uncompilable_modules_cannot_be_reported_as_fully_covered(self):
+        (self.root / "libs/Kit/never.lua").write_text("bad =\n")
+        with self.assertRaisesRegex(ValueError, "never.lua"):
+            coverage.report(self.root / "out", [], self.root)
+        self.assertFalse((self.root / "out/coverage.json").exists())
+
 
 class RunnerCoverageTests(unittest.TestCase):
     def setUp(self):
@@ -162,6 +168,15 @@ class RunnerCoverageTests(unittest.TestCase):
         contexts = contextlib.ExitStack()
         self.addCleanup(contexts.close)
         contexts.enter_context(contextlib.redirect_stdout(io.StringIO()))
+
+    def test_relative_output_is_shared_with_workers_in_addon_directories(self):
+        directory = self.root / "relative coverage"
+        self.addCleanup(os.chdir, Path.cwd())
+        os.chdir(self.root)
+        with patch.object(coverage, "report", return_value="summary"):
+            result = run_tests.main(["--addons-only", "--coverage", "--coverage-dir", directory.name], root=self.root)
+        self.assertEqual(result, 0)
+        self.assertTrue((directory / "hits/0000.tsv").is_file())
 
     def test_coverage_wraps_each_suite_and_reports_after_failures(self):
         with patch.object(run_tests, "run_suites", return_value=1) as lua, \
@@ -176,6 +191,38 @@ class RunnerCoverageTests(unittest.TestCase):
         self.assertEqual(suite.command[4:], ("tests/example_test.lua",))
         (results,) = [call.args[1] for call in report.call_args_list]
         self.assertEqual(results, [(Path(suite.command[3]), self.root / "addons/Example")])
+
+    def test_coverage_only_clears_current_hit_files_before_starting(self):
+        directory = self.root / "cov"
+        hits = directory / "hits"
+        hits.mkdir(parents=True)
+        (hits / "0000.tsv").write_text("stale")
+        (hits / "notes.tsv").write_text("keep")
+        with patch.object(run_tests, "run_suites", return_value=1), \
+                patch.object(coverage, "report", return_value="summary"):
+            status = run_tests.main(["--addons-only", "--coverage", "--coverage-dir", str(directory)], root=self.root)
+        self.assertEqual(status, 1)
+        self.assertFalse((hits / "0000.tsv").exists())
+        self.assertEqual((hits / "notes.tsv").read_text(), "keep")
+
+    def test_invalid_cached_timings_are_discarded_without_losing_valid_entries(self):
+        directory = self.root / "cov"
+        directory.mkdir()
+        history = directory / "timings.json"
+        name = "Example/tests/example_test.lua"
+        for value in (None, [], "bad", False, -1, float("inf"), float("nan"), 10 ** 400):
+            cache = json.dumps({name: value, "slow": 10, "quick": 0.1, "fastest": 0})
+            history.write_text(cache)
+            with self.subTest(value=value), patch.object(run_tests, "run_suites", return_value=0), \
+                    patch.object(coverage, "report", return_value="summary"):
+                run_tests.main(["--addons-only", "--coverage", "--coverage-dir", str(directory)], root=self.root)
+                self.assertEqual(json.loads(history.read_text()), {"slow": 10, "quick": 0.1, "fastest": 0})
+        for raw in ("[]", "false", "null", "{"):
+            history.write_text(raw)
+            with self.subTest(raw=raw), patch.object(run_tests, "run_suites", return_value=0), \
+                    patch.object(coverage, "report", return_value="summary"):
+                run_tests.main(["--addons-only", "--coverage", "--coverage-dir", str(directory)], root=self.root)
+                self.assertEqual(json.loads(history.read_text()), {})
 
     def test_coverage_starts_the_slowest_suites_first_and_records_timings(self):
         tests = self.root / "addons/Example/tests"

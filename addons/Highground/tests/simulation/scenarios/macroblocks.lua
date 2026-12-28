@@ -108,6 +108,25 @@ test("builder groups are section cards that hold their controls", function()
   end
 end)
 
+test("History reflects the actual macro when an edit or delete is ignored", function()
+  local sim = new("retail")
+  local M, env = sim.ns.Macros, sim.env
+  assert(M.Save("Kick", "/cast Kick", true))
+  local created = M.Backups.All()[1]
+  local edit, delete = env.EditMacro, env.DeleteMacro
+  env.EditMacro = function() return false end
+  assert(not M.Save("Kick", "/cast [@focus] Kick", true), "unchanged text is not a successful edit")
+  equal(#M.Backups.All(), 1, "failed writes leave no history")
+  env.EditMacro = edit
+  env.DeleteMacro = function() end
+  assert(not M.Backups.Undo(created), "an ignored deletion must stay retryable")
+  assert(not created.undone and #sim.macros == 1)
+  env.DeleteMacro = delete
+  assert(M.Backups.Undo(created))
+  equal(#sim.macros, 0)
+  sim:assertHealthy()
+end)
+
 test("History asks before a restore that cannot be undone", function()
   local sim = new("cata")
   local M = sim.ns.Macros

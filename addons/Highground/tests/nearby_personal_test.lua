@@ -37,6 +37,19 @@ local function pinned(s, name)
 end
 for _, case in ipairs({ { "cata", 40402 }, { "retail", 120100 }, { "retail", 16001 } }) do
   local client, build = unpack(case)
+  t.test(build .. ": a player who becomes hostile is listed before the one-second poll", function()
+    local s = setup(client, build)
+    local unit = { name = "Iron Hand", classID = 4, enemy = false, level = 60, realm = "Realm" }
+    s.units.nameplate1 = unit
+    s:event("NAME_PLATE_UNIT_ADDED", "nameplate1")
+    assert(not s.ns.Nearby.seen["Iron Hand-Realm"], "a friendly player stays off the list")
+    unit.enemy = true
+    s:event("UNIT_FACTION", "nameplate1")
+    s:advance(0.15)
+    assert(row(s, "Iron Hand-Realm"), "the faction change should resolve the sighting immediately")
+    s:assertHealthy()
+  end)
+
   t.test(build .. ": personal encounters survive shared updates but age independently", function()
     local s = setup(client, build)
     local N, C = s.ns.Nearby, s.ns.Core

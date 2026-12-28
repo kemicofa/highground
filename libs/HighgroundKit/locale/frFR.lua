@@ -1690,6 +1690,8 @@ assert((ns.Locale or HighgroundLocale):Register("frFR", {
   ["battlegrounds.share.sample"] = "Exemple, non envoyé : {text}",
   ["battlegrounds.share.full"] = "Pas assez de place dans votre message. Envoyez-le ou effacez-le d'abord.",
   ["battlegrounds.share.combat"] = "Les minuteurs ne se partagent qu'hors combat. En combat, le jeu le bloque.",
+  ["battlegrounds.share.channel_hint"] = "Maj-clic pour partager dans {channel}. Utilisez /hg call i pour le canal d’instance ou /hg call y pour crier.",
+  ["battlegrounds.quickcalls.sent_channel"] = "Envoyé dans {channel}",
   ["battlegrounds.share.guide"] = "Maj-clic sur la prévision ou un minuteur pour l'envoyer sur votre canal d'annonces. L'envoi marche hors combat ; en combat, le jeu le bloque. Ici, l'exemple s'affiche seulement dans votre fenêtre de chat.",
   ["battlegrounds.calling.binding"] = "Annoncer la cible à tuer dans le chat",
   ["battlegrounds.calling.channel"] = "Les annonces et minuteurs partagés vont vers {channel}",

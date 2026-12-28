@@ -91,7 +91,10 @@ local function Build()
       Quick.guide.message = button.message(); Quick.guide.clicked = button.label:GetText()
       Quick.Update()
     elseif (button.macro or "") ~= "" then
-      Quick.sentAt = GetTime(); Quick.Update()
+      Quick.sentAt = GetTime()
+      Quick.sentStatus = IsShiftKeyDown() and button.channel
+        and ns.Locale:Format("battlegrounds.quickcalls.sent_channel", { channel = U.Trim(button.channel) }) or nil
+      Quick.Update()
     end
   end
   local function Button(parent, label, width, message)
@@ -111,9 +114,11 @@ local function Build()
     fire:SetScript("PostClick", function(_, _, down) if not down then Pressed(button) end end)
     button.fire = fire
     Kit.Tooltip(fire, function()
-      return { { message(), "text", true },
+      local lines = { { message(), "text", true },
         { Quick.guide and ns.Locale:Get("battlegrounds.quickcalls.sample_only_nothing_is_sent.76ab7b") or w.preview and ns.Locale:Get("battlegrounds.quickcalls.preview_only_messages_are_disabled.8d9e91")
           or ns.Locale:Get("battlegrounds.quickcalls.click_to_send_to_battleground_chat.f52f37"), "textMuted", true } }
+      if button.channel then lines[3] = { Core.ShareHint(button.channel), "textMuted", true } end
+      return lines
     end)
     return button
   end
@@ -161,13 +166,19 @@ end
 
 -- Secure buttons can't change in combat: their macros, the panel's layout
 -- and visibility update out of combat; the panel says when one is waiting.
-local function Arm(button, macro)
-  macro = macro or ""
-  if button.macro ~= macro and not InCombatLockdown() then
-    button.fire:SetAttribute("macrotext", macro)
-    button.macro = macro
+local function Arm(button, text, channel)
+  if button.armedText == text and button.channel == channel then return true end
+  if InCombatLockdown() then return false end
+  local macro = ns.Chat.Macro(Core.CALL_CHANNELS.i, text) or ""
+  button.fire:SetAttribute("macrotext", macro)
+  if ns.GAME == "forever" then
+    -- Plain clicks always address the battleground. Shift uses the same
+    -- channel as the timer rows, frozen with the message through combat.
+    local shifted = channel and channel ~= Core.CALL_CHANNELS.i and ns.Chat.Macro(channel, text) or macro
+    button.fire:SetAttribute("shift-macrotext1", shifted)
   end
-  return button.macro == macro
+  button.armedText, button.channel, button.macro = text, channel, macro
+  return true
 end
 
 -- The macros are made again only when what they say can change: four
@@ -223,20 +234,21 @@ function Quick.Update()
   local destination = w.destination:GetValue()
   if not Unchanged(live, area, destination, signature, routes, combat) then
     for _, button in ipairs(w.buttons) do
-      button.want = live and area and Quick.Macro(Quick.Message(button.value, area))
+      button.want = live and area and Quick.Message(button.value, area)
     end
     for _, button in ipairs(w.destinationButtons) do
-      button.want = live and destination ~= "" and Quick.DestinationMacro(button.count, destination, destinations)
+      button.want = live and destination ~= "" and Quick.SelectedDestinationMessage(button.count, destination, destinations)
     end
     for i, button in ipairs(w.routeButtons) do
       if not combat then button.route = routes[i]; button:SetText(routes[i] or "") end
-      button.want = live and button.route and Quick.RouteMacro(button.route, routes)
+      button.want = live and button.route and Quick.SelectedRouteMessage(button.route, routes)
     end
   end
+  local channel = live and ns.GAME == "forever" and Core.CallChannel() or nil
   local armed = true
-  for _, button in ipairs(w.buttons) do armed = Arm(button, button.want) and armed end
-  for _, button in ipairs(w.destinationButtons) do armed = Arm(button, button.want) and armed end
-  for _, button in ipairs(w.routeButtons) do armed = Arm(button, button.want) and armed end
+  for _, button in ipairs(w.buttons) do armed = Arm(button, button.want, channel) and armed end
+  for _, button in ipairs(w.destinationButtons) do armed = Arm(button, button.want, channel) and armed end
+  for _, button in ipairs(w.routeButtons) do armed = Arm(button, button.want, channel) and armed end
   if not combat then w.location = area end -- the area the macros were made for
   local bg = not preview and Quick.Battleground()
   w.area:SetText(w.location or (bg and bg.name) or ns.Locale:Get("highground.home.battleground.19d4bd"))
@@ -244,6 +256,7 @@ function Quick.Update()
   w.status:SetText(guide and (Quick.guide.message and ns.Locale:Get("battlegrounds.quickcalls.sample_sent_no_chat_message.a2dfb4") or ns.Locale:Get("battlegrounds.quickcalls.sample_try_a_button.7bdfed"))
     or preview and ns.Locale:Get("battlegrounds.quickcalls.preview_messages_disabled.5b2c28")
     or not armed and ns.Locale:Get("battlegrounds.quickcalls.updates_after_combat.d3bbe0")
+    or waiting and Quick.sentStatus
     or waiting and ns.Locale:Get("battlegrounds.quickcalls.sent_to_battleground.b084c4")
     or ns.Locale:Get("battlegrounds.quickcalls.click_to_send_to_battleground.7dc06a"))
   if combat then return end

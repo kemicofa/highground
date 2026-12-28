@@ -119,7 +119,7 @@ Core.DEFAULTS = {
   sniperRingColor = "", -- empty: use the original named colour/theme defaults
   sniperSkullColor = "",
   sniperAimColor = "",
-  callChannel = "s",
+  callChannel = ns.GAME == "forever" and "i" or "s",
   markIcon = 8, -- raid marker index used by HighgroundMarkButton (8 = skull)
   markMode = ns.Caps.pings and "ping" or "icon", -- "ping" (team ping, Midnight client only) or "icon" (raid target icon)
   pingType = "attack",

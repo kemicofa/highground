@@ -158,7 +158,11 @@ for _, client in ipairs({ "cata", "retail", "forever" }) do
       else
         for i, field in ipairs(row.fields or {}) do
           local choices = C.Choices(field)
-          values[i] = field.default or choices and choices[1].key or ""
+          if row.id == "call-channel" then
+            values[i] = client == "forever" and "i" or "s"
+          else
+            values[i] = field.default or choices and choices[1].key or ""
+          end
           local widget = choices and O.commandForm.fields[i].select or O.commandForm.fields[i].input
           assert(widget:IsVisible(), "labeled argument control renders")
         end
@@ -197,6 +201,21 @@ for _, client in ipairs({ "cata", "retail", "forever" }) do
     s:assertHealthy()
   end)
 end
+
+t.test("Forever call channel stays selected across both command pages", function()
+  local s = make("forever")
+  s:command("call i")
+  click(control(s, "call-channel", "battlegrounds"))
+  local form = s.ns.Options.commandForm
+  t.equal(form.fields[1].select:GetValue(), "i", "show the channel selected by slash command")
+  assert(form.fields[1].select:SetValue("y", true))
+  click(form.apply)
+  click(control(s, "call-channel"))
+  t.equal(form.fields[1].select:GetValue(), "y", "combined reference shows the same choice")
+  click(form.apply)
+  t.equal(s.ns.Core.db.callChannel, "y", "reapplying keeps Yell")
+  s:assertHealthy()
+end)
 
 t.test("real forms preserve validation, case and confirmation", function()
   local s = make("cata")

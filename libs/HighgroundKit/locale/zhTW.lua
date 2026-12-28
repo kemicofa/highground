@@ -1690,6 +1690,8 @@ assert((ns.Locale or HighgroundLocale):Register("zhTW", {
   ["battlegrounds.share.sample"] = "範例，未傳送：{text}",
   ["battlegrounds.share.full"] = "聊天訊息空間不足。請先傳送或清空。",
   ["battlegrounds.share.combat"] = "計時器只能在脫離戰鬥時分享。戰鬥中遊戲會阻擋。",
+  ["battlegrounds.share.channel_hint"] = "按住Shift點擊可分享到{channel}。輸入 /hg call i 選擇副本頻道，或輸入 /hg call y 選擇大喊。",
+  ["battlegrounds.quickcalls.sent_channel"] = "已傳送至{channel}",
   ["battlegrounds.share.guide"] = "按住Shift點擊預測或計時器，即可傳送到你的呼叫頻道。脫離戰鬥時可傳送；戰鬥中遊戲會阻擋。這裡的範例只會顯示在你的聊天視窗中。",
   ["battlegrounds.calling.binding"] = "在聊天中呼叫擊殺目標",
   ["battlegrounds.calling.channel"] = "呼叫和分享的計時器傳送到 {channel}",

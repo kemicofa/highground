@@ -80,6 +80,28 @@ t.test("a scoreboard filtered to one team keeps enemies and is reset once closed
   assert(Core.enemies["Late-Realm"], "a new enemy is added")
 end)
 
+t.test("enemy map aliases follow complete scoreboard changes and forget departed sightings", function()
+  local sim = new("cata", {})
+  local _, token = sim:enemy("Twins")
+  sim.units[token] = nil
+  sim:join()
+  local I = sim.ns.Intel
+  equal(I.EnemyKey("Twins"), "Twins-Realm", "initial short name")
+  I.Record("Twins-Realm", 0.1, 0.2, 3, I.myName, sim.now, nil, "coords")
+  I.mine["Twins-Realm"] = true
+  sim.scores[3] = { name = "Twins-Other", classToken = "MAGE", faction = 0 }
+  sim.ns.Core.RefreshRoster()
+  equal(I.EnemyKey("Twins"), nil, "a second player invalidates the alias")
+  equal(I.EnemyKey("Twins-Other"), "Twins-Other", "full identity still works")
+  sim:event("CHAT_MSG_BG_SYSTEM_HORDE", "Twins has assaulted the Stables!")
+  assert(not I.intel["Twins-Other"], "the announcement cannot pick a namesake")
+  table.remove(sim.scores, 2)
+  sim.ns.Core.RefreshRoster()
+  equal(I.EnemyKey("Twins"), "Twins-Other", "departure makes the short name unique again")
+  assert(not I.mine["Twins-Realm"] and not I.intel["Twins-Realm"], "drop both queued and visible stale reports")
+  sim:assertHealthy()
+end)
+
 t.test("Cata class names become class tokens", function()
   local sim = new("cata", {})
   sim:enemy("Plain")

@@ -233,6 +233,7 @@ function Core.ClearRoster()
   Core.callEntry, Core.killNow = nil, nil
   Core.rosterAt, Core.rosterDirty = nil, nil
   if not hadTargets then return end
+  if ns.MapRosterChanged then ns.MapRosterChanged() end
   if Core.UpdateTargetButton then Core.UpdateTargetButton() end
   if Core.ArmCalls then
     if InCombatLockdown() then Core.callsPending = true else Core.ArmCalls() end

@@ -199,6 +199,7 @@ function Core.RefreshRoster()
   end
 
   wipe(seen)
+  local changed = false
   for _, r in ipairs(rows) do
     if r.faction ~= Core.allyFaction then
       seen[r.key] = true
@@ -206,6 +207,7 @@ function Core.RefreshRoster()
       if not e then
         e = { key = r.key, display = Core.DisplayName(r.key) }
         Core.enemies[r.key] = e
+        changed = true
       end
       e.class = r.class
       local spec = r.spec
@@ -236,12 +238,14 @@ function Core.RefreshRoster()
   for key, e in pairs(Core.enemies) do
     if not seen[key] then
       Core.enemies[key] = nil
+      changed = true
       -- Out of both orders at once: a row bound to a departed enemy would
       -- otherwise wait for the next Core.Recompute to be unbound.
       Unlist(Core.order, e)
       Unlist(Core.displayOrder, e)
     end
   end
+  if changed and ns.MapRosterChanged then ns.MapRosterChanged() end
 end
 
 -- Remembered specs: at most HISTORY_MAX names per region, none unseen for

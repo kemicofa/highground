@@ -9,7 +9,7 @@ local lastMap
 function Intel.ResetIntel(mapID)
   wipe(Intel.intel)
   wipe(Intel.mine)
-  wipe(Intel.keyCache)
+  wipe(Intel.retry)
   wipe(Intel.allyArea)
   wipe(Intel.allyUnit)
   wipe(Intel.poiCache)
@@ -25,23 +25,20 @@ end
 
 -- Which area names this battleground reports (for /hg intel and tuning).
 function Intel.LogArea(mapID, area)
-  local db = Intel.DB()
-  if not (db and mapID and area) then
-    return
-  end
-  db.areasSeen = db.areasSeen or {}
-  local m = db.areasSeen[mapID] or {}
-  db.areasSeen[mapID] = m
+  if not area then return end
+  local m = Intel.SavedAreas("areasSeen", mapID, true)
+  if not m then return end
   if not m[area] then
     local n = 0
-    for _ in pairs(m) do
-      n = n + 1
+    for label, count in pairs(m) do
+      if type(label) == "string" and Intel.SampleCount(count) then n = n + 1
+      else m[label] = nil end
     end
     if n >= 60 then
       return
     end
   end
-  m[area] = math.min((m[area] or 0) + 1, 1e6)
+  m[area] = math.min((Intel.SampleCount(m[area]) or 0) + 1, 1e6)
 end
 
 -- When e died: the 0.25 s tick or combat log that saw it, not this scan,
@@ -66,8 +63,7 @@ function Intel.Scan()
   for key, e in pairs(ns.enemies) do
     if e.dead then
       local cur = Intel.intel[key]
-      if cur and not cur.dead then
-        Intel.Died(key, DiedAt(e, now))
+      if cur and not cur.dead and Intel.Died(key, DiedAt(e, now)) then
         Intel.mine[key] = true
       end
     elseif e.unit then
@@ -119,17 +115,6 @@ local NODE_ACTIONS = {
   "^(.+) has defended the (.-)!$",
   "^(.+) claims the (.-)!",
 }
-local function AnnouncedEnemy(name)
-  if name:find("-", 1, true) then return ns.enemies[name] and name end
-  local found
-  for key in pairs(ns.enemies) do
-    if key:match("^[^-]+") == name then
-      if found then return nil end -- ambiguous names across realms
-      found = key
-    end
-  end
-  return found
-end
 
 function Intel.OnNodeChat(event, message)
   -- Only named enemies are recorded. The channel is the character's faction,
@@ -139,18 +124,22 @@ function Intel.OnNodeChat(event, message)
   local mapID = Intel.MapID()
   local rules = Intel.RulesForMap(mapID)
   if not (rules and rules.capture and rules.capture.seconds) then return end
+  local fallback
+  if ns.LocalizedChat then message, fallback = ns.LocalizedChat(message, mapID) end
   local clean = message:gsub("|H[^|]+|h(.-)|h", "%1"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
   local who, area
   for _, pattern in ipairs(NODE_ACTIONS) do
     who, area = clean:match(pattern)
     if who then break end
   end
-  Intel.RebuildAllies()
-  if who and Intel.allyUnit[who:match("^[^-]+")] then return end -- a teammate sharing an enemy's name
-  local key = who and AnnouncedEnemy(who)
-  if not key or not area or area == "" then return end
+  if not who or not area or area == "" then return end
   Intel.EnsureMap(mapID)
+  Intel.RebuildAllies()
+  if not ns.enemies[who] and Intel.allyUnit[who:match("^[^-]+")] then return end -- ambiguous with a teammate
+  local key = Intel.EnemyKey(who)
+  if not key then return end
   local x, y = Intel.AreaXY(mapID, area)
+  if not x and fallback and fallback ~= area then x, y = Intel.AreaXY(mapID, fallback) end
   if not Intel.ValidXY(x, y) then return end
   if Intel.Record(key, x, y, 10, ns.Locale:Get("battlegrounds.observations.battleground_announcement.632533"), GetTime(), area, "objective") then
     ns.enemies[key].dead = false
@@ -169,15 +158,18 @@ Intel.LOG_SUBEVENTS = { SWING_DAMAGE = true, SWING_MISSED = true, SPELL_CAST_SUC
 function Intel.OnCombatLog()
   local _, sub, _, _, srcName, _, _, _, dstName, _, _, spellID = ns.PvPEvents.Log()
   local radius = MELEE[sub] and 8 or (ns.CombatSightRadius and ns.CombatSightRadius(sub, spellID))
-  if not radius or not (srcName and dstName) or not ns.enemies then
+  if not radius or not ns.enemies or not Intel.plain(srcName) or type(srcName) ~= "string"
+    or not Intel.plain(dstName) or type(dstName) ~= "string" then
     return
   end
   Intel.RebuildAllies(1)
   local srcShort, dstShort = srcName:match("^[^-]+"), dstName:match("^[^-]+")
   local enemyName, allyName
-  if Intel.allyUnit[dstShort] and not Intel.allyUnit[srcShort] then
+  local srcAlly = not ns.enemies[srcName] and Intel.allyUnit[srcShort]
+  local dstAlly = not ns.enemies[dstName] and Intel.allyUnit[dstShort]
+  if dstAlly and not srcAlly then
     enemyName, allyName = srcName, dstShort
-  elseif Intel.allyUnit[srcShort] and not Intel.allyUnit[dstShort] then
+  elseif srcAlly and not dstAlly then
     enemyName, allyName = dstName, srcShort
   else
     return
@@ -190,6 +182,10 @@ function Intel.OnCombatLog()
   local mapID = Intel.MapID()
   if not mapID then
     return
+  end
+  if mapID ~= Intel.lastMapForRecord then
+    Intel.EnsureMap(mapID)
+    Intel.RebuildAllies()
   end
   local now = GetTime()
   local x, y, area, how, extra, near = Intel.Guess(mapID, Intel.allyUnit[allyName], allyName, now)

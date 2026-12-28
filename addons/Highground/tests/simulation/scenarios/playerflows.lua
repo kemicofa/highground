@@ -142,6 +142,30 @@ test("localized node messages resolve declined names through client area identif
   equal(sim.ns.Timers.chatTaken["Ферма"], sim.now, "localized objective reaches the timer parser")
 end)
 
+test("the enemy map understands localized node announcements independently of timers", function()
+  local sim = new("cata", { timers = false }, function(_, env)
+    env.GetLocale = function() return "frFR" end
+    env.C_Map.GetAreaInfo = function(id) if id == 3424 then return "Écurie" end end
+  end)
+  local _, token = sim:enemy("Porteur")
+  sim.units[token] = nil
+  sim.pois = { { name = "Écurie", position = { x = 0.39, y = 0.31 } } }
+  sim:join()
+  local I = sim.ns.Intel
+  sim:event("CHAT_MSG_BG_SYSTEM_HORDE", "Porteur a attaqué les écuries !")
+  local sight = assert(I.intel["Porteur-Realm"])
+  equal(sight.how, "objective", "recorded French broadcast")
+  equal(sight.x, 0.39, "localized landmark before the first timer scan")
+  equal(sight.area, "Écurie", "the map displays the client's node name")
+  sim:advance(2)
+  sim.pois = {}
+  sim:event("AREA_POIS_UPDATED")
+  sim:event("CHAT_MSG_BG_SYSTEM_HORDE", "Porteur a attaqué les écuries !")
+  equal(sight.x, 0.3748, "the current map's configured objective fills missing landmarks")
+  equal(sight.area, "Écurie", "the fallback keeps the localized name")
+  sim:assertHealthy()
+end)
+
 test("base overview distinguishes fresh sightings and warns once for an urgent friendly base", function()
   local sim = new("cata", {})
   sim:join()

@@ -195,7 +195,7 @@ Shift-click the win forecast or a resurrection or Timers countdown to share it i
 
 ### Localized announcements
 
-Flag, orb and node messages recognize recorded formats for English, German, Spanish, French, Korean, Russian, Simplified Chinese and Traditional Chinese clients. Live node names identify the local objective. Unknown formats keep the existing API and map observations; custom server wording and locales without recorded formats still need in-client verification.
+Flag, orb and node messages recognize recorded formats for English, German, Spanish, French, Korean, Russian, Simplified Chinese and Traditional Chinese clients. Live node names identify the local objective. The enemy map also uses these announcements when timers are off. If the landmark is still loading, it can use a configured position for that battleground. Unknown formats keep the existing API and map observations; custom server wording and locales without recorded formats still need in-client verification.
 
 ### Quick callouts
 

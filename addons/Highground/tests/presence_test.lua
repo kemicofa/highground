@@ -152,6 +152,17 @@ t.test("forced and first sends, failed queues, First and readiness", function()
   t.equal(box:First("c"), false, "and then refuses it")
 end)
 
+t.test("a refused first queue leaves the immediate attempt available", function()
+  local c = Client("Me")
+  local box, calls = c.ns.Outbox.New(), 0
+  local function Queue() calls = calls + 1; return calls > 1 end
+  t.equal(box:Send("report", "Away-Realm", nil, Queue, "first"), false, "full queue")
+  t.equal(box:State("report"), 0, "no accepted attempt")
+  t.equal(box:Send("report", "Away-Realm", nil, Queue, "first"), true, "the queue is ready now")
+  t.equal(box:Send("report", "Away-Realm", nil, Queue, "first"), false, "later retries need presence")
+  t.equal(calls, 2, "one refusal and one accepted delivery")
+end)
+
 t.test("feature-owned records persist across instances and prune by age and count", function()
   local c = Client("Me")
   local O, P, saved = c.ns.Outbox, c.ns.Presence, {}

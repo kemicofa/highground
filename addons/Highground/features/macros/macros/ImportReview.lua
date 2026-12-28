@@ -4,6 +4,7 @@ local M = ns.Macros
 local H, S = M.Host, M.Share
 
 function S.Plan(list, scope, decisions)
+  local batch = {}
   local out, names, counts = {}, {}, { general = 0, character = 0 }
   for i, entry in ipairs(list) do
     local d = decisions and decisions[i] or { action = "replace" }
@@ -17,10 +18,15 @@ function S.Plan(list, scope, decisions)
       names[identity] = true
       local check = M.Analyze(entry.body)
       if (check.errors > 0 and entry.body ~= "") or #entry.body > M.BODY_MAX then return nil, Locale:Format("macros.importreview.name_fix_its_errors_or_skip_this.9dc680", { name = name }) end
-      local old = M.Find(name, character)
+      local old, readable = M.Unique(name, character, batch)
+      if not readable then return nil, Locale:Format("macros.save.unverified", { name = name }) end
+      local expected = old and old.body or false
       if d.action == "rename" and old then return nil, Locale:Format("macros.importreview.name_already_exists_choose_another_name_or.626b5a", { name = name }) end
+      if d.action ~= "rename" and entry.expected ~= nil and entry.expected ~= expected then
+        return nil, Locale:Format("macros.save.changed", { name = name })
+      end
       if not old then counts[tab] = counts[tab] + 1 end
-      out[#out + 1] = { name = name, body = entry.body, perCharacter = character }
+      out[#out + 1] = { name = name, body = entry.body, perCharacter = character, expected = expected }
     end
   end
   local general, character, maxGeneral, maxCharacter = M.Limits()
@@ -33,11 +39,13 @@ function S.Review(scope)
   local source = S.window
   if not source or not source.list then return end
   S.scope, S.decisions, S.reviewList = scope, {}, {}
+  local batch = {}
   if S.rename then S.rename:Hide() end
   for i, m in ipairs(source.list) do
-    S.reviewList[i] = { name = m.name, body = m.body, perCharacter = m.perCharacter }
     local perCharacter = scope == nil and m.perCharacter or scope == true
-    S.decisions[i] = { action = M.Find(H.Trim(m.name), perCharacter) and "skip" or "replace" }
+    local old, readable = M.Unique(H.Trim(m.name), perCharacter, batch)
+    S.reviewList[i] = { name = m.name, body = m.body, perCharacter = m.perCharacter, expected = old and old.body or false }
+    S.decisions[i] = { action = (old or not readable) and "skip" or "replace" }
   end
   if not S.review then
     S.review = H.Kit.Browser(H.PREFIX .. "MacroReview", { title = Locale:Get("macros.importreview.review_macro_import.debd35"), strata = "FULLSCREEN_DIALOG", child = true,

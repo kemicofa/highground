@@ -52,7 +52,8 @@ local function lines(paths)
   end
   for _, path in ipairs(paths) do
     local func, err = loadfile(path)
-    if func then walk(path, func, {}, true) else io.stderr:write(err, "\n") end
+    if not func then io.stderr:write(err, "\n"); os.exit(1) end
+    walk(path, func, {}, true)
   end
 end
 

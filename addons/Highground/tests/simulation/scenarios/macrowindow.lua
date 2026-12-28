@@ -144,6 +144,11 @@ test("card saves ask before replacing another text under the same name", functio
   Kit.Dropdown.Accept(2)
   equal(mine.body, "/say mine", "kept")
   choose(card("Focus Mouseover", false), "Save for all characters")
+  mine.body = "/say changed"
+  Kit.Dropdown.Accept(1)
+  equal(mine.body, "/say changed", "an older confirmation cannot replace a manual edit")
+  mine.body = "/say mine"
+  choose(card("Focus Mouseover", false), "Save for all characters")
   Kit.Dropdown.Accept(1)
   local preset = M.Build(card("Focus Mouseover", false).entry)
   equal(mine.body, preset, "replaced after the answer")

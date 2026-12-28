@@ -13,9 +13,16 @@ SavedVariables can hold anything after a bad import, a manual edit or a differen
 | `Saved.Table(parent, key)` | `parent[key]` as a table, replacing a missing or wrong-typed value |
 | `Saved.Defaults(db, defaults)` | Fill missing or wrong-typed fields; keep values of the right type; default tables merge recursively and are always copied, never aliased |
 | `Saved.Check(db, schema)` | Clear fields that do not match a rule (`"number"`, `"boolean"`, `"string"`, `"table"` or `{ type = "number", min, max }`; NaN and infinity count as damaged) so defaults apply again |
-| `Saved.Copy(value)` | Deep copy of plain data; functions, userdata and cycles beyond 16 levels are dropped |
+| `Saved.Copy(value)` | Copy plain data up to 16 table levels deep. Skip functions, userdata and links to ancestors. Shared subtables get independent copies. |
 | `Saved.Count(map)`, `Saved.Room(map, limit)` | Size checks for bounded collections |
 | `Saved.Migrate(db, field, version, fn)` | Run an idempotent upgrade once; a missing or damaged marker counts as version 1, newer data is not downgraded |
+| `Saved.Version(value)` | Return a positive integer version or nil for a damaged marker, including fractions and non-finite numbers. |
+
+## Settings recovery
+
+Login checks window anchors and offsets before placing panels. An unseeded character can still inherit a valid older account position. Later logins fall back to the default position if the character's copy is damaged. Valid alert channels, spell tracking and burst choices survive alongside damaged entries.
+
+Legacy profiles and size layouts are checked before use. A damaged layout falls back to the character's base settings without replacing other sizes. Battleground exports need a valid 10v10 snapshot and valid data for every included size. Missing sizes in older exports inherit 10v10. A failed copy leaves live settings and active previews alone.
 
 ## Early scoped writes
 
@@ -23,7 +30,7 @@ SavedVariables can hold anything after a bad import, a manual edit or a differen
 
 ## Bounded stores
 
-Battleground upgrade markers use `Saved.Migrate`. Learned revive lags (`scoped.rules[…].reviveLag`) keep the last nine samples, each 0-3 seconds. Remembered enemy specs keep the 4,000 most recently seen names from the last 120 days, pruned once per match (`Core.PruneHistory`); spec tags and team healer marks, hand-set ones included, follow the same limits, healer marks also once after login. Max mana and health per class and spec name (`fingerprints["CLASS/Spec"]`) were saved but never read: `fingerprintsVersion` 2 removes them, and the mana model's `cata/CLASS/tree` samples stay. Unpaid shared-board contributions are pruned 90 days after expiry (`Public.CONTRACT_GRACE`), and boards of other realms and factions once per session (`Public.PruneOtherScopes`). Match history keeps 100 matches per character and moves their timelines to a [load-on-demand archive](#match-history-archive).
+Battleground upgrade markers use `Saved.Migrate`. Learned revive lags (`scoped.rules[…].reviveLag`) keep the last nine samples, each 0-3 seconds. Remembered enemy specs keep the 4,000 most recently seen names from the last 120 days, pruned once per match (`Core.PruneHistory`); spec tags and team healer marks, hand-set ones included, follow the same limits, healer marks also once after login. Max mana and health per class and spec name (`fingerprints["CLASS/Spec"]`) were saved but never read: `fingerprintsVersion` 2 removes them, and the mana model's `cata/CLASS/tree` samples stay. Shared contributions awaiting a decision have a 90-day grace period after expiry (`Public.CONTRACT_GRACE`). Approved claims keep their offers and reservations until payment. Each character refreshes its account gold snapshot on login, with separate reservations for approved payments and unfilled guild or community slots. Other realm and faction boards are pruned once per session (`Public.PruneOtherScopes`). Match history keeps 100 matches per character and moves their timelines to a [load-on-demand archive](#match-history-archive).
 
 ## Match history archive
 

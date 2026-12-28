@@ -127,8 +127,8 @@ function Win.Resolve(entry)
 end
 
 -- Save and report in chat. Returns ok, message.
-function Win.Save(name, body, perCharacter)
-  local ok, msg = Macros.Save(name, body, perCharacter)
+function Win.Save(name, body, perCharacter, expected)
+  local ok, msg = Macros.Save(name, body, perCharacter, expected)
   Win.notice = ok and (Locale:Format("macros.window.saved_name_open_wow_macros_then_drag.f06c59", { name = name })) or msg
   Host.Say(msg)
   Win.Refresh()

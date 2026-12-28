@@ -99,11 +99,12 @@ def function_name(text: str, line: int) -> str:
 
 def analyse(files: list[str], lines: dict, calls: dict, root: Path = ROOT) -> list[FileCoverage]:
     """Coverage for each runtime file from its bytecode and the merged hits."""
-    output = subprocess.run(["luajit", str(TOOL), "lines", *files], cwd=root, check=True,
-                            capture_output=True, text=True).stdout
+    bytecode = subprocess.run(["luajit", str(TOOL), "lines", *files], cwd=root, capture_output=True, text=True)
+    if bytecode.returncode:
+        raise ValueError(f"Cannot measure executable lines: {bytecode.stderr.strip()}")
     result = {name: FileCoverage(name) for name in files}
     spans: dict[str, list[tuple[int, int]]] = {}
-    for row in output.splitlines():
+    for row in bytecode.stdout.splitlines():
         kind, name, *numbers = row.split("\t")
         if kind == "L":
             result[name].executable.add(int(numbers[0]))

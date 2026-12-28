@@ -55,7 +55,7 @@ The runner prints each scenario's result and exits unsuccessfully if any asserti
 | `objectives` | Cata, Retail and Blitz capture durations, map pins, flag pickups, secure carrier controls, assault stacks and resets |
 | `arena` | Arena panel visibility, secure target and focus clicks in combat, unseen and dead opponents, preview |
 | `playerfeatures` | Role presets, full profiles and combat deferral, automatic assignments, retired callout links, alert priority, restricted health, carrier advice, journals, match history across reloads and reconnects, claims, macro recovery/import choices, localized messages and observed objective widgets |
-| `quickcalls` | Optional movable callout panel, direct battleground sends on all clients, named areas, combat clicks, cooldown, chat failures, disabled previews, saved positions, combat drags and resets, idle refreshes and enlarged text |
+| `quickcalls` | Optional movable callout panel, direct battleground sends on all clients, UTF-8 area name limits, combat clicks, cooldown, chat failures, disabled previews, saved positions, combat drags and resets, idle refreshes and enlarged text |
 | `quickroutes` | Optional destination counts and All clear, WSG/Twin Peaks EFC routes, map and match changes, localized destinations, shared cooldown, settings, profiles, previews and enlarged text |
 | `playerflows` | Setup preview lifecycle, overlapping Cata DR, interrupt estimates, Retail display-only casts/CC, undoing macro creation, stable import review, malformed profile data and guild-scoped claim permissions |
 | `setup` | Guided role and placement flow, saved positions and backups, current settings, closing/combat/match cleanup, hidden-header restoration, hub navigation, large text, profile snapshots and automatic-switching controls |
@@ -82,10 +82,11 @@ The runner prints each scenario's result and exits unsuccessfully if any asserti
 | `addonsettings` | Addon settings, appearances and preview ownership; Nearby first-visit layout, rapid switches, scroll preservation and hidden-page cleanup; independent geometry and legacy profile migration; scoped resets; cogwheel destinations; page reuse and disabled-module guards on all three clients |
 | `configuration` | Saved and live language changes in addon preferences, sound-only alert controls, and unavailable Reputation settings with future-version data on all three clients |
 | `enemyappearance` | Enemy styling controls and command parity, all theme palettes, local overrides and presets preserving visibility, width, scale and the live roster; health-style/theme transitions with native-like anchor checks; large-text bar clearance, combat deferral, profile validation/reload, restricted-health tint changes and disabled modules on Cata, Retail and Forever |
+| `previewcleanup` | Stop size previews, restore lock and frameless settings, and check individual sample lifecycles |
 | `appearancepreview` | Appearance toolbar and live samples, marker controls, saved-position restoration, global preview handoffs and stop, combat and instance teardown, disabled addons, cue auditioning while muted, sound selection and stealth variants on all three clients |
 | `addonwindows` | Separate addon launchers, settings/window isolation, legacy routes, Reputation preference sharing, widget reuse, matching command/launcher/guide guards with disabled modules, and saved/live language selection with English fallback on all three clients |
 | `commands` | Settings aliases, profiles, input checks, diagnostics, target calls, previews, the Help and commands page and per-addon launchers, minimap button, `/hg help` |
-| `previews` | Battleground and all-addon command/UI routing on Cata, Retail and Forever; disabled addons, existing previews, validation, combat/instance cleanup, guide/placement handoffs and sample isolation |
+| `previews` | Battleground and all-addon command/UI routing on Cata, Retail and Forever; disabled addons, existing previews, validation, combat/instance cleanup, guide/placement handoffs, local kill calls and sample isolation |
 | `compatibility` | Cata character-pane rune and hit guards, Retail left alone |
 | `bursts` | Cata burst markers: PURGE or CC per class, enrage, `/hg burst` and its preview |
 | `forever` | WoW Forever on the Retail manifest: classic classes and talent trees, unrated battlegrounds, `/hg bg test` |
@@ -98,11 +99,11 @@ The runner prints each scenario's result and exits unsuccessfully if any asserti
 | `macros` | Macro catalog in every game, copying to General and Character, the build tab, compiler diagnostics, autocomplete, existing macros, base64 sharing, saved variants, window position |
 | `macroforever` | WoW Forever presets: new spells and talents, renamed and removed spells, kept off Classic Era and TBC |
 | `macroedges` | Byte limits with localized names, form choices that no longer apply, unique ranked preset names, explicit editor save states, import and combat failures |
-| `macroblocks` | The macros window on shared blocks: recycled preset cards and card snapping, page tabs and the compact page menu target, modes, footer toolbar, status badges, builder section cards at 100% and 150% text, confirmed History restores |
+| `macroblocks` | The macros window on shared blocks: recycled preset cards and card snapping, page tabs and the compact page menu target, modes, footer toolbar, status badges, builder section cards at 100% and 150% text, confirmed History restores, damaged backups, failed writes, stale edits and import review |
 | `macrocode` | Optional highlighted preset source, target changes, remembered visibility, theme/font reflow, complete long macros and nested scrolling |
 | `macroeditor` | Caret-local completion above/below, scrolling, Escape/Tab, empty drafts, folded settings, clearing old recipes, save destinations, combat state, and windows opened directly or from configuration at 100%, 125% and 150% text |
 | `macrobuild` | The builder: targets, fallbacks, items, buffs to remove, sequences, suggestion lists, Customize macro, syntax colours, stances, alternative actions, pet orders, channel guard, gear swaps, announce lines |
-| `macroranks` | PvP and PvE presets, highest spell ranks on WoW Forever, none on Retail and Cata, RANKS presets |
+| `macroranks` | PvP and PvE presets, highest spell ranks on WoW Forever, none on Retail and Cata, RANKS presets, failed action placement and verified retry counts |
 | `macroscripts` | Script presets and Build tab actions per game, the switch, and /run and /script checks for blocked, removed, unsure and secret API calls |
 | `macroui` | Macro cards and builder details: theme repaints, auto attack, deleting in game, target buttons, arena and party brackets, long lines |
 | `macrowindow` | Target variants and tooltips, game-specific arena sizes, preset cards and game labels |
@@ -135,7 +136,7 @@ WoW Forever is simulated on the Retail manifest by setting its interface number 
 
 `tests/match_archive_test.lua` covers match timelines in the load-on-demand `HighgroundMatchData`: logins that leave it unloaded, loading for an archived match and once 20 timelines wait (never in instances or combat), migration, the per-match and total caps, damaged archive data, the 200-event fallback without it and the guide's samples. Its sessions pass the archive through `sim.addonSaved`, which the simulator installs as the folder's SavedVariables when it loads.
 
-In particular, `addons/Highground/tests/bounty_public_test.lua` and `bounty_public_claims_test.lua` exercise shared contributions, funding, transport and claims. Use `bash tests/run.sh Highground` from the repository root to run them with that addon's other tests.
+In particular, `addons/Highground/tests/bounty_public_test.lua` and `bounty_public_claims_test.lua` exercise shared contributions, funding, transport and claims. `bounty_public_prune_test.lua` and `bounty_public_audiences_test.lua` cover delayed payments, ledger retention, offline reservations, guild review replay and funding after partial payment. Use `bash tests/run.sh Highground` from the repository root to run them with that addon's other tests.
 
 ## Write a scenario
 

@@ -294,7 +294,7 @@ local MEANINGS = ns.Localization.Define({}, {
 function Timers.RowFrame(w, i)
   local r = w.rows[i]
   if r then return r end
-  r = CreateFrame("Frame", nil, w)
+  r = Timers.ShareFrame(w, function(row) return w.chatText and w.chatText(row) end) -- shift-click shares (battlegrounds)
   Hud.Surface(r, "BACKGROUND"):SetAllPoints()
   r.flash = Theme.Fill(r, "BORDER", "accent")
   r.flash:SetAllPoints(); r.flash:SetAlpha(0)
@@ -328,12 +328,11 @@ function Timers.RowFrame(w, i)
     elseif not row.time and not row.frac then
       Timers.TipLine(GameTooltip, ns.Locale:Get("shared.windows.countdown_not_observed_yet.dc953b"), "textMuted")
     end
-    if w.chatText and w.chatText(row) then Timers.TipLine(GameTooltip, ns.Locale:Get("shared.windows.share_hint"), "textMuted") end
+    if w.chatText and w.chatText(row) then Timers.TipLine(GameTooltip, Core.ShareHint(), "textMuted") end
     GameTooltip:Show()
   end
   r:SetScript("OnEnter", r.ShowTip)
   r:SetScript("OnLeave", GameTooltip_Hide)
-  r:SetScript("OnMouseUp", Timers.ShareClick) -- shift-click shares w.chatText(row) (battlegrounds)
   w.rows[i] = r
   return r
 end

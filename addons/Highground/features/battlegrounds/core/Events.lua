@@ -29,17 +29,7 @@ local function OnZone(event)
   if event == "PLAYER_ENTERING_WORLD" and not Core.testMode then
     ns.MatchSerial = (ns.MatchSerial or 0) + 1
     if Core.ClearEarlySpecTags then Core.ClearEarlySpecTags() end
-    if Core.ReleaseDruidModel then Core.ReleaseDruidModel() end
-    Core.rosterAt = nil
-    wipe(Core.enemies)
-    wipe(Core.order)
-    wipe(Core.displayOrder)
-    wipe(Core.recentCasts)
-    wipe(Core.ownCast)
-    wipe(Core.logCaps)
-    Core.allyFaction, Core.currentBG, Core.currentProfile, Core.mapKey = nil, nil, nil, nil
-    Core.obj.mode, Core.obj.assaultStart = nil, nil
-    ns.flagRespawnAt = nil
+    Core.ClearMatch()
     if Core.active then Core.ObjectiveStart() end
   end
   Core.myRealm = (GetNormalizedRealmName and GetNormalizedRealmName()) or Core.myRealm
@@ -85,6 +75,7 @@ local function OnRegen()
   ns.ApplyUIScale()
   -- Kill-order panel and target buttons: Highground only.
   if Core.UpdateTargetButton then Core.UpdateTargetButton() end
+  if Core.callsPending then Core.callsPending = nil; Core.ArmCalls() end
   if Core.layoutModePending then Core.ApplyLayout() end
   if Core.layoutPending and Core.frame then
     Core.frame:SetShown(Core.PanelWanted())

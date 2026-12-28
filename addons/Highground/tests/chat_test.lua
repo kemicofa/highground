@@ -3,7 +3,7 @@ local function new()
   local env = setmetatable({}, { __index = _G })
   env._G = env
   local ns = {}
-  for _, path in ipairs({ "libs/core/Util.lua", "libs/core/Events.lua", "libs/core/Chat.lua" }) do
+  for _, path in ipairs({ "libs/core/Util.lua", "libs/core/Text.lua", "libs/core/Events.lua", "libs/core/Chat.lua" }) do
     setfenv(assert(loadfile(path)), env)("Highground", ns)
   end
   return ns, env
@@ -38,6 +38,12 @@ for _, modern in ipairs({ false, true }) do
     t.equal(ok, nil, "oversized new draft rejected")
     t.equal(reason, "full", "same limit without an active draft")
     t.equal(opened, 1, "oversized draft never opened")
+    ok, reason = ns.Chat.Draft(string.rep("x", 250), "/raid ")
+    t.equal(ok, nil, "the channel counts toward a new draft")
+    t.equal(reason, "full", "the prefixed draft would overflow")
+    t.equal(opened, 1, "overflow never opens a partial draft")
+    assert(ns.Chat.Draft(string.rep("x", 249), "/raid "))
+    t.equal(#text, 255, "a prefixed draft may fill the chat box exactly")
   end)
 end
 
@@ -46,6 +52,38 @@ t.test("missing chat APIs leave a share unavailable", function()
   local ok, reason = ns.Chat.Draft("token")
   t.equal(ok, nil, "unavailable")
   t.equal(reason, "unavailable", "caller can explain the failure")
+end)
+
+t.test("a match's chat lockdown leaves the chat box alone: Enter would send nothing", function()
+  local ns, env = new()
+  local opened = 0
+  env.ChatFrameUtil = { GetActiveWindow = function() end, OpenChat = function() opened = opened + 1 end }
+  env.C_ChatInfo = { InChatMessagingLockdown = function() return true end }
+  local ok, reason = ns.Chat.Draft("[TEST:token]")
+  t.equal(ok, nil, "refused")
+  t.equal(reason, "locked", "caller can explain the match")
+  t.equal(opened, 0, "no chat box opened")
+end)
+
+t.test("macro lines keep one line of plain text within the chat limit", function()
+  local ns, env = new()
+  t.equal(ns.Chat.Macro("/i ", "  Farm\n/cast X|cffff0000red|r  "), "/i Farm /cast X cffff0000red r", "line breaks and escape codes go")
+  t.equal(ns.Chat.Macro(nil, "hello"), "/s hello", "say by default")
+  t.equal(ns.Chat.Macro("/s ", " \t "), nil, "nothing to send")
+  t.equal(ns.Chat.Macro("/s ", nil), nil, "no text")
+  local long = ns.Chat.Macro("/raid ", string.rep("é", 200)) -- 255 bytes would end inside a character
+  t.equal(#long, 254, "within the chat limit")
+  t.equal(long:sub(-2), "é", "cut on a character boundary")
+  for _, char in ipairs({ "é", "界", "🌍" }) do
+    local fits = "/s " .. string.rep("a", 252 - #char) .. char
+    t.equal(ns.Chat.Macro(nil, fits:sub(4) .. "x"), fits, "retain a complete character at byte 255")
+    for remaining = 1, #char - 1 do
+      local prefix = string.rep("a", 252 - remaining)
+      t.equal(ns.Chat.Macro(nil, prefix .. char), "/s " .. prefix, "omit a partial character")
+    end
+  end
+  env.issecretvalue = function(v) return v == "secret" end
+  t.equal(ns.Chat.Macro("/s ", "secret"), nil, "secret text is never sent")
 end)
 
 t.test("link filters preserve unrelated text, secret values and all chat arguments", function()

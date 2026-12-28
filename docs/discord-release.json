@@ -3,8 +3,9 @@
     "Highground": "3.7.0"
   },
   "changes": [
-    "Enemy heatmap now shows only areas where either side recorded kills in the last hour, hiding sighting-only heat.",
-    "Enable Show all activity in Nearby → Settings → Enemy heatmap, or use /hg nearby heat all on, to include sightings without kills."
+    "On WoW Forever, choose Instance with `/hg call i` or Yell with `/hg call y`. The channel picker shows your saved choice. New setups start on Instance.",
+    "Shift-click the win forecast, capture timers or resurrection countdowns out of combat to share them. Hover to see the channel.",
+    "On WoW Forever, click a Quick Callout for battleground chat or Shift-click for your selected channel. Quick Callout changes take effect after combat."
   ],
-  "notice": ""
+  "notice": "Allow beta files for Highground on CurseForge or Wago. Use `/reload` after updating from the previous beta."
 }

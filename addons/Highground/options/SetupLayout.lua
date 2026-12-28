@@ -114,7 +114,7 @@ function S.BeginPlacement(guided, context, enemies)
     end
     return true
   end
-  if ns.PreviewTests and ns.PreviewTests.managed then ns.PreviewTests.StopAll() end
+  if ns.PreviewTests and ns.PreviewTests.SamplesActive() then ns.PreviewTests.StopSamples() end
   local w, style = S.win, Core.StyleDB()
   local hub = ns.Hub and ns.Hub.win
   local state = { locked = Core.db.locked, style = style, frameless = style.frameless,

@@ -2,7 +2,7 @@
 -- luajit tests/simulation_test.lua [group | --list-groups]
 -- One group per file in tests/simulation/scenarios/.
 local groups = { "enemyappearance", "appearancepreview", "profileworkspace", "addonsettings", "configuration", "addonwindows", "match", "battlegroundsizes", "characterprofiles", "targeting", "sniper", "snipercolors", "priority", "roworder", "settings", "hero", "objectives", "graveyards", "rezclock", "intel", "spectags", "talentspecs", "teamhealers", "teamicons", "teamiconshare", "teamiconpanel", "druidforms",
-  "commands", "previews", "compatibility", "arena", "capping", "layout", "headers", "windows", "panelcontrols", "panelcogs", "quickcalls", "quickroutes", "bursts", "forever", "nearby", "nearbycount", "bounty",
+  "commands", "previews", "previewcleanup", "compatibility", "arena", "capping", "layout", "headers", "windows", "panelcontrols", "panelcogs", "quickcalls", "quickroutes", "bursts", "forever", "nearby", "nearbycount", "bounty",
   "bountyboard", "bountysuggestions", "bountyshare", "bountypublic", "bountypreview", "macros", "macrobuild", "macroranks", "macroui", "helpers", "hub", "navigation", "theme", "themes",
   "macrowindow", "macromerge", "macroscripts", "macroeditor", "macrocode", "macroforever", "macroedges", "macroblocks", "tooltips", "comms", "accessibility", "classrows", "motion", "motioncues", "effects", "playerfeatures", "playerflows", "setup", "onboarding", "community", "tour", "coach", "guides", "guidenext", "profileshare", "choicepreview", "usability", "router", "profiler" }
 if arg[1] == "--list-groups" then

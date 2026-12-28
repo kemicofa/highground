@@ -53,7 +53,7 @@ Words in capitals are values; `a|b` means a choice. UI links open the relevant s
 | `/hg guide enemies` · `/hg guide targeting` · `/hg checklist enemies` · `/hg checklist targeting` | Learn enemy rows, target markers and status labels. | Start enemy targeting guide |
 | `/hg guide objectives` · `/hg checklist objectives` | Learn resurrection waves, captures and flag carriers. | Start objectives guide |
 | `/hg priority [on\|off]` | Show or change target recommendations. | Target recommendation switch → `battlegrounds-settings` |
-| `/hg call` | Prepare a kill-target chat message; press Enter to send. | Prepare target call |
+| `/hg call` | Call the kill target in chat. During a match, shift-click its row or use the key binding. | Call kill target |
 | `/hg call s\|i\|raid\|party\|y` | Choose the chat channel for target calls and shift-click shares. | Choose call channel |
 | `/hg mark` | Print the current mark mode and the secure button macro. | Show mark instructions |
 | `/hg mark icon 1-8` | Choose the raid icon used by the mark key. (not WoW Forever) | Choose raid icon |
@@ -269,4 +269,4 @@ Use each addon's **Previews and guide** page to start and stop samples. Open it 
 
 ## Key bindings
 
-Under **Key Bindings → AddOns → Highground**, bind targeting, focus, ping/mark, preparing a target call, opening Highground or toggling the bounty board. Secure target/mark actions remain on their existing buttons and key bindings.
+Under **Key Bindings → AddOns → Highground**, bind targeting, focus, ping/mark, calling the kill target in chat, opening Highground or toggling the bounty board. The call binding sends immediately in live play. In previews, calls only print a local sample.

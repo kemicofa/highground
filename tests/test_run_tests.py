@@ -125,6 +125,19 @@ sys.exit(7 if name == "b" else 0)
             run_tests.main(["--addons-only", "--coverage"], root=self.root)
         self.assertEqual(covered.call_args.args[4], 0)
 
+    def test_expired_worker_exiting_just_before_kill_still_fails(self):
+        suite = run_tests.Suite("late", self.root, ("luajit", "example.lua"))
+        with patch.object(run_tests.subprocess, "Popen") as start, \
+                patch.object(run_tests.time, "perf_counter", side_effect=[0, 0, 2, 2, 2]):
+            worker = start.return_value
+            worker.poll.side_effect = [None, 0]
+            worker.returncode = 0
+            self.assertEqual(run_tests.run_suites([suite], 1, timeout=1), 1)
+        worker.kill.assert_called_once()
+        self.assertIn("== TIMEOUT late", self.stdout.getvalue())
+        self.assertIn("0 passed, 1 failed", self.stdout.getvalue())
+        self.assertIn("FAILED: late", self.stderr.getvalue())
+
     def test_harness_output_keeps_passes_and_failures_in_order(self):
         script = self.root / "example_test.lua"
         script.write_text(f"""
@@ -191,6 +204,7 @@ t.finish("Example: " .. t.tests .. " tests")
 
     def test_invalid_arguments_fail_before_running_tests(self):
         cases = [["--jobs", "0"], ["--jobs", "-1"], ["--jobs", "many"], ["--timeout", "-1"], ["--timeout", "soon"],
+                 ["--timeout", "nan"], ["--timeout", "inf"], ["--timeout", "1e9999"],
                  ["--repository-only", "Example"], ["../outside"], ["Example", "Example"],
                  ["--repository-only", "--addons-only"]]
         for args in cases:

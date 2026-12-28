@@ -192,7 +192,7 @@ test("the Objectives guide's share step completes on a sample shift-click, witho
   local b = C.target
   assert(b == T.foreWin.block and b:IsVisible(), "the step points at the sample forecast")
   equal(C.status, "ready", "nothing shared yet")
-  sim.shift = true; b:GetScript("OnMouseUp")(b, "LeftButton"); sim.shift = false
+  sim.shift = true; b:GetScript("PreClick")(b, "LeftButton", false); b:GetScript("PostClick")(b, "LeftButton", false); sim.shift = false
   sim:advance(0.5)
   equal(C.status, "done", "the sample share completes the step")
   equal(sim.chatDraft, nil, "the guide never opens chat")

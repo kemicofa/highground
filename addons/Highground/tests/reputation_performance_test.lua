@@ -27,8 +27,8 @@ for _, addon in ipairs({ "Highground" }) do
       t.equal(idleLists, enumerated, "idle delivery checks do not enumerate or sort the roster")
       assert(idleFlags - permissions < 4000, "idle guild checks read only recipient permissions")
       collectgarbage("collect")
-      local memory = collectgarbage("count")
       collectgarbage("stop")
+      local memory = collectgarbage("count")
       for _ = 1, 300 do s.now = s.now + 0.2; W.Tick() end
       local allocated = collectgarbage("count") - memory
       collectgarbage("restart")
@@ -76,8 +76,8 @@ for _, paused in ipairs({ false, true }) do
     O.List = function(...) lists = lists + 1; return list(...) end
     O.Member = function(...) members = members + 1; return member(...) end
     collectgarbage("collect")
-    local memory = collectgarbage("count")
     collectgarbage("stop")
+    local memory = collectgarbage("count")
     for _ = 1, 300 do s.now = s.now + 0.2; W.Tick() end
     local allocated = collectgarbage("count") - memory
     collectgarbage("restart")
@@ -151,8 +151,8 @@ t.test("community bounty broadcasts stop encoding when the transport is full", f
   local encode = P.Encode
   P.Encode = function(...) encoded = encoded + 1; return encode(...) end
   collectgarbage("collect")
-  local memory, reads = collectgarbage("count"), counts()
   collectgarbage("stop")
+  local memory, reads = collectgarbage("count"), counts()
   assert(B.RequestSync("club:42"))
   local allocated = collectgarbage("count") - memory
   collectgarbage("restart")

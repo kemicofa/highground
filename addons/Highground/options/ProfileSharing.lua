@@ -54,7 +54,8 @@ function Share.ToChat(addon)
   if not Share.Decode(payload) then return false, ns.Locale:Get("highground.profilesharing.these_profile_details_are_too_long_for.8c88f6") end
   local ok, problem = Chat.Draft("[HGP:" .. payload .. "]")
   if not ok then
-    return false, problem == "full" and ns.Locale:Get("highground.profilesharing.not_enough_room_in_chat_send_or.7f1b2d") or ns.Locale:Get("highground.profilesharing.chat_is_not_available.9a9d1b")
+    return false, problem == "full" and ns.Locale:Get("highground.profilesharing.not_enough_room_in_chat_send_or.7f1b2d")
+      or problem == "locked" and ns.Locale:Get("shared.chat.locked") or ns.Locale:Get("highground.profilesharing.chat_is_not_available.9a9d1b")
   end
   cache[id] = { text = text, at = GetTime() }
   -- Release the export just after its link expires, not at the next share.

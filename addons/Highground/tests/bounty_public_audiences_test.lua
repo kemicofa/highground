@@ -89,15 +89,25 @@ test("outstanding guild claims cannot be erased by publishing and forged links c
 end)
 
 test("sharing a guild reward keeps its paid kills", function()
-  local a = Guild("Alice", 5000)
+  local a = Guild("Alice", 1500)
   local B = a.ns.Bounty
+  a.ns.Core.SetOption("bountyRequireGold", true)
   assert(B.Add("Enemy", 500, nil, { killsRequired = 3 })); local guild = assert(B.Submit("Enemy"))
   local report = assert(B.Ledger.Record(guild, "Hunter-Realm"))
   assert(B.Ledger.Change(report, "approved")); assert(B.Ledger.Change(report, "paid"))
+  a.money = 1000 * 10000
+  local w = B.Form.Open("Enemy", "public", guild)
+  w.gold:SetText("500"); w.kills:SetText("3")
+  equal(B.Form.ValidateStep(w, 2), nil, "the form only requires gold for remaining kills")
+  B.Form.Step(w, 3)
+  equal(w.review.metrics[3].value:GetText(), a.ns.Util.Gold(1000), "the review excludes the completed slot")
+  w:Hide()
   local p = F.post(a)
   equal(p.killsAwarded, 1, "the paid kill stays awarded")
   equal(p.killsPaid, 1, "and paid")
   equal(P(a).Reserved(), 2 * 500 * 10000, "only the two remaining kills reserve gold")
+  equal(F.post(a, nil, 500, "3h").funds, "available", "extending the shared offer needs only the outstanding amount")
+  equal(P(a).Post("Enemy", 501, "3h"), nil, "even a small increase still needs two more gold")
 end)
 
 test("a claimed guild name cannot bypass the receiver's public opt-out over whisper", function()

@@ -158,7 +158,11 @@ for _, client in ipairs({ "cata", "retail", "forever" }) do
       else
         for i, field in ipairs(row.fields or {}) do
           local choices = C.Choices(field)
-          values[i] = field.default or choices and choices[1].key or ""
+          if row.id == "call-channel" then
+            values[i] = client == "forever" and "i" or "s"
+          else
+            values[i] = field.default or choices and choices[1].key or ""
+          end
           local widget = choices and O.commandForm.fields[i].select or O.commandForm.fields[i].input
           assert(widget:IsVisible(), "labeled argument control renders")
         end
@@ -198,6 +202,21 @@ for _, client in ipairs({ "cata", "retail", "forever" }) do
   end)
 end
 
+t.test("Forever call channel stays selected across both command pages", function()
+  local s = make("forever")
+  s:command("call i")
+  click(control(s, "call-channel", "battlegrounds"))
+  local form = s.ns.Options.commandForm
+  t.equal(form.fields[1].select:GetValue(), "i", "show the channel selected by slash command")
+  assert(form.fields[1].select:SetValue("y", true))
+  click(form.apply)
+  click(control(s, "call-channel"))
+  t.equal(form.fields[1].select:GetValue(), "y", "combined reference shows the same choice")
+  click(form.apply)
+  t.equal(s.ns.Core.db.callChannel, "y", "reapplying keeps Yell")
+  s:assertHealthy()
+end)
+
 t.test("real forms preserve validation, case and confirmation", function()
   local s = make("cata")
   local O, C, db = s.ns.Options, s.ns.CommandCatalog, s.ns.Core.db
@@ -212,6 +231,32 @@ t.test("real forms preserve validation, case and confirmation", function()
   click(control(s, "clearerr")); assert(db.errors.example); click(f.cancel); assert(db.errors.example)
   click(control(s, "clearerr")); click(f.apply); assert(not db.errors or not db.errors.example)
   t.equal(C.Format(C.byId["points-value"], { "killPer", "4\nweight range 5" }), nil, "reject multiple lines")
+  s:assertHealthy()
+end)
+
+t.test("call and mark forms apply every supported channel, icon and ping", function()
+  local s = make("retail")
+  local db, catalog = s.ns.Core.db, s.ns.CommandCatalog
+  for _, owner in ipairs({ "battlegrounds", false }) do
+    for _, id in ipairs({ "call-channel", "mark icon", "mark ping" }) do
+      for _, choice in ipairs(catalog.Choices(catalog.byId[id].fields[1])) do
+        click(control(s, id, owner))
+        local form = s.ns.Options.commandForm
+        form.fields[1].select:SetValue(choice.key, true)
+        click(form.apply)
+        if id == "call-channel" then
+          t.equal(db.callChannel, choice.key)
+        elseif id == "mark icon" then
+          t.equal(db.markMode, "icon")
+          t.equal(db.markIcon, tonumber(choice.key))
+          assert(s.messages[#s.messages]:find(choice.label, 1, true))
+        else
+          t.equal(db.markMode, "ping")
+          t.equal(db.pingType, choice.key)
+        end
+      end
+    end
+  end
   s:assertHealthy()
 end)
 

@@ -18,6 +18,8 @@ SlashCmdList.HIGHGROUND = function(msg)
   local handler = Commands[cmd] or Commands.help
   -- A Battlegrounds setting changes the size being edited: replies say which.
   local row, CS = ns.CommandCatalog.Row(msg), ns.CharacterSettings
+  local allowed, problem = ns.PreviewTests.CanRun(row, arg)
+  if not allowed then return ns.Util.Say(problem) end
   local page = row and row.ui and row.ui.page
   local config = page and ns.OptionsConfig.pages[page]
   local say = ns.Util.Say

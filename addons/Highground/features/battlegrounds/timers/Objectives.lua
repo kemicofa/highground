@@ -101,23 +101,29 @@ end
 
 ---------------------------------------------------------------------------
 -- Shift-click sharing: a countdown or the forecast as one chat line, with
--- team names where the window says YOU or OURS. The player presses Enter
--- (core/Calling.lua); the preview and the guide only print the sample.
+-- team names where the window says YOU or OURS, sent on the call channel
+-- as a game macro (core/Calling.lua). That works out of combat only: in
+-- combat the game keeps the button from changing its message. The preview
+-- and the guide only print the sample.
 ---------------------------------------------------------------------------
-function Timers.Share(text)
-  if not text then return end
-  if Timers.previewing then
-    Timers.sampleShared = text
-    ns.Util.Say(ns.Locale:Format("battlegrounds.share.sample", { text = text }))
-  elseif ns.Core.ShareInChat then
-    ns.Core.ShareInChat(text)
-  end
-end
-
--- Timer rows (ui/Windows.lua): w.chatText(row) is the line, or nil.
-function Timers.ShareClick(r, button)
-  local w = r:GetParent()
-  if button == "LeftButton" and IsShiftKeyDown() and r.data and w.chatText then Timers.Share(w.chatText(r.data)) end
+-- A timer row or the forecast block on parent. text(data) is its line, or
+-- nil; data is the frame's current row (frame.data).
+function Timers.ShareFrame(parent, text)
+  local function Line(f) return f.data and text(f.data) end
+  return ns.Chat.ShareButton(parent, function(f)
+    return not Timers.previewing and ns.Core.ShareMacro and ns.Core.ShareMacro(Line(f))
+  end, function(f)
+    local line = Line(f)
+    if not line then return end
+    if Timers.previewing then
+      Timers.sampleShared = line
+      ns.Util.Say(ns.Locale:Format("battlegrounds.share.sample", { text = line }))
+    elseif not ns.Chat.SHARE_TEMPLATE then
+      if ns.Core.ShareInChat then ns.Core.ShareInChat(line) end
+    elseif InCombatLockdown() then
+      ns.Util.Say(ns.Locale:Get("battlegrounds.share.combat"))
+    end
+  end)
 end
 
 local share = {}

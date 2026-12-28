@@ -3,6 +3,33 @@ local t = dofile("../../tools/harness.lua")("public bounties")
 local F = dofile("tests/bounties/public/fixture.lua")
 local test, equal, P = t.test, t.equal, F.P
 
+test("funding scans each wallet board once regardless of offer count", function()
+  local s = F.new("Alice")
+  local p = P(s)
+  local one, two = F.post(s, "One", 100), F.post(s, "Two", 200)
+  local here = p.Data()
+  local other = { offers = { [two.id] = two }, claims = {} }
+  here.offers[two.id] = nil
+  p.db.scopes["other"] = other
+  F.post(s, "Three", 300)
+  here.claims.a = { pledge = one.id, gold = 100, state = "approved" }
+  one.state, one.killsAwarded = "claimed", 1
+  other.claims.b = { pledge = two.id, gold = 200, state = "claimed" }
+  other.claims.c = { pledge = one.id, gold = 100, state = "approved" } -- different board
+  local passes, original = {}, s.env.pairs
+  s.env.pairs = function(values)
+    if values == here.claims or values == other.claims then passes[values] = (passes[values] or 0) + 1 end
+    return original(values)
+  end
+  equal(p.Reserved(), 600 * 10000, "no cross-board claim or duplicate hold")
+  p.CheckFunds(false)
+  s.env.pairs = original
+  equal(passes[here.claims], 2, "one scan per request for both local offers")
+  equal(passes[other.claims], 2, "one scan per request for the other board")
+  equal(p.Reserved(two.id), 400 * 10000, "an edited offer is excluded")
+  s:assertHealthy()
+end)
+
 test("sharing is explicitly off by default and opt-out leaves the channel", function()
   local s = F.new("Alice", { saved = {} })
   equal(s.joins, 0, "no channel before consent")

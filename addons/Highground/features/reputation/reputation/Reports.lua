@@ -22,6 +22,15 @@ function W.SameReport(a, b)
   return W.Count(a.categories) == W.Count(b.categories)
 end
 
+-- A retry must still refer to the current local revision. The packet in the
+-- transport queue can outlive an amendment, a receipt or a snapshot commit.
+function W.QueuedReport(c, id, copy)
+  local pending, saved = W.db.pending[id], c and c.reports[id]
+  return saved and saved.delivery == "queued" and saved.id == id and saved.account == W.db.id
+    and pending and pending.community == c.id and pending.report.target.scope == c.scope
+    and copy.target.scope == c.scope and W.SameReport(saved, copy)
+end
+
 function W.OwnReport(c, target)
   for _, r in pairs(c.reports) do
     if r.account == W.db.id and W.Same(r.target, target) then return r end

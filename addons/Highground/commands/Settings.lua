@@ -220,8 +220,14 @@ end
 local function Track(verb, typed, say)
   local T = ns.Tracking
   if not T then return say(ns.Locale:Get("tracking.unavailable")) end
-  local name = typed and typed:lower() == "target" and Core.FullUnitName("target") or T.Resolve(typed)
-  if not name then return say(ns.Locale:Get("tracking.usage")) end
+  local name, problem
+  if typed and typed:lower() == "target" then
+    if ns.Util.read(UnitIsPlayer, "target") and not ns.Util.read(UnitIsUnit, "target", "player") then
+      name = Core.FullUnitName("target")
+    end
+    if not name then return say(ns.Locale:Get("tracking.no_target")) end
+  else name, problem = T.Resolve(typed) end
+  if not name then return say(problem or ns.Locale:Get("tracking.usage")) end
   local ok, why = T.Set(name, verb == "track")
   say(ok and ns.Locale:Format(verb == "track" and "tracking.action.on" or "tracking.action.off",
     { name = Core.DisplayName(name) }) or why)

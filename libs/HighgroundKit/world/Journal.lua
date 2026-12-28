@@ -230,7 +230,7 @@ function J.Entries()
   local out = {}
   for name, h in pairs(H.All()) do
     -- A record too damaged to read is left out rather than closing the journal.
-    h = type(name) == "string" and H.Record(h)
+    h = ns.WorldShare.ValidName(name) and H.Record(h)
     if h then
       local class = h.class and U.ClassName(h.class) or ns.Locale:Get("shared.journal.unknown_class.b6275c")
       out[#out + 1] = { key = name, record = h, title = ns.Core.DisplayName(name, true), class = h.class,

@@ -10,8 +10,8 @@ for _, variant in ipairs({ { "cata", 40402 }, { "retail", 120100 }, { "retail", 
     O.List = function(...) lists = lists + 1; return list(...) end
     O.Guild = function(...) guilds = guilds + 1; return guild(...) end
     collectgarbage("collect")
-    local memory = collectgarbage("count")
     collectgarbage("stop")
+    local memory = collectgarbage("count")
     local ok, err = pcall(function()
       for tick = 1, 240 do
         s.now = s.now + 0.25
@@ -33,8 +33,8 @@ end
 -- Allocated KiB, with the collector paused only for this diagnostic.
 local function Allocated(run)
   collectgarbage("collect")
-  local memory = collectgarbage("count")
   collectgarbage("stop")
+  local memory = collectgarbage("count")
   local ok, err = pcall(run)
   local allocated = collectgarbage("count") - memory
   collectgarbage("restart")

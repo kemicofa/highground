@@ -154,6 +154,9 @@ test("spell rank checks reread buttons and macros only after they change", funct
   equal(sim.ns.Macros.Ranks.top["Flash of Light"].rank, 2, "and its spell is tracked")
   -- The simulated spell API returns new tables; count only the tracking.
   local R = sim.ns.Macros.Ranks
+  -- A trace compiled in only one loop skews the difference between them.
+  local compiling = jit and jit.status()
+  if compiling then jit.off() end
   collectgarbage("stop")
   local memory = collectgarbage("count")
   for _ = 1, 100 do R.Highest("Flash of Light") end
@@ -162,6 +165,7 @@ test("spell rank checks reread buttons and macros only after they change", funct
   for _ = 1, 100 do R.Update() end
   local allocated = collectgarbage("count") - memory - lookups
   collectgarbage("restart")
+  if compiling then jit.on() end
   assert(allocated < 1, "unchanged ranks are checked without new tables, got " .. allocated .. " KiB")
 
   local retail = new("retail")

@@ -122,8 +122,8 @@ t.test("a guild login burst has bounded replies and retained peer state", functi
   F.pump({ s }, 5)
   local before = Frames(s, "GUILD")
   collectgarbage("collect")
-  local memory = collectgarbage("count")
   collectgarbage("stop")
+  local memory = collectgarbage("count")
   for i = 22, 1000 do Receive(s, Hello(W, id, i, "m"), string.format("Player%04d-Realm", i)) end
   local allocated = collectgarbage("count") - memory
   collectgarbage("restart")

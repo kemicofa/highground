@@ -38,7 +38,7 @@ for _, row in ipairs(ns.CommandCatalog.previews) do
   Add("| " .. row.label .. " | `/hg " .. row.cmd .. "` | " .. row.desc .. Availability(row) .. " |")
 end
 Add(""); Add("## Key bindings"); Add("")
-Add("Under **Key Bindings → AddOns → Highground**, bind targeting, focus, ping/mark, preparing a target call, opening Highground or toggling the bounty board. Secure target/mark actions remain on their existing buttons and key bindings.")
+Add("Under **Key Bindings → AddOns → Highground**, bind targeting, focus, ping/mark, calling the kill target in chat, opening Highground or toggling the bounty board. The call binding sends immediately in live play. In previews, calls only print a local sample.")
 Add("")
 local document = table.concat(lines, "\n")
 if mode == "return" then return document, ns.CommandCatalog end

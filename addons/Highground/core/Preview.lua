@@ -108,8 +108,7 @@ function Core.StartTest(guided, enemies, count)
   -- on would hide it and restart every ticker that follows test mode.
   local swap = Core.testMode and Core.active and Core.guidedTest == (guided == true)
   Core.testMode, Core.guidedTest = true, guided == true
-  Core.killNow = nil
-  wipe(Core.enemies)
+  Core.ClearRoster()
   Core.ClearPreviewSpecTags()
   if enemies then
     for key, enemy in pairs(enemies) do Core.enemies[key] = enemy end

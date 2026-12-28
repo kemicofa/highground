@@ -269,4 +269,4 @@ Use each addon's **Previews and guide** page to start and stop samples. Open it 
 
 ## Key bindings
 
-Under **Key Bindings → AddOns → Highground**, bind targeting, focus, ping/mark, preparing a target call, opening Highground or toggling the bounty board. Secure target/mark actions remain on their existing buttons and key bindings.
+Under **Key Bindings → AddOns → Highground**, bind targeting, focus, ping/mark, calling the kill target in chat, opening Highground or toggling the bounty board. The call binding sends immediately in live play. In previews, calls only print a local sample.

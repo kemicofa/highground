@@ -44,6 +44,40 @@ for _, client in ipairs({ "cata", "retail", "forever" }) do
     s:assertHealthy()
   end)
 
+  test(client .. " sample calls stay local through every call control and stop with the preview", function()
+    local s = new(client)
+    local C = s.ns.Core
+    C.SetElement("hero", true)
+    s:command("bg test")
+    local function sample(action, entry)
+      local before = #s.messages
+      action()
+      equal(#s.chat, 0, "no live call")
+      equal(s.chatDraft, nil, "no draft")
+      equal(#s.messages, before + 1, "one local sample")
+      assert(s.messages[#s.messages]:find("Sample, not sent: " .. C.CallText(entry), 1, true))
+    end
+    sample(function() s:command("call") end, C.callEntry)
+    sample(function() s:click("HighgroundCallButton") end, C.callEntry)
+    sample(function() s:click(C.rows[2], "LeftButton", true) end, C.rows[2].entry)
+    sample(function() s:click(C.heroBtn, "LeftButton", true) end, C.heroBtn.entry)
+    sample(function() click(commandButton(s, "call", "battlegrounds")) end, C.callEntry)
+    sample(function() click(commandButton(s, "call")) end, C.callEntry)
+    s:command("bg test stop")
+    s:command("call")
+    s:click("HighgroundCallButton")
+    equal(#s.chat, 0, "the preview target cannot escape after stop")
+    equal(C.callEntry, nil, "no stale recommendation")
+    equal(s.env.HighgroundTargetButton.attrs.macrotext, "", "no stale target binding")
+    s:command("test")
+    s:event("PLAYER_REGEN_DISABLED")
+    s.combat = true
+    s:click("HighgroundCallButton")
+    equal(#s.chat, 0, "combat cannot arm a sample during teardown")
+    s:setCombat(false)
+    s:assertHealthy()
+  end)
+
   test(client .. " shared commands and UI start enabled samples and preserve existing previews", function()
     local s = new(client)
     local N, B, P = s.ns.Nearby, s.ns.Bounty, s.ns.PreviewTests
@@ -132,6 +166,12 @@ for _, client in ipairs({ "cata", "retail", "forever" }) do
     s:command("guide enemies")
     assert(s.ns.Onboarding.Coach.running and s.ns.Core.guidedTest)
     assert(not s.ns.PreviewTests.AllActive() and not s.ns.Bounty.Preview.testing and not s.ns.Nearby.preview)
+    local before = #s.messages
+    s:command("call")
+    s:click("HighgroundCallButton")
+    s:click(s.ns.Core.rows[1], "LeftButton", true)
+    equal(#s.chat, 0, "guide interactions send nothing")
+    equal(#s.messages, before, "the guide stays quiet")
     s:command("bg test"); s:command("bg test stop")
     assert(s.ns.Onboarding.Coach.running and s.ns.Core.guidedTest, "scoped tests cannot dismantle a guided scene")
     s:command("test all")

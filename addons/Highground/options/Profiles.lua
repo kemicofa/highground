@@ -10,6 +10,23 @@ local Profiles = Options.Profiles
 function Profiles.AddonLabel(addon) return L:Get("profiles.addon." .. addon) end
 
 local exporter, importer
+local function Fit(c) for _, b in pairs(c.actions) do Kit.FitButton(b, 100) end end
+
+-- Only refresh the labels. Reopening would erase a pasted code or replace
+-- an export while the player is copying it.
+local function Labels(c)
+  if c.addon then
+    c:SetTitle(L:Format("profiles.share.export_heading", { addon = Profiles.AddonLabel(c.addon) }))
+    c.hint:SetText(L:Format("profiles.share.export_hint", { name = ns.CharacterSettings.Name() }))
+    c.actions.chat:SetText(L:Get("profiles.share.chat"))
+  else
+    c:SetTitle(L:Get("profiles.share.import_title"))
+    c.hint:SetText(L:Get("profiles.share.import_hint"))
+    c.actions.add:SetText(L:Get("profiles.share.add"))
+  end
+  Fit(c)
+end
+
 local function Exporter()
   if exporter then return exporter end
   exporter = Kit.CopyBox("HighgroundProfileExport", { title = L:Get("profiles.share.export_title"), width = 640, height = 380,
@@ -17,6 +34,7 @@ local function Exporter()
       local ok, message = Profiles.Chat.ToChat(c.addon)
       c:SetStatus(message, ok and "success" or "error")
     end } } })
+  ns.Localization.Watch(exporter, Labels)
   return exporter
 end
 local function Importer()
@@ -26,11 +44,11 @@ local function Importer()
       local ok, message = ns.CharacterSettings.Import(c:GetText())
       c:SetStatus(message, ok and "success" or "error")
     end } } })
+  ns.Localization.Watch(importer, Labels)
   return importer
 end
 
 -- Buttons fit their labels at every text size and language.
-local function Fit(c) for _, b in pairs(c.actions) do Kit.FitButton(b, 100) end end
 ns.Core.OnFontScaleChange(function()
   for _, c in ipairs({ exporter, importer }) do if c and c:IsShown() then Fit(c) end end
 end)
@@ -39,15 +57,18 @@ function Profiles.ShowExport(addon)
   local c = Exporter()
   c.addon = addon
   local code = ns.CharacterSettings.Export(addon)
-  c:Open(L:Format("profiles.share.export_heading", { addon = Profiles.AddonLabel(addon) }),
-    L:Format("profiles.share.export_hint", { name = ns.CharacterSettings.Name() }), code or "", true)
-  Fit(c)
+  Labels(c)
+  c:Open(nil, nil, code or "", true)
+  if not code then
+    c:SetStatus("", "error")
+    ns.Localization.Bind(c.status, "highground.profilesharing.this_saved_profile_could_not_be_shared.7a864f")
+  end
   return c
 end
 
 function Profiles.ShowImport(text)
   local c = Importer()
-  c:Open(L:Get("profiles.share.import_title"), L:Get("profiles.share.import_hint"), text or "")
-  Fit(c)
+  Labels(c)
+  c:Open(nil, nil, text or "")
   return c
 end

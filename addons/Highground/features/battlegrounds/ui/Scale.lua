@@ -4,7 +4,7 @@ local Core = ns.Core
 -- One saved scale for every HUD panel. Protected panels only resize out of
 -- combat; the latest requested scale is applied on PLAYER_REGEN_ENABLED.
 function ns.InitializeUIScale()
-  if not Core.db.uiScaleVersion then
+  if not ns.Saved.Version(Core.db.uiScaleVersion) then
     if Core.db.scale == 1 then Core.db.scale = Core.THEME.scale.default end
     Core.db.uiScaleVersion = 1
   end

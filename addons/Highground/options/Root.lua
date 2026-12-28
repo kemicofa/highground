@@ -28,7 +28,11 @@ end
 local function Detail(item)
   if item.kind == "self" then return L:Get("profiles.list.this_character") end
   if item.kind == "import" then
-    return L:Format("profiles.list.imported_on", { date = date("%Y-%m-%d", item.received or time()) })
+    local stamp = item.received
+    if type(stamp) ~= "number" or not (stamp >= 0 and stamp <= 4102444800) then
+      return L:Get("profiles.list.imported_name")
+    end
+    return L:Format("profiles.list.imported_on", { date = date("%Y-%m-%d", stamp) })
   end
   return L:Format("profiles.list.your_character", { class = ns.Util.ClassName(item.class) or "" })
 end
@@ -101,8 +105,10 @@ function p.RefreshProfiles()
   p.items = items
   for i, item in ipairs(items) do
     local row = Row(i)
-    if row.item and (row.item.name ~= item.name or row.item.kind ~= item.kind) then row.copy:Disarm(); row.delete:Disarm() end
-    row.item = item
+    if row.item and (row.addon ~= addon or row.item.record ~= item.record or row.item.name ~= item.name) then
+      row.copy:Disarm(); row.delete:Disarm()
+    end
+    row.item, row.addon = item, addon
     row.name:SetText(item.name)
     local color = item.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[item.class]
     if color then Theme.PaintClass(row.name, color) else Theme.Paint(row.name, "text") end

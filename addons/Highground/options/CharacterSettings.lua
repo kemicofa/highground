@@ -68,7 +68,7 @@ function CS.Editing()
 end
 
 local function Load(addon, snap)
-  local prepared = type(snap) == "table" and P.Prepare(snap)
+  local prepared = P.Prepare(snap)
   if prepared then Parts.Write(addon, prepared) end
   return prepared ~= nil
 end
@@ -81,10 +81,11 @@ function CS.Save()
   if not entry then return end
   entry.name, entry.class, entry.updated = CS.Name(), Core.me.class or select(2, UnitClass("player")), time()
   local bg = ns.Saved.Table(entry.addons, "battlegrounds")
+  local snap = P.Snapshot()
   for _, addon in ipairs(Parts.ADDONS) do
-    if addon ~= "battlegrounds" then entry.addons[addon] = Parts.Capture(addon) end
+    if addon ~= "battlegrounds" then entry.addons[addon] = Parts.Filter(snap, addon) end
   end
-  if CS.SCOPE_SET[Core.pos.liveScope] then bg[Core.pos.liveScope] = Parts.Capture("battlegrounds") end
+  if CS.SCOPE_SET[Core.pos.liveScope] then bg[Core.pos.liveScope] = Parts.Filter(snap, "battlegrounds") end
 end
 
 -- Show the Battlegrounds settings of the size being edited.
@@ -193,18 +194,20 @@ end
 local function Seed(key)
   local entry = CS.Entry(key, true)
   local old = type(Core.pos.sizeLayout) == "table" and Core.pos.sizeLayout.stash
-  local base = type(old) == "table" and type(old.snap) == "table" and old.snap or P.Snapshot()
+  local stash = type(old) == "table" and P.Prepare(old.snap) and old.snap
+  local base = stash or P.Snapshot()
   for _, addon in ipairs(Parts.ADDONS) do
     if addon ~= "battlegrounds" then
       entry.addons[addon] = Parts.Filter(base, addon)
-      if base ~= nil and old then Load(addon, entry.addons[addon]) end
+      if stash then Load(addon, entry.addons[addon]) end
     end
   end
   local layouts = type(Core.db.sizeLayouts) == "table" and type(Core.db.sizeLayouts[key]) == "table" and Core.db.sizeLayouts[key] or {}
   local bg = {}
   for _, scope in ipairs(CS.SCOPES) do
     local layout = layouts[scope]
-    bg[scope] = Parts.Filter(type(layout) == "table" and type(layout.snap) == "table" and layout.snap or base, "battlegrounds")
+    local snap = type(layout) == "table" and P.Prepare(layout.snap) and layout.snap
+    bg[scope] = Parts.Filter(snap or base, "battlegrounds")
   end
   entry.addons.battlegrounds = bg
   if type(Core.db.sizeLayouts) == "table" then Core.db.sizeLayouts[key] = nil end
@@ -216,12 +219,14 @@ end
 -- Default and automatic switching go.
 local function MigrateAccount()
   local db = Core.db
-  if db.characterSettingsVersion == 1 then return end
+  if ns.Saved.Version(db.characterSettingsVersion) then return end
   local imports = ns.Saved.Table(db, "profileImports")
-  for name, snap in P.SortedPairs(type(db.profiles) == "table" and db.profiles or {}) do
-    if name ~= "Default" and type(snap) == "table" then
-      imports[#imports + 1] = { name = name, received = time(), snap = snap }
-    end
+  local named = {}
+  for name, snap in pairs(type(db.profiles) == "table" and db.profiles or {}) do
+    if type(name) == "string" and name:find("%S") and name ~= "Default" and type(snap) == "table" then named[name] = snap end
+  end
+  for name, snap in P.SortedPairs(named) do
+    imports[#imports + 1] = { name = name, received = time(), snap = snap }
   end
   for _, field in ipairs({ "profiles", "activeProfile", "importedProfileName", "profileAssignments", "profileDefaultVersion" }) do
     db[field] = nil
@@ -232,6 +237,7 @@ end
 function CS.Login()
   local key = CS.Key()
   if not (key and Core.db and Core.pos) then return end
+  if P.RepairSavedSetup then P.RepairSavedSetup(Core.db) end
   MigrateAccount()
   local entry = CS.Entry(key) or Seed(key)
   -- The live settings already hold this character's after a reload or when

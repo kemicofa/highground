@@ -64,7 +64,7 @@ function Core.StopTest()
   if Core.guidedTest then GameTooltip_Hide() end
   Core.testMode, Core.guidedTest = false, nil
   Core.SetActive(false)
-  wipe(Core.enemies)
+  Core.ClearRoster()
   if Core.ClearPreviewSpecTags then Core.ClearPreviewSpecTags() end
   Core.CheckZone()
   return true

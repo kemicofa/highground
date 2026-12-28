@@ -84,10 +84,21 @@ test("first enemy appearing in combat cannot masquerade as a bound hero target",
   equal(sim.ns.Core.hero.empty.text, "Target click unavailable", "card explains the unavailable action")
   sim:click("HighgroundHeroButton")
   equal(sim.units.target, nil, "no insecure targeting fallback")
+  sim:click("HighgroundCallButton")
+  equal(#sim.chat, 0, "the call key cannot send a late target")
+  assert(sim.messages[#sim.messages]:find("no kill target to call", 1, true))
   sim:click("HighgroundRow1")
   equal(sim.units.target, enemy, "the already-bound enemy row still works during combat")
   sim:setCombat(false)
   equal(sim.ns.Core.hero.name.text, "Late", "hero becomes usable as combat ends")
+  sim:setCombat(true)
+  enemy.yards = 70
+  sim:advance(0.5)
+  equal(sim.ns.Core.callEntry, nil, "the live target has gone out of reach")
+  local before = #sim.messages
+  sim:click("HighgroundCallButton")
+  assert(sim.chat[1].text:find("KILL Late", 1, true), "the key kept the call bound before combat")
+  equal(#sim.messages, before, "a successful call never reports a missing target")
 end)
 
 test("hero supports an up-only macro click with key-down enabled", function()

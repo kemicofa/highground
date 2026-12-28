@@ -138,7 +138,7 @@ test("script action: older clients, gossip, equip sets, length", function()
   local long = { spell = "Drink", scriptLine = S.Buy(string.rep("x", 200), 1, "cata") }
   local body, why = M.Build(long)
   equal(body, nil, "too long")
-  equal(why, "longer than 255 characters", "with why")
+  equal(why, "Macro text must fit in 255 bytes.", "with why")
   assert(#M.Build(long, nil, true) > M.BODY_MAX, "the Build tab still shows it")
 end)
 

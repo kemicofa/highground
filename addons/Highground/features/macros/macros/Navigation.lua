@@ -6,9 +6,9 @@ local Kit = Host.Kit
 local function CaptureEditor()
   local panel, p = M.BuildPanel, M.BuildPanel.frame
   if not p then return end
-  local state = { opts = panel.opts, generated = panel.generated, editing = panel.editing, code = p.code:GetPlainText(),
-    destination = p.destination:GetValue(), fields = {}, groups = {}, form = p.form.offset, report = p.report.offset }
-  for _, key in ipairs(M.BuildPanel.FIELDS) do state.fields[key] = p[key]:GetText() end
+  local state = { actions = panel.actions, index = panel.index, removed = panel.removed, name = p.name:GetText(),
+    generated = panel.generated, omitTooltip = panel.omitTooltip, editing = panel.editing, code = p.code:GetPlainText(),
+    destination = p.destination:GetValue(), groups = {}, form = p.form.offset, report = p.report.offset }
   for i, group in ipairs(p.groups) do state.groups[i] = group.open end
   return state
 end
@@ -16,9 +16,10 @@ end
 local function RestoreEditor(state)
   local panel, p = M.BuildPanel, M.BuildPanel.frame
   panel.loading = true
-  for _, key in ipairs(M.BuildPanel.FIELDS) do p[key]:SetText(state.fields[key] or "") end
-  panel.opts, panel.generated, panel.editing, panel.outcome = state.opts, state.generated, state.editing, nil
-  p.spell.caption:SetText(panel.CAPTIONS[panel.opts.verb or "cast"])
+  panel.actions, panel.removed, panel.omitTooltip = state.actions, state.removed, state.omitTooltip
+  panel.generated, panel.editing, panel.outcome = state.generated, state.editing, nil
+  p.name:SetText(state.name or "")
+  panel.SelectAction(state.index)
   p.code:SetPlainText(state.code or "")
   p.destination:SetValue(state.destination or "general", true)
   for i, group in ipairs(p.groups) do group.open = state.groups[i] end
@@ -70,7 +71,7 @@ function Win.OpenEditor(entry, preset)
   return Win.GetRouter():Navigate({ name = "build", params = { mode = Win.Mode(), name = entry.name,
     kind = preset and "preset" or "saved", perCharacter = entry.perCharacter },
     state = preset and { preset = entry, resolved = Win.Resolve(entry) }
-      or { load = { name = entry.name, body = entry.body, perCharacter = entry.perCharacter } } })
+      or { load = { existing = true, name = entry.name, body = entry.body, perCharacter = entry.perCharacter } } })
 end
 
 function Win.AttachRoutes(w)

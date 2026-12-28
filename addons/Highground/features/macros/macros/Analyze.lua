@@ -49,7 +49,11 @@ function Macros.Analyze(text, opts)
     if e.cmd == "stopcasting" and castSeen then
       warn(e.n, Locale:Get("macros.analyze.stopcasting_after_a_spell_does_not_guarantee.22b324"))
     end
-    if e.cmd == "cast" or e.cmd == "castsequence" or e.cmd == "castrandom" then castSeen = true end
+    if e.cmd == "cast" or e.cmd == "castsequence" or e.cmd == "castrandom" then
+      if castSeen then result.multiple = true end
+      if e.cmd == "castsequence" then result.sequence = true end
+      castSeen = true
+    end
     if (e.cmd == "use" or e.cmd == "equip") and e.clauses and Host.Api.Fn("C_Item", "GetItemCount") then
       for _, c in ipairs(e.clauses) do
         local item = c.action:match("^%s*(.-)%s*$")

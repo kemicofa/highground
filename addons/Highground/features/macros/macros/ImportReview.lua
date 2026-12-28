@@ -12,7 +12,7 @@ function S.Plan(list, scope, decisions)
       local name = H.Trim(d.action == "rename" and (d.name or "") or entry.name)
       local character = scope == nil and entry.perCharacter or scope == true
       local tab = character and "character" or "general"
-      if name == "" or #name > M.NAME_MAX or name:find("%c") then return nil, Locale:Get("macros.importreview.every_name_must_be_1_16_characters.252f8a") end
+      if name == "" or #name > M.NAME_MAX or name:find("%c") then return nil, Locale:Get("macros.name.limit") end
       local identity = tab .. ":" .. name
       if names[identity] then return nil, Locale:Format("macros.importreview.duplicate_import_name_name.8c512c", { name = name }) end
       names[identity] = true
@@ -67,7 +67,7 @@ function S.Review(scope)
             S.rename = H.Kit.CopyBox(H.PREFIX .. "MacroRename", { width = 400, height = 240, strata = "FULLSCREEN_DIALOG",
               buttons = { { key = "save", label = Locale:Get("macros.importreview.use_name.e8e838"), onClick = function()
                 local name = H.Trim(S.rename:GetText())
-                if name == "" or #name > M.NAME_MAX or name:find("[\r\n]") then return S.rename:SetStatus(Locale:Get("macros.importreview.use_1_16_characters_on_one_line.c12e9b"), "danger") end
+                if name == "" or #name > M.NAME_MAX or name:find("%c") then return S.rename:SetStatus(Locale:Get("macros.name.limit"), "danger") end
                 S.decisions[S.rename.index] = { action = "rename", name = name }
                 S.rename:Hide(); S.review:Refresh()
               end } } })

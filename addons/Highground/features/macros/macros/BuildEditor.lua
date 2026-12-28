@@ -7,14 +7,11 @@ function Panel.Editor(p)
   local parent = p.right
   p.reviewTitle = Theme.Text(parent, "heading", "titleText")
   p.reviewTitle:SetPoint("TOPLEFT"); Localization.Bind(p.reviewTitle, "macros.buildeditor.3_review_save.70b2cd")
-  p.name = Localization.BindWidget(Kit.Input(parent, 200, Locale:Get("macros.buildeditor.macro_name_up_to_16_characters.a18175")), { caption = "macros.buildeditor.macro_name_up_to_16_characters.a18175" })
+  p.name = Localization.BindWidget(Kit.Input(parent, 200, Locale:Get("macros.name.label")), { caption = "macros.name.label" })
   -- WoW's limit is checked in bytes (Text.ClipBytes): accented letters count twice.
   if p.name.SetMaxBytes then p.name:SetMaxBytes(M.NAME_MAX + 1) else p.name:SetMaxLetters(M.NAME_MAX) end
-  p.name:SetScript("OnTextChanged", function(self)
-    Panel.opts.name = self:GetText()
-    Panel.SaveState()
-  end)
-  Kit.Tooltip(p.name, function() return { Locale:Get("macros.buildeditor.macro_name.5b3a11"), Locale:Get("macros.buildeditor.leave_empty_to_use_the_spell_name.11db3f") } end)
+  p.name:SetScript("OnTextChanged", function() if not Panel.loading then Panel.SaveState() end end)
+  Kit.Tooltip(p.name, function() return { Locale:Get("macros.buildeditor.macro_name.5b3a11"), Locale:Get("macros.name.hint") } end)
   p.inputs[#p.inputs + 1] = p.name
   p.status = Theme.Text(parent, "caption", "textMuted")
   p.status:SetJustifyH("RIGHT")
@@ -127,13 +124,13 @@ function Panel.SaveStatus()
   local existing = M.Find(name, perCharacter)
   local outcome = Panel.outcome
   if InCombatLockdown() then return "combat", existing end
+  if not text:match("%S") then return "empty", existing end
+  if not (Panel.result and Panel.result.errors == 0) then return "invalid", existing end
   -- A recorded save counts only while that macro still holds this text.
   if outcome and outcome.body == text and outcome.name == name and outcome.perCharacter == perCharacter
     and (outcome.state == "failed" or existing and existing.body == text) then
     return outcome.state, existing
   end
-  if not text:match("%S") then return "empty", existing end
-  if not (Panel.result and Panel.result.errors == 0) then return "invalid", existing end
   if existing and existing.body == text then return "unchanged", existing end
   return existing and "update" or "new", existing
 end

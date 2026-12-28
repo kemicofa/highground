@@ -12,6 +12,19 @@ return function(addon)
       end })
   end
   for _, build in ipairs({ 40402, 120100, 16001 }) do
+    t.test(build .. ": entering a target hands keyboard focus to the reward without posting", function()
+      local s = new(build)
+      local B = s.ns.Bounty
+      local w, focused = B.Form.Open(nil, "public")
+      w.gold:HookScript("OnEditFocusGained", function(field) focused = field:IsVisible() end)
+      w.name:SetText("Enemy-Realm")
+      w.name.scripts.OnEnterPressed(w.name)
+      t.equal(w.step, 2, "the target was accepted")
+      t.equal(focused, true, "type gold without clicking another field")
+      assert(not B.Public.Own("Enemy") and not B.Public.Publishing(), "Enter never publishes a draft")
+      s:assertHealthy()
+    end)
+
     t.test(build .. ": three visible steps validate before posting and preserve edits", function()
       local s = new(build)
       local B = s.ns.Bounty

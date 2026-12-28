@@ -64,6 +64,25 @@ return function(addon)
     end)
   end
 
+  for _, build in ipairs({ 120100, 40402 }) do
+    t.test(build .. ": a replacement in the same slot gets a fresh trinket request and icon", function()
+      local requests = 0
+      local sim = setup(build, function(_, env)
+        env.C_PvP.RequestCrowdControlSpell = function() requests = requests + 1 end
+        env.C_PvP.GetArenaCrowdControlInfo = function() return 42292, 95000, 120000 end
+      end)
+      local row = arena(sim)
+      equal(requests, 1)
+      sim.env.C_PvP.GetArenaCrowdControlInfo = function() end
+      opponent(sim, "arena1", "Replacement")
+      sim:event("ARENA_OPPONENT_UPDATE", "arena1", "seen")
+      equal(requests, 2, "one request for the new occupant")
+      equal(row.trinket.texture, sim.ns.Arena.TRINKET_ICON, "no icon from the last opponent")
+      equal(row.trinketState.text, "?")
+      sim:assertHealthy()
+    end)
+  end
+
   for _, build in ipairs({ 16001, 120100, 40402 }) do
     t.test(build .. ": duels open no opponent panel", function()
       local sim = setup(build)

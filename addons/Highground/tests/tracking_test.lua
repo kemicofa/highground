@@ -215,6 +215,8 @@ for _, case in ipairs({ { "cata", 40402 }, { "retail", 120100 }, { "retail", 160
       assert(said(sim, "Tracked: Bob · around Hillsbrad Foothills (Southshore) · reported by Scout"))
       local e = N.seen.Bob
       equal(e.via, "world"); equal(e.x, 3.5 / 20); equal(e.y, 4.5 / 20)
+      world(sim, "1R:" .. HILLSBRAD .. ":Bob-Realm,ROGUE,60,8,7,30,Old location")
+      equal(T.Get("Bob-Realm").report.area, "Southshore", "a delayed report cannot replace the newer tracked sighting")
       -- Another channel, your own messages and watch off: ignored.
       local count = #sim.messages
       world(sim, "1R:" .. HILLSBRAD .. ":Bob-Realm,ROGUE,60,3,4,0,Elsewhere", "Scout-Realm", "Trade")

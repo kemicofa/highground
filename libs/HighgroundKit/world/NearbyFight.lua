@@ -162,7 +162,7 @@ function Nearby.RefreshFight()
   if ranked then Ranks() end
   for i = 1, Nearby.shownCount or 0 do
     local r = Nearby.rows[i]
-    local e = r.who and Nearby.seen[r.who]
+    local e = r.who and Nearby.Encounter(Nearby.seen[r.who], now)
     if e then
       if ranked then
         local key = KeyOf(e)

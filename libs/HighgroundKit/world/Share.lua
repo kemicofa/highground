@@ -281,16 +281,16 @@ local function RemoteCount()
   return n
 end
 
--- Keep the newer sighting. layer: its status (world/Layer.lua). Returns
--- true when the list changed.
+-- Only allocate a separate map record when a report overtakes your sighting.
 function Share.Merge(canon, class, level, guild, map, x, y, r, at, by, via, layer)
   local seen = ns.Nearby.seen
   local key = LocalKey(canon)
   local e = seen[key]
-  if e and e.last >= at then return false end
-  if not e then
-    if RemoteCount() >= Share.MAX_REMOTE then return false end
-    e = { name = key, first = at }
+  if e and e.last >= at then return false, "stale" end
+  if not e or not e.by then
+    if not e and RemoteCount() >= Share.MAX_REMOTE then return false end
+    e = { name = key, first = at, personal = e, personalLast = e and e.personalLast,
+      class = e and e.class, level = e and e.level, guild = e and e.guild }
     seen[key] = e
   end
   e.class = class or e.class
@@ -342,7 +342,7 @@ function Share.Receive(text, channel, sender, ...)
   local far = via == "world" and map ~= Share.Here()
   if far and not (ns.WorldHeat and ns.WorldHeat.On()) then return end
   Share.stats.recv = Share.stats.recv + 1
-  local now, changed = GetTime(), false
+  local now = GetTime()
   local layer = not far and ns.WorldLayer.Of(from, map) or nil
   for token in body:gmatch("[^;]+") do
     local name, class, level, x, y, r, age, guild = token:match("^([^,]+),(%u*),(%d+),(%d+),(%d+),(%d+),(%d+),(.*)$")
@@ -367,7 +367,6 @@ function Share.Receive(text, channel, sender, ...)
         guild = Clean(guild)
         if Share.Merge(name, class ~= "" and class or nil, level > 0 and level or nil, guild ~= "" and guild or nil,
           map, x, y, r, at, from, via, layer) then
-          changed = true
           -- A report only for a tracked enemy: no table per sighting.
           if ns.Tracking and ns.Tracking.On() and ns.Tracking.Get(name) then
             ns.Tracking.Spotted(name, { at = at, mapID = map, by = from, via = via, layer = layer })
@@ -377,7 +376,6 @@ function Share.Receive(text, channel, sender, ...)
       end
     end
   end
-  if changed then ns.Nearby.Refresh() end
 end
 
 -- One line for /hg nearby.

@@ -3,7 +3,6 @@ local Timers = ns.Timers
 ns.Arena = {}
 local Arena = ns.Arena
 local Core, Theme, Kit, Hud, Util = ns.Core, ns.Theme, ns.Kit, ns.Hud, ns.Util
-local Guard = Util.Guard
 
 ---------------------------------------------------------------------------
 -- Secure opponent rows bound to the arena unit tokens before combat.
@@ -11,7 +10,7 @@ local Guard = Util.Guard
 
 Arena.MAX = 5
 Arena.ROW_H = Timers.THEME.flags.row
-Arena.seen = {} -- [index] = { name, class, spec }
+Arena.seen = {} -- Opponent identity and last readable details by slot.
 Arena.preview = false
 
 function Arena.InArena()
@@ -23,22 +22,36 @@ function Arena.Enabled()
   return Timers.DB() and Core.On("arena")
 end
 
-local Call, Plain = ns.Util.call, ns.Util.value
+local Call, Plain = Util.call, Util.value
+
+local function Size(query)
+  local n = Util.read(query)
+  return type(n) == "number" and n > 0 and n <= Arena.MAX and math.floor(n) or 0
+end
 
 function Arena.Count()
-  local n = Plain(Call(GetNumArenaOpponentSpecs)) or 0
+  if Arena.preview then return 3 end
+  local n = Size(GetNumArenaOpponentSpecs)
   -- Without announced specs your own team's size is the bracket's, so every
   -- opponent has a row before combat locks them, even one revealed in combat.
-  if n == 0 and Arena.InArena() then n = Plain(Call(GetNumGroupMembers)) or 0 end
-  n = math.max(n, Plain(Call(GetNumArenaOpponents)) or 0)
+  if n == 0 and Arena.InArena() then n = Size(GetNumGroupMembers) end
+  n = math.max(n, Size(GetNumArenaOpponents))
   for i = 1, Arena.MAX do
     if Arena.seen[i] or Plain(Call(UnitExists, ns.UnitTokens.arena[i])) then n = math.max(n, i) end
   end
-  return math.min(Arena.MAX, math.max(n, Arena.preview and 3 or 2))
+  return math.max(n, 2)
 end
 
--- Frame names start with the addon's folder: HighgroundArenaFrame in
--- Highground, the standalone addon's own otherwise (standalone/Bootstrap.lua).
+local function Sample(class, id, name, spec, hp)
+  return ns.Localization.Define({ class = class, sampleSpec = id, hp = hp },
+    { name = name, spec = spec })
+end
+local PREVIEW = {
+  Sample("ROGUE", 261, "arena.sample.rogue", "arena.sample.spec.rogue", 0.72),
+  Sample("MAGE", 64, "arena.sample.mage", "arena.sample.spec.mage", 0.31),
+  Sample("PRIEST", 256, "arena.sample.priest", "arena.sample.spec.priest", 1),
+}
+
 local PREFIX = (ns.FRAME_PREFIX or "Highground") .. "Arena"
 
 function Arena.Build()
@@ -50,7 +63,7 @@ function Arena.Build()
   for i = 1, Arena.MAX do
     local r = Hud.UnitRow(Arena.win, PREFIX .. "Row" .. i, { height = Arena.ROW_H, unit = "arena" .. i,
       enemy = true, restore = true, briefTip = true, tip = function(self)
-        local seen = Arena.seen[self.index]
+        local seen = (Arena.preview and PREVIEW or Arena.seen)[self.index]
         local lines = { { ns.Locale:Format("arena.window.opponent_self_index.b7b5b0", { self_index = self.index }), "info" } }
         local spec = Arena.SpecLabel(seen)
         if spec then lines[#lines + 1] = { spec, "textMuted" } end
@@ -59,7 +72,9 @@ function Arena.Build()
         if ns.CLIENT == "cata" then
           lines[#lines + 1] = { ns.Locale:Get("arena.window.dr_resets_and_interrupt_cooldowns_are_estimates.971249"), "textMuted", true }
         end
-        lines[#lines + 1] = { self.trinketKnown and ns.Locale:Get("arena.window.trinket_client_reported_cooldown.c849f1") or ns.Locale:Get("arena.window.trinket_timing_unavailable.f3a886"), "textMuted" }
+        local key = self.trinketKnown and "arena.window.trinket_client_reported_cooldown.c849f1"
+          or "arena.window.trinket_timing_unavailable.f3a886"
+        lines[#lines + 1] = { ns.Locale:Get(Arena.preview and "arena.sample.trinkets" or key), "textMuted", true }
         return seen and seen.name and Core.DisplayName(seen.name) or ns.Locale:Get("arena.window.opponent.45482c"), lines
       end })
     r.index = i
@@ -145,21 +160,42 @@ function Arena.Layout(count)
   Arena.shownCount, Arena.layoutScale = count, scale
 end
 
-local PREVIEW = {
-  { name = "Rogue", class = "ROGUE", spec = "Subtlety", hp = 0.72 },
-  { name = "Mage", class = "MAGE", spec = "Frost", hp = 0.31 },
-  { name = "Priest", class = "PRIEST", spec = "Discipline", hp = 1 },
-}
+local function ClearSlot(r)
+  Arena.seen[r.index], Arena.asked[r.index] = nil, nil
+  r.trinketCD:Clear()
+  r.trinket:SetTexture(Arena.TRINKET_ICON)
+  r.trinketKnown, r.trinketUnit, r.trinketDirty, r.sampleEnd = nil, nil, nil, nil
+  r.ccDirty = true
+end
 
-local function Remember(i, unit)
-  local seen = Arena.seen[i] or {}
-  local name = Core.FullUnitName(unit)
-  local _, class = Call(UnitClass, unit)
-  seen.name = name or seen.name
-  if name then seen.full = name end
-  seen.class = Plain(class) or seen.class
-  Arena.RememberSpec(seen, i)
-  if seen.name or seen.class then Arena.seen[i] = seen end
+-- A token can change owners without a loading screen. Missing or restricted
+-- details alone never identify a new opponent (in particular during stealth).
+local function Remember(r, exists)
+  local i, unit = r.index, r.unit
+  local seen, specID = Arena.seen[i], Arena.SpecID(i)
+  if not (exists or seen or specID) then return end
+  seen = seen or {}
+  if exists then
+    local name, guid = Core.FullUnitName(unit), Util.read(UnitGUID, unit)
+    if type(guid) ~= "string" or guid == "" then guid = nil end
+    local _, class = Call(UnitClass, unit)
+    class = Plain(class)
+    local changed
+    if guid and seen.guid then
+      changed = guid ~= seen.guid
+    else
+      changed = (name and seen.name and name ~= seen.name and Core.Canon(name) ~= Core.Canon(seen.name))
+        or (class and seen.class and class ~= seen.class)
+    end
+    if changed then
+      ClearSlot(r)
+      seen = {}
+    end
+    seen.guid, seen.class = guid or seen.guid, class or seen.class
+    if name then seen.name = name end
+  end
+  if specID then Arena.RememberSpec(seen, specID) end
+  if seen.name or seen.class or seen.guid or seen.spec then Arena.seen[i] = seen end
   return Arena.seen[i]
 end
 
@@ -174,19 +210,15 @@ if ns.Localization then ns.Localization.Watch(MARKS, BuildMarks) end
 
 function Arena.UpdateRow(r)
   local unit = r.unit
-  local exists = Plain(Call(UnitExists, unit))
-  local info, hp, dead
+  local exists, info, hp, dead
   if Arena.preview then
     info = PREVIEW[r.index]
     hp = info and info.hp
     exists = info ~= nil
   else
-    info = Remember(r.index, unit)
-    if exists then
-      dead = Plain(Call(UnitIsDeadOrGhost, unit))
-      local h, m = Plain(Call(UnitHealth, unit)), Plain(Call(UnitHealthMax, unit))
-      if h and m and m > 0 then hp = h / m end
-    end
+    exists = Util.read(UnitExists, unit)
+    info = Remember(r, exists)
+    if exists then dead = Util.read(UnitIsDeadOrGhost, unit) end
   end
   local class = info and info.class
   local cc = ns.Util.ClassColor(class)
@@ -206,9 +238,11 @@ function Arena.UpdateRow(r)
   r.name:SetText(info and info.name and info.display
     or ns.Locale:Format("arena.window.enemy_r_index.842d5d", { r_index = r.index }))
   Hud.PaintClass(r.name, cc)
-  local _, drawn = Hud.Health(r.bar, exists and unit, dead, Arena.preview and hp)
+  local live = not Arena.preview and exists and unit
+  local drawn
+  hp, drawn = Hud.Health(r.bar, live, dead, hp)
   Timers.BarColor(r.bar, cc and Core.BarColor(cc, nil, hp) or "textMuted", 1)
-  Hud.HealthText(r.right, exists and unit, hp, drawn, dead, info and not exists and "unseen" or nil)
+  Hud.HealthText(r.right, live, hp, drawn, dead, info and not exists and ns.Locale:Get("arena.window.unseen") or nil)
   local isTarget = not Arena.preview and exists and Plain(Call(UnitIsUnit, unit, "target"))
   local isFocus = not Arena.preview and exists and Plain(Call(UnitIsUnit, unit, "focus"))
   r.marks:SetText(MARKS[isTarget and true or false][isFocus and true or false])
@@ -218,17 +252,21 @@ function Arena.UpdateRow(r)
   r.trinket:SetShown((exists or info ~= nil) and true or false)
   Arena.RefreshTrinket(r, exists)
   r:SetAlpha((dead or not (exists or Arena.preview)) and 0.5 or 1)
-  if Arena.UpdateActivity then Arena.UpdateActivity(r) end
-  if ns.Bounty then ns.Bounty.MarkRow(r, not Arena.preview and info and (info.full or info.name) or nil) end
+  if Arena.UpdateActivity then Arena.UpdateActivity(r, exists) end
+  if ns.Bounty then ns.Bounty.MarkRow(r, not Arena.preview and info and info.name or nil) end
 end
 
 -- The panel's refresh ticker runs only while it can show.
+local function Live()
+  return Arena.Enabled() and Arena.InArena() and not Arena.preview
+end
 local function Wanted()
-  return Arena.preview or (Arena.Enabled() and Arena.InArena()) or false
+  return Arena.preview or Live() or false
 end
 
 function Arena.Update()
   local want = Wanted()
+  if Arena.sampleActive ~= Arena.preview or (Arena.wanted and not want) then Arena.Reset() end
   if want ~= Arena.wanted then
     Arena.wanted = want
     ns.PvPEvents.Refresh()
@@ -242,29 +280,25 @@ function Arena.Update()
     if not Arena.win then return end
   end
   local count = Arena.Count()
-  local before = Arena.shownCount
   Arena.Layout(count)
   for i = 1, Arena.shownCount or 0 do Arena.UpdateRow(Arena.rows[i]) end
-  if Arena.shownCount ~= before then Arena.UpdateTrinkets() end
   Arena.win.title:SetText(ns.Locale:Get("highground.home.arena.28ee94"))
   Hud.SetInfo(Arena.win, Arena.preview and ns.Locale:Get("arena.window.preview.f1fbb2") or string.format("%dv%d", count, count))
   Timers.SecureShow(Arena.win)
 end
 
 Theme.OnChange(function()
-  for _, row in ipairs(Arena.rows or {}) do Arena.UpdateRow(row) end
+  if Arena.rows and Wanted() then
+    for i = 1, Arena.shownCount or 0 do Arena.UpdateRow(Arena.rows[i]) end
+  end
 end)
 Core.OnFontScaleChange(function() Arena.Update() end)
 
 function Arena.Reset()
-  wipe(Arena.seen)
-  wipe(Arena.asked)
-  for _, r in ipairs(Arena.rows or {}) do
-    r.trinketCD:Clear()
-    r.trinket:SetTexture(Arena.TRINKET_ICON)
-    r.trinketKnown, r.trinketUnit = nil, nil
-    r.ccDirty = true
-  end
+  Arena.sampleActive = Arena.preview
+  wipe(Arena.control)
+  wipe(Arena.kicks)
+  if Arena.rows then for _, r in ipairs(Arena.rows) do ClearSlot(r) end end
 end
 
 -- /hg arena test (/hga test): place the panel outside an arena.
@@ -277,33 +311,44 @@ function ns.ArenaPreview()
   return Arena.preview
 end
 
-local function OnEvent(event, unit, spellID)
+local function OnWorld(event)
   if event == "PLAYER_ENTERING_WORLD" then
     local kind = select(2, IsInInstance())
     if kind == "pvp" or kind == "arena" then Arena.preview = false end
     Arena.Reset()
-  elseif event == "ARENA_PREP_OPPONENT_SPECIALIZATIONS" then
-    -- Each preparation announces new opponents: every Solo Shuffle round,
-    -- without a loading screen. Forget the last round's names, classes and
-    -- trinket requests; a reset right after entering the world is harmless.
+  end
+  Arena.Update()
+end
+Util.Events({ PLAYER_ENTERING_WORLD = OnWorld, ZONE_CHANGED_NEW_AREA = OnWorld, PLAYER_REGEN_ENABLED = OnWorld },
+  "arena events", "arena")
+
+local function OnEvent(event, unit, detail)
+  if not Live() then return end
+  if event == "ARENA_PREP_OPPONENT_SPECIALIZATIONS" then
+    -- Solo Shuffle announces another round without a loading screen.
     Arena.Reset()
+  elseif event == "ARENA_COOLDOWNS_UPDATE" then
+    for i = 1, Arena.shownCount or 0 do Arena.rows[i].trinketDirty = true end
+  elseif event == "ARENA_OPPONENT_UPDATE" or event == "ARENA_CROWD_CONTROL_SPELL_UPDATE" then
+    local r = Arena.RowForUnit(unit)
+    if event == "ARENA_CROWD_CONTROL_SPELL_UPDATE" then
+      if not r or not r:IsShown() then return end
+      r.trinketDirty = true
+      Arena.UpdateRow(r)
+      Arena.SetTrinketSpell(unit, detail)
+      return
+    elseif r then
+      if Plain(detail) == "cleared" then ClearSlot(r) end
+      r.ccDirty, r.trinketDirty = true, true
+    end
   end
-  if event == "ARENA_CROWD_CONTROL_SPELL_UPDATE" then
-    Guard("arena trinket", Arena.SetTrinketSpell, unit, spellID)
-  elseif event == "ARENA_OPPONENT_UPDATE" and Arena.MarkControl then
-    Arena.MarkControl(unit) -- a new or returning opponent: read its control again
-  end
-  Guard("arena", Arena.Update)
-  if event ~= "PLAYER_TARGET_CHANGED" and event ~= "PLAYER_FOCUS_CHANGED" then
-    Guard("arena trinket", Arena.UpdateTrinkets)
-  end
+  Arena.Update()
 end
 local handlers = {}
-for _, ev in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_REGEN_ENABLED",
-  "ARENA_OPPONENT_UPDATE", "ARENA_PREP_OPPONENT_SPECIALIZATIONS", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED",
+for _, ev in ipairs({ "ARENA_OPPONENT_UPDATE", "ARENA_PREP_OPPONENT_SPECIALIZATIONS", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED",
   "ARENA_COOLDOWNS_UPDATE", "ARENA_CROWD_CONTROL_SPELL_UPDATE" }) do
   handlers[ev] = OnEvent
 end
-Util.Events(handlers, "arena events", "arena")
+ns.PvPEvents.Listen(handlers, "arena events", Live, "arena")
 local function Update() Arena.Update() end
 ns.PvPEvents.Every(0.2, Update, "arena", Wanted, "arena", Update)

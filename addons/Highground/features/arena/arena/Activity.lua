@@ -52,9 +52,11 @@ local function Cast(r)
       (channel and direction.RemainingTime or direction.ElapsedTime) or 0) then r.cast:Show(); return end
   end
   start, finish = plain(start), plain(finish)
-  if type(start) == "number" and type(finish) == "number" and finish > start then
+  local now = GetTime()
+  if type(start) == "number" and type(finish) == "number" and finish > start
+    and finish < math.huge and finish > now * 1000 and start > -math.huge then
     r.cast:SetMinMaxValues(0, (finish - start) / 1000)
-    r.cast:SetValue(channel and math.max(0, finish / 1000 - GetTime()) or math.max(0, GetTime() - start / 1000))
+    r.cast:SetValue(channel and math.max(0, finish / 1000 - now) or math.max(0, now - start / 1000))
     r.cast:Show()
   else r.cast:Hide() end
 end
@@ -63,8 +65,13 @@ end
 -- the row), when the row's unit changes, and while a control is shown: at
 -- its readable expiry, else every RECHECK seconds. Not on every refresh.
 local RECHECK = 1
+local function Active(aura, now)
+  if type(aura) ~= "table" then return false end
+  local ending = plain(aura.expirationTime)
+  return type(ending) ~= "number" or ending == 0 or (ending > now and ending < math.huge)
+end
 local function CrowdControl(r)
-  local api, aura = C_UnitAuras, nil
+  local api, now, aura = C_UnitAuras, GetTime()
   if ns.CLIENT == "retail" then
     aura = call(api and api.GetAuraDataByIndex, r.unit, 1, "HARMFUL|CROWD_CONTROL")
   elseif ns.ArenaCataData then
@@ -75,50 +82,57 @@ local function CrowdControl(r)
         if not name then break end
         a = { name = name, icon = icon, duration = duration, expirationTime = expirationTime, spellId = spellId }
       end
-      if ns.ArenaCataData.categories[plain(a.spellId) or 0] then aura = a; break end
+      if Active(a, now) and ns.ArenaCataData.categories[plain(a.spellId) or 0] then aura = a; break end
     end
   end
-  if type(aura) ~= "table" then r.cc:Hide(); r.ccCD:Hide(); r.ccText:SetText(""); return false end
+  if not Active(aura, now) then r.cc:Hide(); r.ccCD:Clear(); r.ccText:SetText(""); return false end
   pcall(r.cc.SetTexture, r.cc, aura.icon); pcall(r.ccText.SetText, r.ccText, aura.name)
   r.cc:Show(); r.ccCD:Show(); r.ccCD:Clear()
   local duration = call(api and api.GetAuraDuration, r.unit, aura.auraInstanceID)
   local length, ending = plain(aura.duration), plain(aura.expirationTime)
   if type(duration) ~= "nil" and r.ccCD.SetCooldownFromDurationObject then
     pcall(r.ccCD.SetCooldownFromDurationObject, r.ccCD, duration, true)
-  elseif type(length) == "number" and type(ending) == "number" and length > 0 then
+  elseif type(length) == "number" and type(ending) == "number" and length > 0 and length < math.huge and ending > now then
     r.ccCD:SetCooldown(ending - length, length)
   end
-  local now = GetTime()
   r.ccRecheck = type(ending) == "number" and ending > now and math.min(ending, now + RECHECK * 10) or now + RECHECK
   return true
 end
 
--- Whether the shown control needs reading again. Seeing or losing the unit
--- counts as a change: no aura event reports an opponent leaving sight.
 local function ControlStale(r)
-  local exists = U.read(UnitExists, r.unit) == true
-  if exists ~= r.ccExists then r.ccExists = exists; return true end
   return r.ccDirty or r.ccUnit ~= r.unit or (r.ccShown and GetTime() >= (r.ccRecheck or 0))
 end
 
 -- Rows refresh five times a second: reuse the text parts.
-local LEVELS, NONE, parts = { "50%", "25%", "immune" }, {}, {}
+local LEVELS = ns.Localization.Define({ "50%", "25%" }, { [3] = "arena.dr.immune" })
+local LABELS = ns.Localization.Define({}, {
+  stun = "arena.dr.stun", incap = "arena.dr.incap", fear = "arena.dr.fear", root = "arena.dr.root",
+  silence = "arena.dr.silence", horror = "arena.dr.horror", cyclone = "arena.dr.cyclone",
+  scatter = "arena.dr.scatter", disarm = "arena.dr.disarm", ["freeze/ring"] = "arena.dr.freeze",
+  seconds = "arena.dr.seconds",
+})
+local NONE, parts = {}, {}
 function A.ActivityText(unit)
+  if ns.CLIENT ~= "cata" or A.preview then return "" end
   local guid, now = U.read(UnitGUID, unit), GetTime()
+  if not guid or not (A.control[guid] or A.kicks[guid]) then return "" end
   wipe(parts)
-  for category, state in pairs(guid and A.control[guid] or NONE) do
+  for category, state in pairs(A.control[guid] or NONE) do
     if not state.ends or state.ends > now then
-      parts[#parts + 1] = category .. " " .. LEVELS[state.level]
-        .. (state.ends and (" ~" .. math.ceil(state.ends - now) .. "s") or "")
+      parts[#parts + 1] = LABELS[category] .. " " .. LEVELS[state.level]
+        .. (state.ends and (" ~" .. math.ceil(state.ends - now) .. LABELS.seconds) or "")
     else A.control[guid][category] = nil end
   end
   table.sort(parts)
-  local kick = guid and A.kicks[guid]
-  if kick and kick.ends > now then parts[#parts + 1] = (U.SpellName(kick.id) or ns.Locale:Get("macros.classesa.interrupt.d5db45")) .. " ~" .. math.ceil(kick.ends - now) .. "s" end
+  local kick = A.kicks[guid]
+  if kick and kick.ends > now then
+    parts[#parts + 1] = (U.SpellName(kick.id) or ns.Locale:Get("macros.classesa.interrupt.d5db45"))
+      .. " ~" .. math.ceil(kick.ends - now) .. LABELS.seconds
+  elseif kick then A.kicks[guid] = nil end
   return table.concat(parts, " · ")
 end
 
-function A.UpdateActivity(r)
+function A.UpdateActivity(r, exists)
   if not r.cast then return end
   if A.preview then
     r.cast:SetMinMaxValues(0, 1); r.cast:SetValue(0.6); ns.Localization.Bind(r.castText, "arena.activity.example_cast.18088f"); r.cast:Show()
@@ -126,7 +140,7 @@ function A.UpdateActivity(r)
     r.ccShown, r.ccUnit = false, nil
     return
   end
-  if not r.unit then
+  if not exists then
     r.cast:Hide(); r.cc:Hide(); r.ccCD:Hide(); r.ccText:Hide(); r.dr:SetText("")
     r.ccShown, r.ccUnit = false, nil
     return
@@ -186,7 +200,6 @@ end
 ns.PvPEvents.Listen({ UNIT_AURA = function(_, unit) A.MarkControl(unit) end }, "arena control",
   function() return A.Enabled() and A.InArena() end, "arena")
 
-U.Events({ PLAYER_ENTERING_WORLD = function() wipe(A.control); wipe(A.kicks) end }, "arena activity", "arena")
 -- Cata diminishing returns and interrupts: the combat log only in arenas.
 if ns.CLIENT == "cata" and CombatLogGetCurrentEventInfo then
   ns.PvPEvents.Listen({ COMBAT_LOG_EVENT_UNFILTERED = A.ActivityLog }, "arena activity",

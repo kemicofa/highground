@@ -1690,6 +1690,8 @@ assert(ns.Locale:Register("enUS", {
   ["battlegrounds.share.sample"] = "Sample, not sent: {text}",
   ["battlegrounds.share.full"] = "Not enough room in your chat message. Send or clear it first.",
   ["battlegrounds.share.combat"] = "Timers share out of combat only. The game blocks it in combat.",
+  ["battlegrounds.share.channel_hint"] = "Shift-click to share in {channel}. Use /hg call i for Instance or /hg call y for Yell.",
+  ["battlegrounds.quickcalls.sent_channel"] = "Sent to {channel}",
   ["battlegrounds.share.guide"] = "Shift-click the forecast or a timer to send it on your callout channel. It sends out of combat; in combat the game blocks it. Here the sample only prints in your chat window.",
   ["battlegrounds.calling.binding"] = "Call kill target in chat",
   ["battlegrounds.calling.channel"] = "Calls and shared timers go to {channel}",

@@ -59,9 +59,11 @@ end
 if not ns.Modules.byKey.arena then Commands.arena = nil end
 
 function Commands.call(arg, msg, say)
+  if #arg > 1 and arg:sub(1, 1) == "/" then arg = arg:sub(2) end
   if Core.CALL_CHANNELS[arg] then
     Core.db.callChannel = arg
     if Core.active then Core.ArmCalls() end
+    if ns.GAME == "forever" and ns.QuickCalls and ns.QuickCalls.win then ns.QuickCalls.Update() end
     say(ns.Locale:Format("battlegrounds.calling.channel", { channel = Core.CALL_CHANNELS[arg] }))
   elseif arg == "" then
     Core.CallTarget()

@@ -1690,6 +1690,8 @@ assert((ns.Locale or HighgroundLocale):Register("deDE", {
   ["battlegrounds.share.sample"] = "Beispiel, nicht gesendet: {text}",
   ["battlegrounds.share.full"] = "Nicht genug Platz in Ihrer Chatnachricht. Senden oder leeren Sie sie zuerst.",
   ["battlegrounds.share.combat"] = "Timer lassen sich nur außerhalb des Kampfes teilen. Im Kampf blockiert das Spiel es.",
+  ["battlegrounds.share.channel_hint"] = "Umschalt-Klick zum Teilen in {channel}. Mit /hg call i wählst du den Instanzchat, mit /hg call y den Schreien-Chat.",
+  ["battlegrounds.quickcalls.sent_channel"] = "An {channel} gesendet",
   ["battlegrounds.share.guide"] = "Klicke mit Shift auf die Prognose oder einen Timer, um sie in deinem Ausruf-Kanal zu senden. Das klappt außerhalb des Kampfes; im Kampf blockiert das Spiel es. Hier wird das Beispiel nur in deinem Chatfenster angezeigt.",
   ["battlegrounds.calling.binding"] = "Kill-Ziel im Chat ausrufen",
   ["battlegrounds.calling.channel"] = "Ausrufe und geteilte Timer gehen an {channel}",

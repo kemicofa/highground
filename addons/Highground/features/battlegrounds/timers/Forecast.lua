@@ -104,7 +104,7 @@ local function ShowTip(b)
     Timers.TipLine(GameTooltip, HeldText(m) .. "  " .. Timers.Clock(m.heldLeft), "white")
     Timers.TipLine(GameTooltip, ns.Locale:Get("shared.windows.projection_if_contested_bases_are_defended.bdf5c7"), "info")
   end
-  Timers.TipLine(GameTooltip, ns.Locale:Get("shared.windows.share_hint"), "textMuted")
+  Timers.TipLine(GameTooltip, ns.Core.ShareHint(), "textMuted")
   GameTooltip:Show()
 end
 

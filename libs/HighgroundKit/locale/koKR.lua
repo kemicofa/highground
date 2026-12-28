@@ -1690,6 +1690,8 @@ assert((ns.Locale or HighgroundLocale):Register("koKR", {
   ["battlegrounds.share.sample"] = "예시, 전송 안 됨: {text}",
   ["battlegrounds.share.full"] = "채팅 메시지에 공간이 부족합니다. 먼저 보내거나 지우세요.",
   ["battlegrounds.share.combat"] = "타이머는 전투 중이 아닐 때만 공유됩니다. 전투 중에는 게임이 막습니다.",
+  ["battlegrounds.share.channel_hint"] = "Shift-클릭으로 {channel}에 공유합니다. 인스턴스 대화는 /hg call i, 외치기는 /hg call y로 선택하세요.",
+  ["battlegrounds.quickcalls.sent_channel"] = "{channel}에 전송함",
   ["battlegrounds.share.guide"] = "예측이나 타이머를 Shift-클릭하면 알림 채널로 보냅니다. 전투 중이 아닐 때 전송되며, 전투 중에는 게임이 막습니다. 여기서는 예시가 채팅 창에만 표시됩니다.",
   ["battlegrounds.calling.binding"] = "채팅으로 처치 대상 알리기",
   ["battlegrounds.calling.channel"] = "알림과 공유 타이머는 {channel}(으)로 보냅니다",

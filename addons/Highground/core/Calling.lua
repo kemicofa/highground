@@ -8,11 +8,24 @@ local Core = ns.Core
 -- own message, sent at once, like the quick callouts.
 Core.CALL_CHANNELS = { s = "/s ", i = "/i ", raid = "/raid ", y = "/y ", party = "/p " }
 local CHAT_TYPES = { s = "SAY", i = "INSTANCE_CHAT", raid = "RAID", y = "YELL", party = "PARTY" }
+-- Use the game client's chat commands, independently of the addon language.
+if ns.GAME == "forever" then
+  for key, chatType in pairs(CHAT_TYPES) do
+    local slash = _G["SLASH_" .. chatType .. "1"] or _G["SLASH_" .. chatType .. "3"]
+    if slash then Core.CALL_CHANNELS[key] = slash .. " " end
+  end
+end
+
 -- Core.callEntry is the current call target, set by Render.
 -- Core.killNow is the sticky live target (see PickKillNow).
 
 function Core.CallChannel()
-  return Core.CALL_CHANNELS[Core.db.callChannel] or "/s "
+  return Core.CALL_CHANNELS[Core.db.callChannel] or Core.CALL_CHANNELS[Core.DEFAULTS.callChannel]
+end
+
+function Core.ShareHint(channel)
+  if ns.GAME ~= "forever" then return ns.Locale:Get("shared.windows.share_hint") end
+  return ns.Locale:Format("battlegrounds.share.channel_hint", { channel = ns.Util.Trim(channel or Core.CallChannel()) })
 end
 
 -- The call for entry e. lasting leaves out "defensive down", which expires

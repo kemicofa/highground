@@ -198,6 +198,21 @@ for _, client in ipairs({ "cata", "retail", "forever" }) do
   end)
 end
 
+t.test("Forever call channel stays selected across both command pages", function()
+  local s = make("forever")
+  s:command("call i")
+  click(control(s, "call-channel", "battlegrounds"))
+  local form = s.ns.Options.commandForm
+  t.equal(form.fields[1].select:GetValue(), "i", "show the channel selected by slash command")
+  assert(form.fields[1].select:SetValue("y", true))
+  click(form.apply)
+  click(control(s, "call-channel"))
+  t.equal(form.fields[1].select:GetValue(), "y", "combined reference shows the same choice")
+  click(form.apply)
+  t.equal(s.ns.Core.db.callChannel, "y", "reapplying keeps Yell")
+  s:assertHealthy()
+end)
+
 t.test("real forms preserve validation, case and confirmation", function()
   local s = make("cata")
   local O, C, db = s.ns.Options, s.ns.CommandCatalog, s.ns.Core.db

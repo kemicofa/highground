@@ -68,7 +68,8 @@ local function Form(row)
     local choices = C.Choices(field)
     if choices then
       control.select:SetChoices(choices)
-      control.select:SetValue(field.default or choices[1] and choices[1].key, true)
+      local current = field.current and field.current()
+      control.select:SetValue(current or field.default or choices[1] and choices[1].key, true)
       control.select:SetPoint("TOPLEFT", 24, -y); control.select:Show()
     else
       control.input:SetText(field.default or ""); control.input:SetPoint("TOPLEFT", 24, -y)

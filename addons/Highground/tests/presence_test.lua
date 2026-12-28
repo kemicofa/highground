@@ -152,6 +152,76 @@ t.test("forced and first sends, failed queues, First and readiness", function()
   t.equal(box:First("c"), false, "and then refuses it")
 end)
 
+t.test("a refused first queue leaves the immediate attempt available", function()
+  local c = Client("Me")
+  local box, calls = c.ns.Outbox.New(), 0
+  local function Queue() calls = calls + 1; return calls > 1 end
+  t.equal(box:Send("report", "Away-Realm", nil, Queue, "first"), false, "full queue")
+  t.equal(box:State("report"), 0, "no accepted attempt")
+  t.equal(box:Send("report", "Away-Realm", nil, Queue, "first"), true, "the queue is ready now")
+  t.equal(box:Send("report", "Away-Realm", nil, Queue, "first"), false, "later retries need presence")
+  t.equal(calls, 2, "one refusal and one accepted delivery")
+end)
+
+t.test("damaged counters cannot block delivery or erase a valid receipt", function()
+  local c = Client("Me")
+  local saved = {
+    pending = { attempts = "broken", nextAt = false, session = 0, expires = "yesterday" },
+    queued = 17, once = true, ack = "broken",
+    receipt = { attempts = 0 / 0, nextAt = "never", done = true, at = false },
+    later = { attempts = 2, nextAt = c.server + 120, session = 0, at = c.server },
+  }
+  local box = c.ns.Outbox.New({ records = function() return saved end })
+  local function Send() return true end
+  c.ns.Presence.Seen("Hunter-Realm")
+  t.equal(box:Send("pending", "Hunter-Realm", c.server + 500, Send), true, "repair retry metadata")
+  t.equal(box:State("pending"), 1, "one accepted send")
+  t.equal(box:Send("queued", "Hunter-Realm", nil, Send), true, "replace invalid entry")
+  t.equal(box:First("once"), true, "a malformed record cannot block a new key")
+  box:Delivered("ack")
+  box:Prune()
+  for _, key in ipairs({ "receipt", "ack" }) do
+    t.equal(select(2, box:State(key)), true, "retain a valid acknowledgment")
+    t.equal(box:Send(key, "Hunter-Realm", nil, Send, true), false, "never resend an acknowledgment")
+  end
+  t.equal(box:Send("later", "Hunter-Realm", nil, Send), false, "another key keeps its backoff")
+  t.equal(box:State("later"), 2, "its attempt count stays intact")
+end)
+
+t.test("waiting deliveries skip the roster until a send is possible", function()
+  local c = Client("Me")
+  local box, reads = c.ns.Outbox.New(), 0
+  c.ns.Organizations.List = function() reads = reads + 1; return {} end
+  local function Send() return true end
+  assert(box:Send("item", "Hunter-Realm", nil, Send, "first"))
+  for _ = 1, 100 do assert(not box:Send("item", "Hunter-Realm", nil, Send)) end
+  t.equal(reads, 0, "backoff does not need a roster sweep")
+  c.now = 121
+  assert(not box:Send("item", "Hunter-Realm", nil, Send))
+  t.equal(reads, 1, "due delivery checks presence")
+  c.ns.Presence.Seen("Hunter-Realm")
+  assert(not box:Send("item", "Hunter-Realm", nil, function() return false end))
+  c.now = c.now + c.ns.Presence.WINDOW + 1
+  assert(not box:Send("item", "Hunter-Realm", nil, Send, "first"), "later refusals never restore the first send")
+  box:Delivered("item")
+  for _ = 1, 100 do assert(not box:Send("item", "Hunter-Realm", nil, Send)) end
+  t.equal(reads, 2, "delivery receipts skip roster checks")
+end)
+
+t.test("even a forced send checks the actual recipient and expiry", function()
+  local c = Client("Kara Stone", { realm = "PvE", forever = true })
+  local box, n = c.ns.Outbox.New(), 0
+  local function Send() n = n + 1; return true end
+  for _, name in ipairs({ "Kara Stone", " Kara Stone-PvE ", " ", "Hunter|Bad", { secret = true } }) do
+    t.equal(box:Send("self", name, nil, Send, true), false, "unusable or self address")
+  end
+  for _, expiry in ipairs({ 0 / 0, math.huge, "unknown" }) do
+    t.equal(box:Send("old", "Hunter Red-PvE", expiry, Send, true), false, "invalid deadline")
+  end
+  t.equal(n, 0, "no messages were queued")
+  assert(box:Send("valid", "Kara Wind-PvE", c.server + 1, Send, true))
+end)
+
 t.test("feature-owned records persist across instances and prune by age and count", function()
   local c = Client("Me")
   local O, P, saved = c.ns.Outbox, c.ns.Presence, {}

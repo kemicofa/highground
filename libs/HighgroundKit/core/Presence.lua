@@ -13,14 +13,19 @@ local seen, sessions, count, listeners, sources = {}, {}, 0, {}, {}
 
 local function Name(who)
   if type(who) ~= "string" or ns.Util.secret(who) or #who > 96 or who:find("[%c|,:;]") then return end
-  return ns.Core.Canon(who:match("^%s*(.-)%s*$"))
+  local name = ns.Core.Canon(who:match("^%s*(.-)%s*$"))
+  if name and name ~= ns.Core.CanonUnit("player") then return name end
+end
+function Presence.Recipient(who)
+  local name = Name(who)
+  return name, name and sessions[name] or 0
 end
 
 -- Record activity from who (canonical or raw name). source is a short label
 -- for listeners. Starts a new session after WINDOW seconds of silence.
 function Presence.Seen(who, source)
   local name = Name(who)
-  if not name or name == ns.Core.CanonUnit("player") then return end
+  if not name then return end
   local now = GetTime()
   if not seen[name] then
     if count >= Presence.MAX then
@@ -46,11 +51,11 @@ function Presence.Session(who)
   return name and sessions[name] or 0
 end
 
-function Presence.Recent(who)
-  local name = Name(who)
+local function Recent(name)
   local at = name and seen[name]
   return at ~= nil and GetTime() - at <= Presence.WINDOW
 end
+function Presence.Recent(who) return Recent(Name(who)) end
 
 -- A friend-list entry, which may omit the local realm.
 local function Friend(name)
@@ -75,7 +80,7 @@ end
 function Presence.Online(who)
   local name = Name(who)
   if not name then return false end
-  if Presence.Recent(name) or Friend(name) or Roster(name) then return true end
+  if Recent(name) or Friend(name) or Roster(name) then return true end
   for _, source in ipairs(sources) do if source(name) then return true end end
   return false
 end

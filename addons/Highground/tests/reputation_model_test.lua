@@ -104,4 +104,18 @@ test("fresh installs only discover native moderators until enablement is confirm
   end
 end)
 
+test("a new report after retention needs a fresh review", function()
+  local s = F.new("Owner")
+  local W, c, target = F.W(s), F.community(s), F.target(s)
+  local first = assert(W.Submit(c, target, { toxic = true }, "Earlier incident"))
+  assert(W.Decide(c, target, "dismiss", {}, "Resolved"))
+  s.now = s.now + (W.REPORT_DAYS + 1) * 86400
+  W.PruneReports(c)
+  equal(c.reports[first.id], nil, "the old reviewed report expired")
+  local nextReport = assert(W.Submit(c, target, { scamming = true }, "New incident"))
+  equal(W.FindCase(c, target).pending, 1, "an older decision cannot review a future report")
+  assert(nextReport.revision > first.revision, "the review counter survives report cleanup")
+  s:assertHealthy()
+end)
+
 t.finish("Reputation model: " .. t.tests .. " scenarios")

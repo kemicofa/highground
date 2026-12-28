@@ -42,7 +42,7 @@ function W.RequestPeer(c, peer, force)
   if old and old.state ~= "failed" and now - old.at < (force and 5 or 90) then return old end
   local request = W.NewID()
   local packet = { kind = "query", community = c.id, request = request,
-    heads = c.synced and W.Heads(c) or {}, reportDigest = c.synced and W.Digest(c) or nil }
+    heads = c.synced and W.Heads(c) or {}, reportDigest = c.synced and W.CanModerate(c) and W.Digest(c) or nil }
   if W.Enqueue(packet, peer, true, "query:" .. c.id) then
     W.requests[key] = { id = request, at = now, state = "requested" }
     return W.requests[key]

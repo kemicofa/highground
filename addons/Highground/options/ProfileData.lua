@@ -35,7 +35,8 @@ function Profiles.Prepare(snap)
   local prepared = { points = {}, weights = {}, specRatings = {} }
   local count, skipped = 0, 0
   for field, kind in pairs({ points = "point", weights = "weight", options = "option" }) do
-    local source = snap[field] or {}
+    local source = snap[field]
+    if source == nil then source = {} end
     if type(source) ~= "table" then return nil, ns.Locale:Format("highground.profiledata.invalid_field.48e23e", { field = field }) end
     local copy = {}
     for key, value in pairs(source) do copy[key] = value end
@@ -93,10 +94,10 @@ end
 -- Base64 lives in core/Codec.lua; these names stay for callers and tests.
 Profiles.Encode64, Profiles.Decode64 = ns.Codec.Encode64, ns.Codec.Decode64
 
--- Profile names: no separators, trimmed, at most 40 characters.
+-- Chat links reserve up to 40 bytes for the name. Keep whole characters.
 function Profiles.CleanName(name)
   name = ns.Util.Trim((tostring(name or ""):gsub("[;=|]", "")))
-  name = name:sub(1, 40)
+  name = ns.Text.ClipBytes(name, 40)
   return name ~= "" and name or nil
 end
 

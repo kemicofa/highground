@@ -14,17 +14,12 @@ local Core = ns.Core
 -- replaces the copy, after which the old key is ignored.
 Core.LEGACY_WINDOWS = { bountyPoint = "bounty", macroPoint = "macros", hubPoint = "hub" }
 
--- A damaged marker (not a number) reruns its idempotent upgrade instead of
--- stopping the load.
-local function Versioned(db, field, version, fn)
-  ns.Saved.Migrate(db, field, version, fn)
-end
+local Versioned = ns.Saved.Migrate
 
 local function MigrateWindows(db)
   for legacy, key in pairs(Core.LEGACY_WINDOWS) do
-    local p = db[legacy]
-    if type(p) == "table" and type(p[1]) == "string" and type(p[2]) == "string"
-      and type(p[3]) == "number" and type(p[4]) == "number" then
+    local p = ns.Kit.ValidPoint(db[legacy])
+    if p then
       if type(db.windows) ~= "table" then db.windows = {} end
       local current = db.windows[key]
       if current == nil or (type(current) == "table" and current.legacy) then
@@ -35,12 +30,13 @@ local function MigrateWindows(db)
 end
 
 -- Per-character window positions, seeded once from the old account-wide
--- ones so an existing layout doesn't move.
+-- ones so an existing layout doesn't move. Check current positions on
+-- every load, before docking or taking the first settings snapshot.
 local function SeedPositions(db, pos)
-  if pos.seeded then return end
   for _, key in ipairs(Core.POSITION_KEYS) do
-    if pos[key] == nil and type(db[key]) == "table" then
-      pos[key] = { unpack(db[key]) }
+    if not ns.Kit.ValidPoint(pos[key]) then
+      local old = pos.seeded ~= true and ns.Kit.ValidPoint(db[key])
+      pos[key] = old and { old[1], old[2], old[3], old[4] } or nil
     end
   end
   pos.seeded = true
@@ -68,7 +64,6 @@ local ACCOUNT = ns.SAVED_VARIABLE or "HighgroundDB"
 local CHARACTER = ACCOUNT:gsub("DB$", "CharDB")
 
 local function MigrateSniper(db)
-  if type(db.sniperVersion) == "number" and db.sniperVersion >= 5 then return end
   local function Upgrade(settings)
     local placement = settings.sniperPlacement
     if (placement == nil or placement == "body") and (settings.sniperY == nil or settings.sniperY == -62)
@@ -86,7 +81,6 @@ local function MigrateSniper(db)
     local setup = type(profile) == "table" and profile.setup
     if type(setup) == "table" and type(setup.preferences) == "table" then Upgrade(setup.preferences) end
   end
-  db.sniperVersion = 5
 end
 
 function Core.LoadSaved()
@@ -98,7 +92,7 @@ function Core.LoadSaved()
     ns.ApplyFirstRunDefaults(db)
     if not ns.SAVED_VARIABLE then db.locked = true end
   end
-  MigrateSniper(db)
+  Versioned(db, "sniperVersion", 5, MigrateSniper)
   -- Alert levels and the separate sound options became per-alert switches.
   if ns.Alerts then
     ns.Alerts.Upgrade(db, db)

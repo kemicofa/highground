@@ -152,6 +152,37 @@ for _, client in ipairs({ "cata", "retail" }) do
   end)
 end
 
+for _, client in ipairs({ "cata", "retail" }) do
+  test(client .. " damaged positions, alerts and tracking preferences cannot block login or a profile export", function()
+    local db = { sniperVersion = math.huge, sniperPlacement = "body", sniperY = -62,
+      point = { "TOPLEFT", "TOPLEFT", 55, -66 }, timersPoint = { "CENTER", "CENTER", math.huge, 0 },
+      alerts = { sounds = true, channels = { go = { sound = false, text = 1 }, lockon = "off" } },
+      disabledCooldowns = { [123] = true, bad = true }, burstModes = { [123] = "off", [777] = "broken" } }
+    local char = { point = 42, flagsPoint = { "LEFT", "LEFT", 14, 12 }, basesPoint = { "bad", "LEFT", 1, 0 } }
+    local sim = new(client, db, function(_, env) env.HighgroundCharDB = char end)
+    equal(db.sniperVersion, 5, "invalid version repaired")
+    equal(db.sniperPlacement, "head", "the old default was upgraded")
+    equal(char.point[3], 55, "an unseeded character gets a valid legacy point")
+    assert(char.point ~= db.point, "points never alias")
+    equal(char.flagsPoint[3], 14, "valid character position survives")
+    equal(char.basesPoint, nil, "invalid anchor falls back")
+    equal(char.timersPoint, nil, "non-finite offset ignored")
+    equal(db.alerts.channels.go.sound, false, "valid mute survives")
+    equal(db.disabledCooldowns[123], true, "valid tracking choice survives")
+    equal(db.burstModes[123], "off", "valid burst choice survives")
+    local CS = sim.ns.CharacterSettings
+    assert(CS.Import(CS.Export("battlegrounds"), "Repaired"), "repaired settings round-trip")
+    sim:command("test"); sim:command("test stop"); sim:assertHealthy()
+    sim:event("PLAYER_LOGOUT")
+    char.point, db.sniperVersion, db.sniperY = true, 6, -62
+    local again = new(client, db, function(_, env) env.HighgroundCharDB = char end)
+    equal(char.point, nil, "already seeded characters do not restore obsolete account points")
+    equal(db.sniperVersion, 6, "a newer marker survives")
+    equal(db.sniperY, -62, "a newer placement stays unchanged")
+    again:assertHealthy()
+  end)
+end
+
 test("damaged battleground, profile, match and macro records load without errors", function()
   local saved = { rowsVersion = "two", battlegroundScopeVersion = {}, history = {}, profiles = "damaged",
     profileAssignments = { Someone = "damaged" }, capLog = { "junk", 5 }, disabledCooldowns = "damaged",

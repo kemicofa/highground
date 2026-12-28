@@ -1239,7 +1239,7 @@ assert((ns.Locale or HighgroundLocale):Register("ruRU", {
   ["highground.profilesharing.chat_sharing_is_unavailable_use_export_to.2cef83"] = "Отправка в чат недоступна. Используйте «Экспорт», чтобы скопировать этот профиль.",
   ["highground.profilesharing.your_character_name_is_not_available_yet.7536f7"] = "Имя вашего персонажа еще не доступно.",
   ["highground.profilesharing.give_the_profile_a_name_without_line.1a98ba"] = "Перед отправкой дайте профилю имя без переносов строк.",
-  ["highground.profilesharing.this_saved_profile_could_not_be_shared.7a864f"] = "Этот сохраненный профиль не удалось отправить. Сохраните текущую конфигурацию как новый профиль.",
+  ["highground.profilesharing.this_saved_profile_could_not_be_shared.7a864f"] = "Не удалось поделиться профилем. Проверьте сохранённые настройки этого дополнения.",
   ["highground.profilesharing.this_profile_is_too_large_for_chat.7bb31c"] = "Этот профиль слишком большой для отправки в чат. Используйте «Экспорт», чтобы скопировать его.",
   ["highground.profilesharing.eight_profiles_are_already_shared_wait_for.27ac59"] = "Уже отправлено восемь профилей. Дождитесь, пока истечет срок действия ссылки, или используйте «Экспорт».",
   ["highground.profilesharing.these_profile_details_are_too_long_for.8c88f6"] = "Эти данные профиля слишком длинны для чата. Вместо этого используйте Экспорт.",

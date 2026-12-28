@@ -169,7 +169,7 @@ for _, case in ipairs({ { "cata", 40402 }, { "retail", 120100 }, { "retail", 160
     sim:assertHealthy()
   end)
 
-  test(build .. ": tracked enemies are listed from any zone and pinned apart on the map", function()
+  test(build .. ": tracked shared sightings remain map-only and pinned apart", function()
     local sim = setup(client, build)
     local N, W = sim.ns.Nearby, sim.ns.WorldMap
     sim:command("nearby track Bob")
@@ -177,8 +177,7 @@ for _, case in ipairs({ { "cata", 40402 }, { "retail", 120100 }, { "retail", 160
     N.Update()
     local row
     for _, r in ipairs(N.rows) do if r:IsShown() and r.who == "Bob" then row = r end end
-    assert(row, "listed though seen in another zone")
-    assert(row.sub.text:find("^Tracked"), "marked tracked")
+    equal(row, nil, "tracking does not bypass the personal encounter requirement")
     for _, r in ipairs(N.rows) do assert(not (r:IsShown() and r.who == "Other"), "untracked enemies of other zones stay off the list") end
     local pins = W.Pins(ARATHI)
     local tracked, others = nil, 0
@@ -216,6 +215,8 @@ for _, case in ipairs({ { "cata", 40402 }, { "retail", 120100 }, { "retail", 160
       assert(said(sim, "Tracked: Bob · around Hillsbrad Foothills (Southshore) · reported by Scout"))
       local e = N.seen.Bob
       equal(e.via, "world"); equal(e.x, 3.5 / 20); equal(e.y, 4.5 / 20)
+      world(sim, "1R:" .. HILLSBRAD .. ":Bob-Realm,ROGUE,60,8,7,30,Old location")
+      equal(T.Get("Bob-Realm").report.area, "Southshore", "a delayed report cannot replace the newer tracked sighting")
       -- Another channel, your own messages and watch off: ignored.
       local count = #sim.messages
       world(sim, "1R:" .. HILLSBRAD .. ":Bob-Realm,ROGUE,60,3,4,0,Elsewhere", "Scout-Realm", "Trade")

@@ -14,10 +14,10 @@ local PREVIEW = {
     fight = { rank = 1, kill = true, hp = 0.32 } },
   { name = "Ironhide", class = "WARRIOR", level = 60, guild = "Night Watch", ago = 40, by = "Guildmate", via = "guild", sx = 0.62, sy = 0.3,
     fight = { rank = 3, hp = 0.95 } },
-  { name = "Bloodfang", class = "ROGUE", level = 60, guild = "Night Watch", zone = "Arathi Highlands", ago = 70, by = "Guildmate", via = "guild",
+  { name = "Bloodfang", class = "ROGUE", level = 60, guild = "Night Watch", zone = "Arathi Highlands", ago = 70,
     tracked = true, r = 70, sx = 0.7, sy = 0.62 },
-  -- A group member's, on another layer: hidden until the map's Layers button shows all.
-  { name = "Duskblade", class = "ROGUE", level = 60, guild = "Night Watch", ago = 30, by = "Partymate", via = "group",
+  -- Your earlier encounter on another layer: hidden until Layers shows all.
+  { name = "Duskblade", class = "ROGUE", level = 60, guild = "Night Watch", ago = 30,
     layer = "other", sx = 0.56, sy = 0.52 },
   ns.Localization.Define({ name = "Holyhands", class = "PALADIN", level = 60, guild = "Silver Hand", zone = ns.Locale:Get("shared.nearby.hillsbrad_fields.ead610"), ago = 140, sx = 0.3, sy = 0.66 }, { zone = "shared.nearby.hillsbrad_fields.ead610" }),
 }
@@ -71,12 +71,13 @@ end
 
 -- Sample sightings for the preview, last seen relative to now, judged in
 -- the current layer epoch (world/Layer.lua); the other-layer sample only
--- where the game has layers. shown: only those your layer setting shows.
+-- where the game has layers. shown: personal encounters allowed by Layers.
 function Nearby.Samples(now, shown)
   local list, Layer = {}, ns.WorldLayer
   for _, p in ipairs(PREVIEW) do
     local e = setmetatable({ last = now - p.ago, epoch = Layer.epoch }, { __index = p })
-    if (not p.layer or Layer.Supported()) and (not shown or Layer.Shown(e)) then list[#list + 1] = e end
+    if not p.by then e.personalLast = e.last end
+    if (not p.layer or Layer.Supported()) and (not shown or e.personalLast and Layer.Shown(e)) then list[#list + 1] = e end
   end
   return list
 end

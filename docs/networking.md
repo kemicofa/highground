@@ -122,6 +122,7 @@ A whisper to an offline player prints "No player named … is currently playing"
 | `Presence.Seen(who[, source])` | Record activity: call it for every inbound addon message, channel hello or other observation. A first sighting, or one after `WINDOW` (600 s) of silence, starts a new session |
 | `Presence.Online(who)` | Seen within `WINDOW`, an online friend-list entry (with or without the local realm), native guild/community presence, or a feature source |
 | `Presence.Session(who)` | Start (`GetTime`) of the current session, or 0 |
+| `Presence.Recipient(who)` | Canonical name and current session for a directed send. The name is nil for an unreadable address or your own character |
 | `Presence.Recent(who)` | Seen within `WINDOW` only |
 | `Presence.Listen(fn)` | `fn(name, source)` when a player starts a new session |
 | `Presence.AddSource(fn)` | `fn(name)` returns true when the feature knows the player is online |
@@ -132,9 +133,10 @@ Names are canonical (`Name-Realm`, or WoW Forever's `First Last-Ruleset`); malfo
 
 | Method | Use |
 | --- | --- |
-| `box:Send(key, who, expires, send[, force])` | Calls `send()` (which queues the message and returns acceptance) only when `who` is online, the backoff has passed (`base` doubling up to `cap`), fewer than `attempts` sends happened in the recipient's current session, it has not expired and was not delivered. `force = true` (a user action) sends at once; `"first"` does so only for a new key. Returns whether it sent |
+| `box:Send(key, who, expires, send[, force])` | Calls `send()` when the recipient is online, the backoff has elapsed (`base` doubling up to `cap`), and the session budget, expiry and receipt allow a retry. `force = true` bypasses presence and backoff for a user action. `"first"` does so until the queue accepts one attempt. A refusal consumes no attempt. Returns whether the queue accepted it |
 | `box:Delivered(key)` | The recipient acknowledged the message: never send it again |
-| `box:First(key)` | True the first time a key is offered: send each revision once at once, then repeat it only to online players |
+| `box:First(key)` | Mark a key as seen. Returns true only for the first call |
+| `box:Offer(key, who, send, ...)` | Send a contribution snapshot once, then require presence for funding updates. The revision is marked only when `send(...)` accepts it |
 | `box:State(key)` | Attempts and acknowledgement, for diagnostics and tests |
 | `box:Prune([now])` | Forget records untouched for `keep` seconds once their message has expired, and keep at most `max` |
 

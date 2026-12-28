@@ -5,7 +5,7 @@ local guides = { battlegrounds = { "battlegrounds", "map", "callouts" }, arena =
   nearby = { "nearby" }, bounties = { "bounty_post", "bounty_hunt" }, reputation = { "reputation" }, macros = { "macros" } }
 local contexts = { battlegrounds = "bg", arena = "arena", nearby = "world" }
 local function Allowed()
-  return ns.Setup.CanArrange()
+  return ns.PreviewTests.CanStart()
 end
 
 local function Build(page, owner)

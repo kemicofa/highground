@@ -37,7 +37,9 @@ Use **Preview and move panels** on Home. Sample panels appear outside a match; d
 
 Every separate HUD panel has a cogwheel for lock/unlock, arrangement, quick actions and settings. A compact battleground column shares one cog on its first visible panel. Locked cogs stay faint and brighten when you hover the panel; they stay bright while unlocked or while their menu is open, including in Frameless mode. In combat, placement waits until combat ends.
 
-`/hg bg test` (or **Battlegrounds → Previews and guide → Battleground panels**) toggles sample enemy rows, resurrection timers, the win forecast, timers and flag carriers with your settings; `/hg bg test stop` stops them. `/hg test` starts the samples of every enabled addon and keeps any already running; repeat it, or use `/hg test stop`, to stop them all. **Help and commands** has the same start and stop controls. Start previews outside combat, matches, guides and panel placement; any of those ends them. Bounties shows its wanted-poster sample; Macros and Reputation use their guides and real tools instead. See [preview commands](commands.md#previews).
+`/hg bg test` (or **Battlegrounds → Previews and guide → Battleground panels**) toggles sample enemy rows, resurrection timers, the win forecast, timers and flag carriers with your settings. Use `/hg bg test stop` to stop them. Try `/hg go` with these samples or the Target marker preview to see the kill window. It leaves live enemies alone.
+
+`/hg test` starts the samples of every enabled addon and keeps any already running. Repeat it, or use `/hg test stop`, to stop them all. **Help and commands** has the same controls. Stopping restores the lock and frameless settings from before a size preview. Combat, matches, guides and panel placement end individual samples too. Bounties shows its wanted-poster sample. Macros and Reputation use their guides and real tools. See [preview commands](commands.md#previews).
 
 ## Features
 

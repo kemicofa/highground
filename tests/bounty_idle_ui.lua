@@ -38,8 +38,8 @@ local function Idle(s)
   end
   local events, overhead = s.resizes, s.resizeKB
   collectgarbage("collect")
-  local memory = collectgarbage("count")
   collectgarbage("stop")
+  local memory = collectgarbage("count")
   local ok, err = pcall(s.advance, s, 60)
   local allocated = collectgarbage("count") - memory
   collectgarbage("restart")

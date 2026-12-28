@@ -10,8 +10,8 @@ return function(t, new, client)
     CS.Profiles = function(...) lists = lists + 1; return list(...) end
     P.Snapshot = function(...) snapshots = snapshots + 1; return snapshot(...) end
     collectgarbage("collect")
-    local baseline = collectgarbage("count")
     collectgarbage("stop")
+    local baseline = collectgarbage("count")
     sim:advance(60)
     local allocated = collectgarbage("count") - baseline
     collectgarbage("restart")

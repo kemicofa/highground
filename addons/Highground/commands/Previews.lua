@@ -33,10 +33,13 @@ local function InGuide()
   return ns.Setup.placement or ns.Onboarding and ns.Onboarding.exploring and ns.Onboarding.exploring ~= "page"
 end
 local GUIDE_HINT = "highground.previews.finish_the_guide_or_panel_placement_before.533997"
-function P.CanStart()
+function P.CanStart(owner)
   local allowed = ns.Setup.CanArrange()
   if not allowed then return false, ns.Locale:Get("highground.previews.start_previews_outside_combat_battlegrounds_and_arenas.db0a71") end
-  if InGuide() then return false, ns.Locale:Get(GUIDE_HINT) end
+  -- The bounty scene selector deliberately hands its own guided board
+  -- back to the standalone test board. PreviewTest retires the coach.
+  local handoff = owner == "bounties" and ns.Bounty.Preview.guided and not ns.Setup.placement
+  if InGuide() and not handoff then return false, ns.Locale:Get(GUIDE_HINT) end
   -- The last member can close independently, including from its own window.
   -- A later individual start must not inherit that group's toggle.
   if P.all and not HasGroupSample() then P.all = nil end
@@ -54,7 +57,7 @@ function P.CanRun(row, arg)
     return false, "/hg " .. command .. " — " .. ns.Locale:Get("shared.gold.unavailable.2c9c1f")
   end
   if InCombatLockdown() then return false, ns.Locale:Get("highground.display.leave_combat_first.8497e3") end
-  return P.CanStart()
+  return P.CanStart(row.owner)
 end
 
 local function StopAppearance(module)

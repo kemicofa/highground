@@ -4,6 +4,7 @@ local new = dofile("../../tools/wowsim/battleground/runtime.lua")
 local function Forever()
   return new("retail", {}, function(_, env)
     env.SLASH_CAST1 = "/lancer"
+    env.GetCursorInfo = function() return nil end
     env.GetBuildInfo = function() return "1.60.1", "70532", "Oct 22 2026", 16001 end
   end)
 end
@@ -101,6 +102,10 @@ t.test("learned and manual upgrades preserve chat and support undo", function()
   t.equal(s.macros[1].body, body(3, 1), "manual upgrade undone")
   assert(M.Backups.Undo(backups[2]))
   t.equal(s.macros[1].body, body(2, 1), "original text restored exactly")
+  s.env.GetCursorInfo = nil
+  s:command("macros ranks")
+  t.equal(M.Ranks.upgrade.state, "failed", "an unreadable cursor blocks the whole batch")
+  t.equal(s.macros[1].body, body(2, 1), "failed batch does not touch the text")
   s:assertHealthy()
 end)
 

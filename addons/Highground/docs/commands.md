@@ -245,7 +245,7 @@ Words in capitals are values; `a|b` means a choice. UI links open the relevant s
 | `/hg macros import` | Review and import a macro code. | Import macros |
 | `/hg macros history` | Review backups and undo Highground macro edits. | Open macro backups |
 | `/hg macros presets` | Browse presets for spells with ranks on WoW Forever. (WoW Forever) | Browse ranked spell presets |
-| `/hg macros ranks` | Review action buttons and macros for highest-rank upgrades. (WoW Forever) | Review spell rank upgrades |
+| `/hg macros ranks` | Upgrade all lower spell ranks on your action bars and in macros. (WoW Forever) | Review spell rank upgrades |
 
 ## Previews
 

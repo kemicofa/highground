@@ -238,6 +238,7 @@ local function Walk(s, code, out, seen)
 end
 
 local function Script(code)
+  if code == Macros.Scripts.QUIET_EFFECTS then return Locale:Get("macros.scripts.quiet_trinket_description") end
   local out = {}
   Walk(code, code, out, {})
   return #out > 0 and table.concat(out, " ") or Locale:Get("macros.explain.runs_a_lua_script.8f9009")

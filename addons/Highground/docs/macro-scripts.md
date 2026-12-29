@@ -10,6 +10,8 @@ Open `/hg macros`. The **Utility** tab includes script presets alongside ordinar
 
 Available presets include repair, guild repair, sell junk, next vendor page, first dialogue option, accept/turn in quest, random favourite mount, leave battleground and quiet trinket. Guild repair is unavailable on WoW Forever.
 
+**Quiet Trinket 1** uses the upper trinket slot. It schedules a [next-frame callback](https://warcraft.wiki.gg/wiki/API_C_Timer.After) before muting effects. The press that muted effects restores them before clearing error text. If effects are already off they stay off. A missing or rejected timer leaves the sound setting alone. The preset uses all 255 bytes. To update an older saved copy, compare the preset with your saved version and confirm the replacement through the card menu.
+
 In **Create** (`/hg macros build`), expand **Utility action**. Choose an action, fill its fields, then review the generated macro before saving. It can follow a cast or stand on its own.
 
 | Action | Inputs and behavior |

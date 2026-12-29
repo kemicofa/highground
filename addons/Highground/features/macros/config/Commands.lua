@@ -11,7 +11,8 @@ C.Register("macros", "highground.modules.macros.899bd6", {
   C.Action("macros import", "macros.commands.review_and_import_a_macro_code.e3e7db", "macros.commands.import_macros.0a3690"),
   C.Action("macros history", "macros.commands.review_backups_and_undo_highground_macro_edits.26f75a", "macros.commands.open_macro_backups.ede49a"),
   C.Action("macros presets", "macros.commands.browse_presets_for_spells_with_ranks_on.dedb17", "macros.commands.browse_ranked_spell_presets.dae4ae", { caps = "spellRanks" }),
-  C.Action("macros ranks", "macros.commands.review_action_buttons_and_macros_for_highest.f71eec", "macros.commands.review_spell_rank_upgrades.50f274", { caps = "spellRanks" }),
+  C.Action("macros ranks", "macros.commands.review_action_buttons_and_macros_for_highest.f71eec", "macros.commands.review_spell_rank_upgrades.50f274",
+    ns.Localization.Define({ caps = "spellRanks", confirm = ns.Locale:Get("macros.commands.upgrade_confirm") }, { confirm = "macros.commands.upgrade_confirm" })),
 }, {
   ns.Localization.Define({ kind = "open", cmd = "macros", label = ns.Locale:Get("highground.modules.macros.899bd6"), desc = ns.Locale:Get("macros.commands.ready_made_pvp_and_pve_macros_for.1b454b") }, { label = "highground.modules.macros.899bd6", desc = "macros.commands.ready_made_pvp_and_pve_macros_for.1b454b" }),
 })

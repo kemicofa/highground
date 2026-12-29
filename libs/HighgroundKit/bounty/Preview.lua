@@ -170,6 +170,7 @@ end
 function Demo.Stop()
   if Demo.stopping then return end
   Demo.stopping = true
+  Demo.StopCapture()
   local callback = Demo.onReturn
   Demo.onReturn = nil
   Demo.HideAlerts()

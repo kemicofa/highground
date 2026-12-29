@@ -1989,6 +1989,7 @@ assert((ns.Locale or HighgroundLocale):Register("deDE", {
   ["macros.analyze.stopcasting_after_a_spell_does_not_guarantee.22b324"] = "/stopcasting nach einem Zauber garantiert nicht, dass nur Spontanzauber gewirkt werden. Normale Zauber können weiterlaufen; laufende Zauber oder Kanalisierungen können unterbrochen werden. Testen Sie mit und ohne Proc.",
   ["macros.analyze.you_don_t_have_item_in_your.e5c676"] = "Sie haben {item} weder in Ihren Taschen noch ausgerüstet",
   ["macros.analyze.spell_is_not_in_your_spellbook_other.9f2172"] = "{spell} ist nicht in Ihrem Zauberbuch (andere Spezialisierung, Begleiterfähigkeit, Tippfehler oder andere Sprache)",
+  ["macros.analyze.missing_step"] = "{spell} wurde weder im Zauberbuch noch in deinen Taschen oder deiner Ausrüstung gefunden.",
   ["macros.analyze.this_game_has_no_spell_ranks_leave.d5de73"] = "dieses Spiel hat keine Zauberränge: lassen Sie den Rang weg",
   ["macros.analyze.spell_stays_on_rank_pinned_you_know.8d7e09"] = "{spell} bleibt auf Rang {pinned} (Sie kennen Rang {top}): lassen Sie den Rang weg, um immer Ihren höchsten zu wirken",
   ["macros.analyze.you_don_t_know_rank_pinned_of.234974"] = "Sie kennen Rang {pinned} von {spell} noch nicht",

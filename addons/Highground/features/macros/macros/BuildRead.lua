@@ -46,9 +46,9 @@ local function Action(line)
     elseif spell:match("^reset=") then return end
   elseif verb == "cast" then
     if spell:sub(1, 1) == "!" then o.force, spell = true, spell:sub(2) end
-    local base, rank = spell:match("^(.+)%([^%d%(%)]+(%d%d?)%)$")
-    if rank and M.Ranks.Supported() and M.Ranks.Pin(base, tonumber(rank)) == spell then
-      spell, o.rank = base, rank
+    local base, rank = M.Ranks.Parse(spell)
+    if rank and rank < 100 and M.Ranks.Supported() and M.Ranks.Pin(base, rank) == spell then
+      spell, o.rank = base, tostring(rank)
     end
   end
   o.spell = spell

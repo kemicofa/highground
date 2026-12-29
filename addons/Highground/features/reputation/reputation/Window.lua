@@ -95,6 +95,7 @@ local function BuildSettings(f, source)
   f.replyText = ns.Localization.BindWidget(K.Input(f.settingsBody, 650, ns.Locale:Get("reputation.window.automatic_reply_message_200_characters.6bf328")), { caption = "reputation.window.automatic_reply_message_200_characters.6bf328" })
   f.replyText:SetPoint("TOPLEFT", 0, -238); f.replyText:SetMaxLetters(200)
   f.replyText:SetScript("OnTextChanged", function(self)
+    if f.resetReply then f.resetReply:Disarm() end
     if W.ready and not self.refreshing then W.db.settings.replyText = self:GetText() end
   end)
   f.replyText:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
@@ -102,6 +103,7 @@ local function BuildSettings(f, source)
   -- follow the language on refresh (RefreshSettings).
   f.resetReply = K.ConfirmButton(f.settingsBody, ns.Locale:Get("reputation.window.reset_message.91b174"), { width = 150, height = 30,
     confirm = ns.Locale:Get("reputation.reply.confirm_reset"), timeout = 5,
+    subject = function() if W.ready then return W.db.settings.replyText or "" end end,
     onConfirm = function() if W.ready then W.db.settings.replyText = nil; W.Changed() end end })
   f.resetReply:SetPoint("LEFT", f.replyInterval, "RIGHT", 20, 0)
   f.replyHelp = UI.Label(f.settingsBody, ns.Locale:Get("reputation.window.use_organization_for_the_guild_or_community.507da7"), 0, -278, 650)

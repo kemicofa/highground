@@ -60,6 +60,39 @@ for _, build in ipairs({ 40402, 120100, 16001 }) do
     s:assertHealthy()
   end)
 
+  t.test(build .. ": completion replaces the current name and preserves surrounding steps", function()
+    local s, p, P = setup(build)
+    local D = s.ns.Kit.Dropdown
+    p.verbs[3]:Click()
+    p.spell:SetText("Kick, Gouge, Kidney Shot")
+    p.spell:SetFocus()
+    p.spell:SetCursorPosition(#"Kick, Go")
+    for _, fn in ipairs(p.spell.hooks.OnCursorChanged) do fn(p.spell) end
+    local function accept(field, spell)
+      local menu = D.Frame()
+      assert(menu and menu.box == field)
+      for index, item in ipairs(D.Items()) do
+        if item.text == spell then return assert(D.Accept(index)) end
+      end
+      error("missing " .. spell)
+    end
+    accept(p.spell, "Gouge")
+    equal(p.spell:GetText(), "Kick, Gouge, Kidney Shot", "no duplicate tail after the cursor")
+    p.spell:ClearFocus()
+    p.steps:SetValue(2)
+    p.stepSpell:SetFocus()
+    p.stepSpell:SetText("Shadgo")
+    p.stepSpell:SetCursorPosition(4)
+    for _, fn in ipairs(p.stepSpell.hooks.OnCursorChanged) do fn(p.stepSpell) end
+    accept(p.stepSpell, "Shadowstep")
+    equal(P.opts.spell, "Kick, Shadowstep, Kidney Shot", "just this step")
+    p.addSpell:Click()
+    p.spell:SetText("Gouge")
+    s:advance(0.3)
+    equal(p.code:GetPlainText(), "#showtooltip\n/castsequence Kick, Shadowstep, Kidney Shot\n/cast Gouge")
+    s:assertHealthy()
+  end)
+
   t.test(build .. ": sequences and random lists support editing and moving individual steps", function()
     local s, p, P = setup(build)
     p.verbs[3]:Click(); p.spell:SetText("Kick")

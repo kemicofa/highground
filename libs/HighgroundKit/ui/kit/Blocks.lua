@@ -341,19 +341,18 @@ function Kit.Confirmation(owner)
   return c
 end
 
--- A destructive action that needs a second click. The first click arms it
--- (confirm label, danger tone, onArm); the second disarms and runs
--- onConfirm. Hiding, disabling, Disarm() or opts.timeout seconds return it
--- to rest. With opts.subject(self), a click whose subject (such as the
--- selected record) differs from the armed one arms again instead of
--- confirming. opts: confirm (armed label), tone, width, height, timeout,
--- subject, onArm(self), onConfirm(self), onDisarm(self).
--- :SetLabels(rest, confirm), :IsArmed(), :Arm(), :Disarm().
+-- A second click confirms only the same subject before the deadline.
+-- Hiding, disabling or changing the subject disarms the button. A busy
+-- client can deliver a click before an overdue timer, so check both.
 function Kit.ConfirmButton(parent, label, opts)
   opts = opts or {}
   local b = Kit.Button(parent, Kit.Text(label), opts.width, opts.height, { tone = opts.tone })
-  b.restLabel, b.confirmLabel, b.armToken = label, opts.confirm or label, 0
-  function b:IsArmed() return self.armed == true end
+  local alarm, deadline
+  b.restLabel, b.confirmLabel = label, opts.confirm or label
+  function b:IsArmed()
+    if self.armed and (deadline and GetTime() >= deadline or opts.subject and opts.subject(self) ~= self.armedSubject) then self:Disarm() end
+    return self.armed == true
+  end
   -- Labels take anything Kit.Text accepts and are redrawn after a language change.
   function b:ShowLabel() self:SetText(Kit.Text(self.armed and self.confirmLabel or self.restLabel)) end
   function b:SetLabels(rest, confirm)
@@ -363,18 +362,21 @@ function Kit.ConfirmButton(parent, label, opts)
   Kit.OnLocale(b, function(self) self:ShowLabel() end)
   function b:Disarm()
     if not self.armed then return end
-    self.armed, self.armToken, self.armedSubject = nil, self.armToken + 1, nil
+    if alarm then alarm.Stop() end
+    self.armed, deadline, self.armedSubject = nil, nil, nil
     self:ShowLabel(); Kit.Paint(self, opts.tone or "surface")
     if opts.onDisarm then opts.onDisarm(self) end
   end
   function b:Arm()
-    if self.armed or not self:IsEnabled() then return end
-    self.armed, self.armToken = true, self.armToken + 1
+    if self:IsArmed() or not self:IsEnabled() or not self:IsVisible() then return end
     self.armedSubject = opts.subject and opts.subject(self)
+    if opts.subject and self.armedSubject == nil then return end
+    self.armed = true
     self:ShowLabel(); Kit.Paint(self, "danger")
-    local token = self.armToken
-    if opts.timeout and C_Timer and C_Timer.After then
-      C_Timer.After(opts.timeout, function() if self.armToken == token then self:Disarm() end end)
+    if opts.timeout then
+      deadline = GetTime() + opts.timeout
+      alarm = alarm or ns.Util.Delay("confirm action", true)
+      alarm.Start(opts.timeout, function() self:Disarm() end)
     end
     if opts.onArm then opts.onArm(self) end
   end
@@ -386,8 +388,8 @@ function Kit.ConfirmButton(parent, label, opts)
   function b:Enable() self:SetEnabled(true) end
   function b:Disable() self:SetEnabled(false) end
   b:SetScript("OnClick", function(self)
-    if self.armed and opts.subject and opts.subject(self) ~= self.armedSubject then self:Disarm() end
-    if not self.armed then return self:Arm() end
+    if not self:IsVisible() or not self:IsEnabled() then return self:Disarm() end
+    if not self:IsArmed() then return self:Arm() end
     self:Disarm()
     if opts.onConfirm then opts.onConfirm(self) end
   end)

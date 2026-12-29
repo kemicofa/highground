@@ -309,6 +309,9 @@ do
   equal(fired, 3, "cancellation errors cannot revive a timer")
   retired[1], retired[2] = h, increment
   h, first, increment = nil, nil, nil
+  -- LuaJIT traces can hold the exact callback as a constant. Clear those
+  -- test-runner references while keeping the native timer callbacks alive.
+  if jit then jit.flush() end
   collectgarbage("collect")
   equal(retired[1], nil, "native callbacks release the stopped owner even when Cancel fails")
   equal(retired[2], nil, "retired timers drop the work itself")

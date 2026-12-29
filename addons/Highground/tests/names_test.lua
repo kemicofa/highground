@@ -68,7 +68,8 @@ t.test("repeated display names allocate nothing", function()
   local names = {}
   for i = 1, 40 do names[i] = "Enemy" .. i .. (i % 2 == 0 and "-Home" or "-Away") end
   for _, name in ipairs(names) do C.DisplayName(name); C.DisplayName(name, true) end
-  if jit then jit.off() end
+  local compiling = jit and jit.status()
+  if compiling then jit.off() end
   collectgarbage("collect"); collectgarbage("stop")
   local before = collectgarbage("count")
   for _ = 1, 50 do
@@ -76,7 +77,7 @@ t.test("repeated display names allocate nothing", function()
   end
   local grown = collectgarbage("count") - before
   collectgarbage("restart")
-  if jit then jit.on() end
+  if compiling then jit.on() end
   assert(grown < 1, "4,000 lookups allocated " .. grown .. " KiB")
 end)
 

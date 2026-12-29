@@ -35,7 +35,10 @@ local function Objectives()
       text = ns.Locale:Get("highground.coachsamples.the_crest_shows_whose_graveyard_it_is.066ede") },
     { id = "capture", sound = "capture", title = ns.Locale:Get("highground.coachsamples.a_base_is_changing_hands.727ef3"), target = function() return ns.Timers.objWin.rows[1] end, event = "OnEnter",
       feature = "objectives", settingLabel = ns.Locale:Get("highground.coachsamples.enable_objective_timers_in_game.015f04"),
-      text = ns.Locale:Get("highground.coachsamples.cap_is_the_countdown_after_a_base.cf7dc3") },
+      text = ns.Locale:Format("highground.coachsamples.cap_is_the_countdown_after_a_base.cf7dc3", {
+        capture = ns.Locale:Get("battlegrounds.objectives.cap.e477f5"),
+        attempt = ns.Locale:Get("battlegrounds.objectives.capping.d11df1"),
+      }) },
     { id = "score", sound = "objective", title = ns.Locale:Get("highground.coachsamples.plan_around_the_score.9c8157"), target = function() return ns.Timers.foreWin and ns.Timers.foreWin.block end, event = "OnEnter",
       feature = "forecast", settingLabel = ns.Locale:Get("highground.coachsamples.enable_win_forecast_in_game.2bd09b"),
       text = ns.Locale:Get("highground.coachsamples.forecast_shows_who_wins_and_when.5bea6d") },

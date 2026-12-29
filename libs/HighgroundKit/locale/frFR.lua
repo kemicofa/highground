@@ -823,7 +823,7 @@ assert((ns.Locale or HighgroundLocale):Register("frFR", {
   ["highground.coachsamples.the_crest_shows_whose_graveyard_it_is.066ede"] = "Le blason indique un cimetière ennemi. Survolez la ligne pour voir que cette estimation vient d’un allié. Une résurrection observée a priorité. -- indique un délai inconnu.",
   ["highground.coachsamples.a_base_is_changing_hands.727ef3"] = "Une base change de mains",
   ["highground.coachsamples.enable_objective_timers_in_game.015f04"] = "Activer les minuteries d'objectif dans le jeu",
-  ["highground.coachsamples.cap_is_the_countdown_after_a_base.cf7dc3"] = "PRISE est le compte à rebours après l'attaque d'une base. CAPT. marque une tentative observée de la capturer.",
+  ["highground.coachsamples.cap_is_the_countdown_after_a_base.cf7dc3"] = "{capture} indique le temps avant la prise de la base. Si vous voyez --, le début est inconnu et aucun décompte ne peut être partagé. {attempt} signale une tentative de prise.",
   ["highground.coachsamples.plan_around_the_score.9c8157"] = "Planifier en fonction du score",
   ["highground.coachsamples.enable_win_forecast_in_game.2bd09b"] = "Activer la prévision de victoire en jeu",
   ["highground.coachsamples.forecast_shows_who_wins_and_when.5bea6d"] = "La PRÉVISION estime qui gagnera et quand. Ici, il faut quatre bases à l’adversaire. Défendre la scierie réduit de moitié le temps avant la victoire. Le panneau attend des scores cohérents.",

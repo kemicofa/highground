@@ -38,17 +38,31 @@ local function NodeNamed(area)
   end
 end
 
+local function StartClock(n, at)
+  local duration = at and Timers.CapTime()
+  n.capStart, n.capEnd = at, duration and at + duration
+end
+
 function Timers.OnNodeChat(event, msg)
   if type(msg) ~= "string" or not Timers.plain(msg) then return end
-  if ns.LocalizedChat then msg = ns.LocalizedChat(msg) end
+  if ns.LocalizedChat then msg = ns.LocalizedChat(msg, Timers.currentMap) end
   msg = msg:gsub("|H[^|]+|h(.-)|h", "%1"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
   local taken
   for _, pattern in ipairs(TAKEN) do
     taken = select(2, msg:match(pattern))
     if taken then break end
   end
-  if taken then
-    Timers.chatTaken[taken:lower()] = GetTime()
+  local defended = not taken and msg:match("^.+ has defended the (.-)!")
+  if taken or defended then
+    local key, now = (taken or defended):lower(), GetTime()
+    Timers.chatAssault[key], Timers.chatTaken[key] = nil, taken and now or nil
+    local n = NodeNamed(key)
+    if n and n.assault then
+      -- Stop the countdown immediately. Wait for ownership on the map
+      -- before assigning a graveyard or learning a duration.
+      n.resolution = taken and "taken" or "defended"
+      n.capEnd = nil
+    end
     return
   end
   local who, area
@@ -56,15 +70,23 @@ function Timers.OnNodeChat(event, msg)
     who, area = msg:match(pattern)
     if who then break end
   end
-  if who and ns.LearnCapture then ns.LearnCapture(who) end
-  local team = who and Timers.TeamOfName(who)
-  if not (team and area) then return end
+  if not who or not area or area == "" then return end
+  if ns.LearnCapture then ns.LearnCapture(who) end
+  local team = Timers.TeamOfName(who)
   area = area:lower()
-  local now = GetTime()
-  Timers.chatAssault[area] = { team = team, at = now }
-  local n = NodeNamed(area)
-  if n and n.assault and n.capStart and now - n.capStart <= CHAT_WINDOW then
-    n.assault = team -- the icon changed first
+  local now, n = GetTime(), NodeNamed(area)
+  -- A system announcement dates the assault even if the player is not
+  -- listed yet. Only a known participant can override the icon's side.
+  if n and n.assault and not n.resolution and n.contestedAt and now - n.contestedAt <= CHAT_WINDOW then
+    if team then n.assault = team end
+    if not n.capStart then StartClock(n, now) end
+    return
+  end
+  local pending = Timers.chatAssault[area]
+  if pending and pending.who == who and now - pending.at <= CHAT_WINDOW then
+    pending.team = team or pending.team
+  else
+    Timers.chatAssault[area] = { who = who, team = team, at = now }
   end
 end
 
@@ -92,9 +114,18 @@ function Timers.NodeForArea(area)
 end
 ns.NodeForArea = Timers.NodeForArea
 
-local function AnnouncedAssault(n, now)
-  local said = Timers.chatAssault[n.name:lower()]
-  return said and now - said.at <= CHAT_WINDOW and said.team or nil
+local function BeginAssault(n, icon, now)
+  local key = Lower(n.name)
+  local said = Timers.chatAssault[key]
+  Timers.chatAssault[key], Timers.chatTaken[key] = nil, nil
+  if said and now - said.at > CHAT_WINDOW then said = nil end
+  n.assault = said and (said.team or Timers.TeamOfName(said.who)) or icon
+  n.iconAssault, n.contestedAt, n.resolution = icon, now, nil
+  -- A first glimpse of a contested icon has no known start. A different
+  -- icon or a matching announcement establishes one.
+  StartClock(n, said and said.at or n.observed and now or nil)
+  n.holdEnd, n.resetEnd = nil, nil
+  Timers.InvalidateNode(n)
 end
 
 -- A battleground whose icons differ from the shared families lists its own
@@ -200,11 +231,11 @@ function Timers.NodeGY(n, team)
 end
 
 function Timers.NodeCaptured(n, team, t)
+  if n.owner ~= team then Timers.stats.caps = Timers.stats.caps + 1 end
   n.owner = team
   local capture = Timers.Rules().capture
   n.holdEnd = capture and capture.holdSeconds and (t + capture.holdSeconds) or nil
   n.resetEnd = nil
-  Timers.stats.caps = Timers.stats.caps + 1
   if not n.hasGraveyard then
     return
   end
@@ -231,8 +262,62 @@ function Timers.UpdateNodePhases(now)
   end
 end
 
-function Timers.ScanNodes()
-  local mapID = Timers.MapID()
+-- Only a change of state can end an assault. Artwork or faction metadata
+-- for the same owner cannot undo a team correction or restart a Blitz hold.
+local function UpdateOwnership(n, owner, now)
+  local contested = n.assault
+  if not contested and n.observed and n.mapOwner == owner then return end
+  n.mapOwner = owner
+  if contested then
+    local key = Lower(n.name)
+    local taken = Timers.chatTaken[key]
+    Timers.chatTaken[key] = nil
+    -- A new announcement can follow a defense before the map catches up.
+    if not n.resolution then Timers.chatAssault[key] = nil end
+    if owner and n.resolution == "defended" then
+      n.owner = n.owner or owner
+      owner = n.owner
+    elseif owner then
+      -- A character's faction can differ from their battleground team.
+      if owner == n.iconAssault then owner = contested end
+      if owner == contested and n.capStart then
+        local at = taken and math.abs(now - taken) <= TAKEN_WINDOW and math.min(now, taken) or now
+        Timers.LearnCapDuration(at - n.capStart)
+      end
+    end
+    n.assault, n.iconAssault, n.contestedAt = nil, nil, nil
+    n.capStart, n.capEnd, n.resolution = nil, nil, nil
+  end
+  if not owner then
+    -- An unknown icon proves neither a capture nor a defense.
+    n.owner, n.holdEnd = nil, nil
+    Timers.InvalidateNode(n)
+  elseif contested or owner ~= n.owner then
+    Timers.NodeCaptured(n, owner, now)
+  end
+end
+
+local function Observe(n, info, now)
+  -- A quick defense and re-assault can leave the same contested icon.
+  local nextAssault = n.resolution and Timers.chatAssault[Lower(n.name)]
+  if nextAssault and now - nextAssault.at > CHAT_WINDOW then
+    Timers.chatAssault[Lower(n.name)], nextAssault = nil, nil
+  end
+  if not nextAssault and n.observed and info.textureIndex == n.textureIndex
+    and info.atlasName == n.atlasName and info.factionID == n.factionID then return end
+  local icon = Timers.AssaultOf(info)
+  if icon then
+    if nextAssault or n.iconAssault ~= icon then BeginAssault(n, icon, now) end
+  else
+    UpdateOwnership(n, Timers.OwnerOf(info), now)
+  end
+  n.icon = info.atlasName or info.textureIndex
+  n.textureIndex, n.atlasName, n.factionID = info.textureIndex, info.atlasName, info.factionID
+  n.observed = true
+end
+
+function Timers.ScanNodes(mapID)
+  mapID = mapID or Timers.MapID()
   if not (mapID and C_AreaPoiInfo and C_AreaPoiInfo.GetAreaPOIForMap) then
     return
   end
@@ -264,53 +349,7 @@ function Timers.ScanNodes()
       -- Keep identification learned from a numeric icon when a later state
       -- is rendered with an atlas. POI names are localized by the client.
       n.hasGraveyard = n.hasGraveyard or Timers.HasGraveyard(info.name, info)
-      if not n.observed or info.textureIndex ~= n.textureIndex or info.atlasName ~= n.atlasName
-        or info.factionID ~= n.factionID then
-        local iconAssault = Timers.AssaultOf(info)
-        local assault = iconAssault and (AnnouncedAssault(n, now) or iconAssault)
-        if assault then
-          if n.iconAssault ~= iconAssault or not n.capEnd then
-            -- The announcement times the assault; the icon is only polled.
-            local said = Timers.chatAssault[n.name:lower()]
-            local start = said and now - said.at <= CHAT_WINDOW and math.min(now, said.at) or now
-            n.assault, n.iconAssault, n.capStart = assault, iconAssault, start
-            local duration = Timers.CapTime()
-            n.capEnd = n.observed and duration and (start + duration) or nil -- unknown if first seen contested
-            n.holdEnd, n.resetEnd = nil, nil
-            Timers.InvalidateNode(n)
-          end
-        elseif n.assault then
-          -- Trust observed ownership. An unknown icon is not evidence that
-          -- the attacker captured or the previous owner defended the point.
-          local owner = Timers.OwnerOf(info)
-          -- The icon showed the assaulter's character faction: a capture
-          -- drawn in that colour belongs to the assaulter's real team.
-          if owner and owner == n.iconAssault and n.iconAssault ~= n.assault then owner = n.assault end
-          if owner and owner == n.assault and n.capEnd then
-            local taken = Timers.chatTaken[n.name:lower()]
-            local at = taken and math.abs(now - taken) <= TAKEN_WINDOW and math.min(now, taken) or now
-            Timers.LearnCapDuration(at - n.capStart)
-          end
-          n.assault, n.iconAssault, n.capStart, n.capEnd = nil, nil, nil, nil
-          if owner then
-            Timers.NodeCaptured(n, owner, now)
-          else
-            n.owner, n.holdEnd = nil, nil
-            Timers.InvalidateNode(n)
-          end
-        else
-          local owner = Timers.OwnerOf(info)
-          if owner and owner ~= n.owner then
-            Timers.NodeCaptured(n, owner, now)
-          elseif not owner then
-            n.owner, n.holdEnd = nil, nil
-            Timers.InvalidateNode(n)
-          end
-        end
-        n.icon = info.atlasName or info.textureIndex
-        n.textureIndex, n.atlasName, n.factionID = info.textureIndex, info.atlasName, info.factionID
-        n.observed = true
-      end
+      Observe(n, info, now)
     end
   end
 end

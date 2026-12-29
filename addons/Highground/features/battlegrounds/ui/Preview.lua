@@ -35,10 +35,11 @@ local function ObjectiveRows(me, them)
   }
 end
 
--- You lead; defending the Lumber Mill would win sooner.
+-- Classic Arathi Basin. Three bases score for us and one for them.
+-- Defending the Lumber Mill gives us four, halving the time to 1600.
 local function Forecast(me, them)
-  local m = { winner = me, left = 190, max = 1600, need = 4, needTeam = them, noun = "base", heldWinner = me, heldLeft = 160 }
-  m[me], m[them] = 1080, 940
+  local m = { winner = me, left = 312, max = 1600, need = 4, needTeam = them, noun = "base", heldWinner = me, heldLeft = 156 }
+  m[me], m[them] = 1080, 800
   m.frac = m[me] / m.max
   return m
 end

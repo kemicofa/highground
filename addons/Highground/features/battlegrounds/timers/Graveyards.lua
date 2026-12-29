@@ -46,6 +46,7 @@ function Timers.Reset(mapID)
   wipe(Timers.lastGuide)
   wipe(Timers.outbox)
   wipe(Timers.track)
+  Timers.ScoresChanged() -- re-enabling timers on the same map must read current scores
   Timers.dieAlertedFor, Timers.waveNoted = nil, nil
   Timers.clock, Timers.clockShared, Timers.periodOverride, Timers.startClock, Timers.releaseGY = nil, nil, nil, nil, nil
   Timers.healerEnd, Timers.healerAt, Timers.healerG, Timers.healerLeft = nil, nil, nil, nil

@@ -34,15 +34,15 @@ function Timers.Forecast(now)
   for _, nd in pairs(Timers.nodes) do
     if nd.hasGraveyard and nd.assault and nd.owner then hn[nd.owner], any = hn[nd.owner] + 1, true end
   end
-  local held = any and Timers.Predict(sc, now, false, hn, outHeld)
-  if held and (held.winner ~= q.winner or math.abs(held.at - q.at) > 5) then
+  local held = any and Timers.Predict(sc, now, true, hn, outHeld, true)
+  if held and (held.winner ~= q.winner or math.abs(held.at - q.at) > 5 + 0.000001) then
     m.heldWinner, m.heldLeft = held.winner, held.at - now
   end
-  -- The fewest bases the trailing team must hold to win instead.
+  -- Split all resources. The trailing side should still win if its opponents
+  -- control every other base, including captures that are in progress.
   local total, lose = scoring.bases or 0, Timers.Other(q.winner)
   for k = (sc.n[lose] or 0) + 1, total do
-    wipe(nn)
-    nn[lose], nn[q.winner] = k, math.min(sc.n[q.winner] or 0, total - k)
+    nn[lose], nn[q.winner] = k, total - k
     local r = Timers.Predict(sc, now, false, nn, outNeed)
     if r and r.winner == lose then
       m.need, m.needTeam, m.noun = k, lose, scoring.noun or "base"
@@ -60,8 +60,13 @@ end
 local function NeedText(m)
   if not m.need then return "" end
   local a = args.need
-  a.value1, a.k, a.word, a.value4 = TEAM_NAME[m.needTeam], string.format("%d", m.need), m.noun, m.need > 1 and "s" or ""
-  return ns.Locale:Format("battlegrounds.objectives.value1_needs_k_word_value4.34ded4", a)
+  a.team, a.count = TEAM_NAME[m.needTeam], tostring(m.need)
+  if m.noun == "tower" then
+    if m.need == 1 then return ns.Locale:Format("battlegrounds.forecast.one_tower", a) end
+    return ns.Locale:Format("battlegrounds.forecast.towers", a)
+  end
+  if m.need == 1 then return ns.Locale:Format("battlegrounds.forecast.one_base", a) end
+  return ns.Locale:Format("battlegrounds.forecast.bases", a)
 end
 local function HeldText(m)
   if m.heldWinner == m.winner then return ns.Locale:Get("battlegrounds.forecast.if_defended.0f21c1") end
@@ -182,18 +187,33 @@ function Timers.ShowForecast(m)
   local w = Timers.ForecastWindow()
   local b, opening = w.block, not w:IsShown()
   b.data = m
-  Timers.FactionIcon(b.crest, m.winner)
+  -- The live model is mutated in place. Compare scalar values so a
+  -- language change or a freshly reused preview cannot leave old text.
+  local language = ns.Locale:GetLocale()
+  local translated = language ~= b.language
+  b.language = language
+  if translated or b.winning ~= m.winner then
+    b.winning = m.winner
+    Timers.FactionIcon(b.crest, m.winner)
+    b.winner:SetText(WinsText(m))
+  end
   local color = Timers.TeamColor(m.winner)
-  b.winner:SetText(WinsText(m))
   Theme.Paint(b.winner, color)
   local clock = Timers.Clock(m.left)
   if b.timeText ~= clock then b.timeText = clock; b.time:SetText(clock) end -- changes once a second
   b.bar:SetValue(math.max(0, math.min(1, m.frac or 0)))
   Timers.BarColor(b.bar, color, 0.85)
-  b.need:SetText(NeedText(m))
+  if translated or b.count ~= m.need or b.side ~= m.needTeam or b.noun ~= m.noun then
+    b.count, b.side, b.noun = m.need, m.needTeam, m.noun
+    b.need:SetText(NeedText(m))
+  end
   Theme.Paint(b.need, m.needTeam and Timers.TeamColor(m.needTeam) or "textMuted")
-  b.held:SetText(m.heldWinner and HeldText(m) or "")
-  b.heldTime:SetText(m.heldWinner and Timers.Clock(m.heldLeft) or "")
+  if translated or b.defended ~= m.heldWinner or b.same ~= (m.heldWinner == m.winner) then
+    b.defended, b.same = m.heldWinner, m.heldWinner == m.winner
+    b.held:SetText(m.heldWinner and HeldText(m) or "")
+  end
+  local heldClock = m.heldWinner and Timers.Clock(m.heldLeft) or ""
+  if b.heldClock ~= heldClock then b.heldClock = heldClock; b.heldTime:SetText(heldClock) end
   if (m.need ~= nil) ~= b.hasNeed or (m.heldWinner ~= nil) ~= b.hasHeld then
     b.hasNeed, b.hasHeld = m.need ~= nil, m.heldWinner ~= nil
     Layout(w)

@@ -36,6 +36,12 @@ function Commands.timers(arg, msg, say)
     ns.TimersWindowReset()
     say(ns.Locale:Get("highground.display.res_timers_and_bases_windows_moved_back.73c2d4"))
   end
+  if ns.GAME == "forever" and arg == "" and ns.Timers then
+    say(Core.TimerShareHint())
+    if ns.Timers.reportChannel then
+      say(ns.Locale:Format("battlegrounds.share.last_report", { channel = ns.Timers.reportChannel }))
+    end
+  end
   say(ns.Locale:Format("highground.display.timers_value2_value3.698da2", { value2 = State(Core.On("timers")), value3 = (ns.TimersStatus and (" | " .. ns.TimersStatus()) or ns.Locale:Get("highground.display.timer_modules_not_loaded_restart_the_client.2270ae")) }))
 end
 

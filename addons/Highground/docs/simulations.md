@@ -140,6 +140,8 @@ Use `new("forever", savedSettings)` for the Retail manifest with WoW Forever’s
 
 `tests/battleground_casts_test.lua` covers banner casts across realms, delayed or interrupted casts, channels, chat retries across matches, probe limits, damaged spell records and translated capture previews.
 
+`luajit tests/forever_reports_test.lua` follows a ghost through a live-style Warsong Gulch countdown, checks the release action and its cleanup, and exercises instance, raid and party selection, combat and local samples. `luajit tests/battleground_share_test.lua` also covers missing template metadata, the older-client draft path and protected kill calls. These cases check the action passed to the game. To verify delivery in WoW Forever, have a teammate confirm the current time in chat after a Ctrl-click and after a Shift-click with `/hg call i` while out of combat.
+
 `tests/battleground_forecast_test.lua` exercises scoreboard updates, localized thousands separators, hidden and mismatched widgets, incomplete learning intervals, damaged rates, simultaneous captures, defenses and the translated forecast shown on screen and in chat.
 
 `tests/battleground_observers_test.lua` checks both map views after group changes, cross-realm namesakes, Forever surnames, contested base announcements, teammate areas and which sightings can be shared.

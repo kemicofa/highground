@@ -44,6 +44,23 @@ local function forever(_, env)
   env.SLASH_INSTANCE_CHAT1, env.SLASH_YELL1 = "/instance", "/yell"
 end
 
+t.test("Forever reports a live wave even without template metadata", function()
+  local sim = new("forever", { callChannel = "i" }, function(_, env)
+    env.C_XMLUtil = nil -- template lookup is separate from creating the button
+    env.SLASH_INSTANCE_CHAT1 = "/instance"
+  end)
+  sim:join()
+  sim.chatLockdown = true
+  local T = sim.ns.Timers
+  local res = T.Windows()
+  T.ShowRows(res, { T.Tag({ color = "accent", team = "A", text = "Stables", place = "Stables", left = 12, total = 30 }, "YOU") })
+  local row = res.rows[1]
+  assert(row.insecureAction, "a draft cannot reach battleground chat during chat lockdown")
+  sim:click(row, "LeftButton", true, true)
+  equal(last(sim), "INSTANCE_CHAT Alliance res at Stables in 12s", "one player report on release")
+  equal(sim.chatDraft, nil, "no draft")
+end)
+
 t.test("Forever shares current countdowns and forecast on the chosen channel during a match", function()
   local sim = new("retail", {}, forever)
   sim:join()

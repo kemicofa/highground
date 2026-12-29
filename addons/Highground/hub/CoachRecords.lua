@@ -100,11 +100,13 @@ function P.Encounter(target)
 end
 function P.Disable() R.data.community.enabled = false; P.Changed() end
 local sync
+function P.SnapshotActivity(session) return session.at end
 function P.RequestSync()
-  local data, request = R.data, {}
+  local data, request = R.data, { id = "sample" }
+  P.inbound = { [data.community.id] = { request = request.id, at = GetTime(), received = 1, count = 3 } }
   sync = sync or ns.Util.Delay("guide reputation updates", true)
   sync.Start(0.6, function()
-    if R.data == data then request.completed = true end
+    if R.data == data then request.completed, P.inbound = true, nil end
   end)
   return request
 end
@@ -177,6 +179,7 @@ function P.OpenDetails(c, row) return W.OpenDetails(c, row, P) end
 function P.OpenReason(c, target, kind) return W.OpenReason(c, target, kind, P) end
 function R.Stop()
   if sync then sync.Stop() end
+  P.inbound = nil
   W.UI.CloseDialogs(P)
   local f = U.window
   if f then

@@ -35,6 +35,35 @@ for _, addon in ipairs({ "Highground" }) do
       member:assertHealthy(); owner:assertHealthy()
     end)
 
+    t.test(addon .. " " .. build .. ": a slow update stays pending while records arrive", function()
+      local owner, member = new("Owner", addon, build), new("Member", addon, build)
+      local c, mc = F.community(owner), F.community(member)
+      local W, M, w = F.W(owner), F.W(member), open(member, mc)
+      local target = F.target(owner, build == 16001 and "Enemy Bright" or nil)
+      local record = { type = "op", value = assert(W.Decide(c, target, "ban", { toxic = true }, "Reason")) }
+      F.click(member, w.sync)
+      local attempt = assert(w.updateCheck.current)
+      local function receive(kind, key, value)
+        M.ReceiveSnapshot(mc, { request = attempt.request.id, transfer = "sample.slow", kind = kind,
+          index = 1, [key] = value }, "Owner-Realm")
+        M.UI.Refresh()
+      end
+      receive("begin", "count", 1)
+      member:advance(18)
+      receive("record", "record", record)
+      member:advance(15)
+      t.equal(w.updateCheck.current, attempt, "the deadline follows real progress")
+      t.equal(w.sync:GetText(), "Receiving…")
+      assert(w.updateStatus:GetText():find("1 / 1", 1, true))
+      member:command("reputation status")
+      assert(member.messages[#member.messages]:find("1 / 1", 1, true))
+      assert(not w.sync:IsEnabled() and not mc.synced and not next(mc.operations))
+      receive("end", "hash", M.Hash(member.ns.Codec.Pack(record)))
+      t.equal(w.updateCheck.state, "succeeded", "completed on the same check")
+      assert(w.sync:IsEnabled() and mc.synced and M.Count(mc.operations) == 1)
+      member:assertHealthy(); owner:assertHealthy()
+    end)
+
     t.test(addon .. " " .. build .. ": no reply, errors and participation changes release the control", function()
       local s = new("Member", addon, build)
       local W, c = F.W(s), F.community(s)
@@ -59,4 +88,28 @@ for _, addon in ipairs({ "Highground" }) do
     end)
   end
 end
+t.test("large translated controls fit and keep the active check across a language change", function()
+  local s = new("Member", "Highground", 16001)
+  local W, c = F.W(s), F.community(s)
+  s.ns.Core.SetFontScale(1.5)
+  s.env.UIParent:SetSize(1280, 720)
+  local w = open(s, c)
+  local function check()
+    for _, button in ipairs({ w.disable, w.openReports, w.sync, w.native }) do
+      assert(button.label:GetUnboundedStringWidth() + 10 <= button:GetWidth(), button:GetText())
+    end
+  end
+  assert(s.ns.Localization.SetPreference("deDE"))
+  check()
+  F.click(s, w.sync)
+  local a = assert(w.updateCheck.current)
+  W.ReceiveSnapshot(c, { transfer = "sample.2", request = a.request.id, kind = "begin", count = 100 }, "Owner-Realm")
+  assert(s.ns.Localization.SetPreference("ruRU"))
+  local L = s.ns.Locale
+  check()
+  t.equal(w.updateCheck.current, a)
+  t.equal(w.native:GetText(), L:Get("reputation.overview.open_in_wow.e2fe00"))
+  t.equal(w.updateStatus:GetText(), L:Format("reputation.overview.progress", { received = 0, total = 100 }))
+  s:assertHealthy()
+end)
 t.finish("Reputation update feedback: " .. t.tests .. " scenarios")

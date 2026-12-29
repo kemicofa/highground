@@ -37,6 +37,10 @@ Forever keeps first name and surname together and separates data by realmset. Ty
 
 ## Sharing and storage
 
+In **Overview**, select **Check for updates** to check the selected guild or community. Use **Request reputation updates** in **Reputation → Commands** or **Help and commands** to check all participating groups. The equivalent command is `/hg reputation sync`. You can also use **Show sharing status** or `/hg reputation status` for the selected group.
+
+During a transfer the count shows records received and expected. Highground checks the entire update before applying decisions. Large histories can take more than 30 seconds. The check stays open while new records or parts of a large record arrive. If progress stops, Highground asks for missing records. The last verified decisions stay in effect. Wait for an online moderator and try again if a check fails.
+
 Guild addon users announce their presence, and officers announce whether Reputation is enabled. Members send one entry announcement; officers refresh availability occasionally and share one reply when several members arrive together. Reports and moderation data still travel through private addon whispers.
 
 Communities and older guild addons use small discovery whispers to native moderators. Unanswered checks back off for several minutes; **Check for updates** or `/hg reputation sync` checks sooner. Discovery keeps a bounded set of moderator identity hints and rechecks native permissions and presence before use. There is no custom community channel, replacement membership database or ownership-transfer protocol. Small discovery checks work before enablement; reports wait for a currently authorized receiver whose addon has confirmed readiness. Game restrictions or an unanswered check never count as delivery, and the simulator does not replace testing on live clients.

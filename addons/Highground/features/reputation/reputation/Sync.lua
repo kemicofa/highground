@@ -42,7 +42,7 @@ function W.RequestPeer(c, peer, force)
   if old and old.state ~= "failed" and now - old.at < (force and 5 or 90) then return old end
   local request = W.NewID()
   local packet = { kind = "query", community = c.id, request = request,
-    heads = c.synced and W.Heads(c) or {}, reportDigest = c.synced and W.CanModerate(c) and W.Digest(c) or nil }
+    heads = c.synced and W.QueryHeads(c) or {}, reportDigest = c.synced and W.CanModerate(c) and W.Digest(c) or nil }
   if W.Enqueue(packet, peer, true, "query:" .. c.id) then
     W.requests[key] = { id = request, at = now, state = "requested" }
     return W.requests[key]
@@ -51,7 +51,7 @@ end
 function W.RequestSync(c, force)
   if not W.Joined(c) then return end
   local incoming = W.inbound[c.id]
-  if incoming and GetTime() - incoming.at < 120 then return W.requests[c.id .. ":" .. incoming.sender] end
+  if incoming and GetTime() - W.SnapshotActivity(incoming) < 120 then return W.requests[c.id .. ":" .. incoming.sender] end
   local names, unknown = {}, {}
   for _, member in ipairs(W.Moderators(c.id)) do
     if W.Reachable(member) and member.name ~= W.Me() and O.ModeratorRole(member.role) then
@@ -181,7 +181,7 @@ function W.Tick()
     W.reportSends:Prune()
   end
   for id, incoming in pairs(W.inbound) do
-    if now - incoming.at > 120 then W.inbound[id] = nil
+    if now - W.SnapshotActivity(incoming) > 120 then W.inbound[id] = nil
     else
       local c = W.Get(id)
       if c then W.RequestMissing(c, incoming, now) end

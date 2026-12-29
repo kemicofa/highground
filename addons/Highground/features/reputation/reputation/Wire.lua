@@ -235,11 +235,11 @@ function W.ReceiveWire(text, channel, sender)
     item = { at = now, count = count, parts = {}, received = 0, sender = sender }; W.incoming[key] = item
   end
   if count ~= item.count then return end
-  item.at = now
-  -- A large snapshot record takes many chunks; they keep its session alive.
-  for _, session in pairs(W.inbound) do if session.sender == sender then session.at = now end end
-  if item.parts[part] and item.parts[part] ~= chunk then W.incoming[key] = nil; return end
-  if not item.parts[part] then item.parts[part], item.received = chunk, item.received + 1 end
+  if item.parts[part] then
+    if item.parts[part] ~= chunk then W.incoming[key] = nil end
+    return
+  end
+  item.at, item.parts[part], item.received = now, chunk, item.received + 1
   if item.received ~= count then return end
   W.incoming[key] = nil
   local packet = ns.Codec.Unpack(table.concat(item.parts))

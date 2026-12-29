@@ -185,7 +185,9 @@ for _, build in ipairs({ 40402, 120100, 16001 }) do
     local _, R, U = start(s)
     assert(U.window ~= live and U.router ~= router and not U.window.savedKey)
     action(C, U.window.rows[1].action, "participation"); resume(s, C, U)
-    click(U.window.tabs.overview); click(U.window.sync); click(U.window.native)
+    click(U.window.tabs.overview); click(U.window.sync)
+    assert(U.window.updateStatus:GetText():find("1 / 3", 1, true))
+    click(U.window.native)
     click(U.window.tabs.members); assert(U.window.rows[1]:IsVisible())
     U.window.search:SetText("Officer"); click(U.window.rows[1].action)
     click(U.window.tabs.history); click(U.window.tabs.settings)
@@ -196,6 +198,7 @@ for _, build in ipairs({ 40402, 120100, 16001 }) do
     t.equal(W.UI.router, router, "live router is never replaced")
     t.equal(W.UI.mode, "organizations", "live tab stays unchanged")
     C.Stop(); C.Native.Stop()
+    assert(not R.provider.inbound, "guide stop clears sample progress")
     unchanged(s, core, network, sent, chat)
   end)
 end

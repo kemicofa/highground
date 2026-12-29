@@ -26,8 +26,7 @@ if game and not game.arenaSize then
   end
   M.absent.arena = true
 end
-local api = C_AddOns or {}
-local metadata = api.GetAddOnMetadata or GetAddOnMetadata
+local Api = ns.Api
 -- Installed folders change after a client restart. Include disabled copies,
 -- but never infer duplicates from similar names (data/modules are required).
 local standalones
@@ -35,42 +34,33 @@ function M.StandaloneAddons()
   if standalones then return standalones end
   standalones = {}
   for _, def in ipairs(M.list) do
-    local exists = api.DoesAddOnExist and api.DoesAddOnExist(def.standalone)
-      or not api.DoesAddOnExist and metadata and metadata(def.standalone, "Title")
-    if exists then standalones[#standalones + 1] = def end
+    if Api.AddOnExists(def.standalone) then standalones[#standalones + 1] = def end
   end
   return standalones
 end
 
-local function Character()
-  if api.GetAddOnEnableState and UnitGUID and UnitGUID("player") then return UnitGUID("player") end
-  return UnitName and UnitName("player")
-end
-
 function M.Installed(key)
   local def = M.byKey[key]
-  if not def then return false end
-  if api.DoesAddOnExist then return api.DoesAddOnExist(def.addon) end
-  return metadata and metadata(def.addon, "X-Highground-Module") == key or false
+  return def and Api.AddOnExists(def.addon, key) or false
 end
 
 function M.Selected(key)
   if not M.Installed(key) then return nil end
-  local character = Character()
-  if not character then return nil end
-  if api.GetAddOnEnableState then return api.GetAddOnEnableState(M.byKey[key].addon, character) > 0 end
-  if GetAddOnEnableState then return GetAddOnEnableState(character, M.byKey[key].addon) > 0 end
+  local state, character = Api.AddOnEnableState(M.byKey[key].addon)
+  if state == nil then return nil, nil, true end
+  return state == 2, character, true
 end
 
--- Existing source installations without the new folders retain their setup.
--- A partial bundle, however, treats a missing module as unavailable.
+-- Existing source installations without the new folders retain their
+-- setup. Missing or unreadable switches in a bundle never start a feature.
 local installed = false
-for _, def in ipairs(M.list) do M.byKey[def.key] = def end
-for _, def in ipairs(M.list) do if M.Installed(def.key) then installed = true end end
 for _, def in ipairs(M.list) do
-  local selected = M.Selected(def.key)
-  def.active = selected == true or (selected == nil and not installed)
+  M.byKey[def.key] = def
+  local selected, _, present = M.Selected(def.key)
+  def.active = selected == true
+  installed = installed or present
 end
+if not installed then for _, def in ipairs(M.list) do def.active = true end end
 
 function M.Active(key)
   if key == nil then return true end
@@ -100,22 +90,54 @@ function M.Pending(key)
   return false
 end
 
+-- One selection read per module for the whole layout. All checkboxes,
+-- status labels and the reload prompt describe the same client response.
+function M.Selections()
+  local choices, pending = {}, false
+  for _, def in ipairs(M.list) do
+    local selected, character, present = M.Selected(def.key)
+    local changed = selected ~= nil and selected ~= def.active
+    local writable = selected ~= nil and Api.AddOnControl(not selected, character) ~= nil
+    pending = pending or changed
+    choices[def.key] = { selected = selected, present = present, writable = writable, pending = changed }
+  end
+  return choices, pending
+end
+
+function M.Status(choice, missing)
+  if not choice.present then return ns.Locale:Get(missing) end
+  if choice.pending then
+    return choice.selected and ns.Locale:Get("highground.modules.off_now_enables_after_reload.e91b79")
+      or ns.Locale:Get("highground.modules.on_now_disables_after_reload.fcfe7b")
+  end
+  if not choice.writable then return ns.Locale:Get("highground.modules.addon_controls_are_unavailable_on_this_client.ac77f7") end
+  return choice.selected and ns.Locale:Get("highground.modules.enabled_for_this_character.7bdd27")
+    or ns.Locale:Get("highground.modules.disabled_for_this_character.f001b0")
+end
+
+local function Failure(key) return false, ns.Locale:Get(key), key end
+
 function M.SetEnabled(key, enabled)
-  if not M.Installed(key) then return false, ns.Locale:Get("highground.modules.install_the_complete_highground_bundle_and_restart.c03f49") end
-  if InCombatLockdown and InCombatLockdown() then return false, ns.Locale:Get("highground.modules.change_addons_after_combat.77ccf7") end
-  local character = Character()
-  local change = enabled and (api.EnableAddOn or EnableAddOn) or (api.DisableAddOn or DisableAddOn)
-  if not character or not change then return false, ns.Locale:Get("highground.modules.addon_controls_are_unavailable_on_this_client.ac77f7") end
-  change(M.byKey[key].addon, character)
-  local save = api.SaveAddOns or SaveAddOns
-  if save then save() end
-  if M.Selected(key) ~= not not enabled then return false, ns.Locale:Get("highground.modules.wow_could_not_change_this_addon.977398") end
+  if InCombatLockdown and InCombatLockdown() then return Failure("highground.modules.change_addons_after_combat.77ccf7") end
+  local selected, character, present = M.Selected(key)
+  if not present then return Failure("highground.modules.install_the_complete_highground_bundle_and_restart.c03f49") end
+  if selected == nil or type(enabled) ~= "boolean" then return Failure("highground.modules.addon_controls_are_unavailable_on_this_client.ac77f7") end
+  if selected == enabled then return true end
+  local change, who = Api.AddOnControl(enabled, character)
+  if not (change and who) then return Failure("highground.modules.addon_controls_are_unavailable_on_this_client.ac77f7") end
+  local ok = Api.AddOnAction(change, M.byKey[key].addon, who)
+  local after, current = M.Selected(key)
+  if not ok or current ~= character or after ~= enabled then
+    return Failure("highground.modules.wow_could_not_change_this_addon.977398")
+  end
+  local save = Api.Fn("C_AddOns", "SaveAddOns")
+  if save and not Api.AddOnAction(save) then return Failure("modules.save_failed") end
   return true
 end
 
 function M.Reload()
-  if InCombatLockdown and InCombatLockdown() then return false, ns.Locale:Get("highground.modules.reload_after_combat.470c90") end
+  if InCombatLockdown and InCombatLockdown() then return Failure("highground.modules.reload_after_combat.470c90") end
   local reload = ReloadUI or (C_UI and C_UI.Reload)
-  if reload then reload(); return true end
-  return false, ns.Locale:Get("highground.modules.use_reload_to_apply_addon_changes.36dcca")
+  if Api.AddOnAction(reload) then return true end
+  return Failure("highground.modules.use_reload_to_apply_addon_changes.36dcca")
 end

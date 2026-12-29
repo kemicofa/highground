@@ -145,7 +145,7 @@ Other shared services worth knowing before adding a feature:
 
 | Namespace | Source | Use |
 | --- | --- | --- |
-| `ns.Modules` | `core/Modules.lua` | Module switch snapshot taken at load: `Installed`, `Selected`, `Active(key)`, `Require(key)` (opens the module's page instead of running a disabled module's command), `SetEnabled`, `Reload`. Changes apply after reload. A game without arenas (WoW Forever) drops Arena from `list` and `byKey` and marks it in `absent`; `ns.OptionAvailable` then hides its settings. |
+| `ns.Modules` | `core/Modules.lua` | `Active(key)` reflects the initial switch snapshot until reload. `Require(key)` opens a disabled module's overview. Each layout takes one `Selections()` snapshot for the switches, status and reload prompt. `SetEnabled` requires an identified character and a readable selection, then checks the result before saving. `Reload` is explicit. On WoW Forever, Arena is absent from `list` and `byKey` and `ns.OptionAvailable` hides its settings. |
 | `ns.PreviewTests` | `commands/Previews.lua` | The preview catalog shared by `/hg test` and **Help and commands**: `StartAll`, `StopAll`, `Active`, `CanStart` |
 | `Options` | `options/Controls.lua`, `options/Register.lua` | Settings building blocks (`Get`, `Set`, `Wire`, `Toggle`, `Stepper`, `Section`, `Row`, `RefreshPage`) and page registration by key in `ns.OptionsConfig.pages` (`Register`, `Open`, `OpenPage`) |
 | `ns.PanelControls` | [libs/ui/PanelControls.lua](../../../libs/HighgroundKit/ui/PanelControls.lua) | Lock/unlock, cogwheel menus and panel opacity for HUD windows (`Locked`, `Toggle`, `Refresh`); `Core.SetPanelsLocked` |

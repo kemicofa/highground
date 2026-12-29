@@ -174,9 +174,9 @@ end
 -- A reload started from the hub reopens it on the same page.
 function Hub.Reload()
   if Core.db and Hub.win and Hub.win:IsShown() then Core.db.hubReopen = Hub.current end
-  local ok, problem = ns.Modules.Reload()
+  local ok, problem, key = ns.Modules.Reload()
   if not ok and Core.db then Core.db.hubReopen = nil end
-  return ok, problem
+  return ok, problem, key
 end
 
 ns.Util.Events({ PLAYER_LOGIN = function()

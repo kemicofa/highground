@@ -35,8 +35,6 @@ LEGACY = "older-client branch after the modern API"
 
 # path -> (moved globals read there, reason)
 ALLOWED = {
-    "addons/Highground/core/Modules.lua": (
-        {"DisableAddOn", "EnableAddOn", "GetAddOnEnableState", "GetAddOnMetadata", "SaveAddOns"}, LEGACY),
     "addons/Highground/options/Register.lua": (
         {"InterfaceOptionsFrame_OpenToCategory", "InterfaceOptions_AddCategory"}, LEGACY),
     "libs/HighgroundKit/config/Client.lua": (

@@ -79,8 +79,8 @@ local function GuideCard(w, step)
   card.refusal:SetJustifyH("CENTER"); card.refusal:Hide()
   if module then
     card.addon = ns.Localization.BindWidget(Kit.Toggle(card, ns.Locale:Get("highground.tourview.enable_addon.8a375e"), { onChange = function(_, on)
-      local ok, problem = module.SetEnabled(step.module, on)
-      w.problem = not ok and problem or nil
+      local _, _, problem = module.SetEnabled(step.module, on)
+      w.problem = problem
       w:Refresh()
     end }), { label = "highground.tourview.enable_addon.8a375e" })
     GuideTooltip(card.addon, step, nil, "highground.tourview.runs_this_addon_for_this_character_after.701791")
@@ -92,6 +92,7 @@ local function GuideCard(w, step)
       O.Coach.SetFeature(step.feature, on)
       w:Refresh()
     end })
+    ns.Localization.Bind(card.enable.label, module and "highground.tourview.show_panel.f464c2" or "highground.coach.enable_in_game.2b3569")
     GuideTooltip(card.enable, step, nil, "highground.tourview.saves_your_preference_for_normal_play_immediately.ff2f74")
   end
   function card:MeasureActions()
@@ -106,7 +107,7 @@ local function GuideCard(w, step)
     end
     return self.start:GetWidth() + (self.visit and self.visit:GetWidth() + 8 or 0)
   end
-  function card:Layout(width)
+  function card:Layout(width, choices)
     self:SetWidth(width)
     local y = 12
     if self.logo then
@@ -155,16 +156,14 @@ local function GuideCard(w, step)
       y = y + Measure(self.refusal, width - 28) + 6
     end
     if self.addon then
-      local selected = module.Selected(step.module)
-      self.addon:SetChecked(selected == true, true)
-      self.addon:SetEnabled(module.Installed(step.module) and not InCombatLockdown())
+      local choice = choices[step.module]
+      self.addon:SetChecked(choice.selected == true, true)
+      self.addon:SetEnabled(choice.writable and not InCombatLockdown())
       self.addon:ClearAllPoints(); self.addon:SetPoint("TOP", 0, -y)
       self.addon:SetSize(math.min(width - 28, self.addon.label:GetStringWidth() + 30),
         math.max(26, self.addon.label:GetStringHeight() + 8))
       y = y + self.addon:GetHeight() + 6
-      self.addonStatus:SetText(selected == nil and ns.Locale:Get("highground.tourview.install_the_full_bundle_and_restart_wow.41e2ff")
-        or module.Pending(step.module) and (selected and ns.Locale:Get("highground.modules.off_now_enables_after_reload.e91b79") or ns.Locale:Get("highground.modules.on_now_disables_after_reload.fcfe7b"))
-        or moduleOff and ns.Locale:Get("highground.modules.disabled_for_this_character.f001b0") or ns.Locale:Get("highground.modules.enabled_for_this_character.7bdd27"))
+      self.addonStatus:SetText(module.Status(choice, "highground.tourview.install_the_full_bundle_and_restart_wow.41e2ff"))
       self.addonStatus:ClearAllPoints(); self.addonStatus:SetPoint("TOP", 0, -y)
       y = y + Measure(self.addonStatus, width - 28) + 6
     end
@@ -205,8 +204,8 @@ function O.Build()
   w.status = Text(w, "body", "textMuted")
   w.later = ns.Localization.BindWidget(Kit.Button(w, ns.Locale:Get("highground.home.back_to_game.ff6a1c"), 150, 30, { onClick = O.Dismiss }), { [0] = "highground.home.back_to_game.ff6a1c" })
   w.reload = ns.Localization.BindWidget(Kit.Button(w, ns.Locale:Get("highground.modules.reload_to_apply.1f4e74"), 170, 30, { tone = "accent", onClick = function()
-    local ok, problem = ns.Hub.Reload()
-    w.problem = not ok and problem or nil
+    local _, _, problem = ns.Hub.Reload()
+    w.problem = problem
     w:Refresh()
   end }), { [0] = "highground.modules.reload_to_apply.1f4e74" })
 
@@ -214,14 +213,15 @@ function O.Build()
     if self.layingOut then return end
     self.layingOut = true
     local group = O.PathGroup()
-    local pending = ns.Modules and ns.Modules.Pending()
+    local choices, pending
+    if ns.Modules then choices, pending = ns.Modules.Selections() end
     if self:GetParent() == UIParent then
       self:SetSize(math.min(860, UIParent:GetWidth() - 48), math.min(group and 530 or 780, UIParent:GetHeight() - 48))
     end
     self:SetTitle(group and O.Text(group, "pathTitle") or ns.Locale:Get("highground.tourview.addons.7ef91f"))
     self:SetSub(group and O.Text(group, "pathHint") or ns.Locale:Get("highground.tourview.visit_enable_or_explore_an_addon.3b715b"))
     self.header:SetStage(group and Kit.STAGES[group.module])
-    Kit.StatusText(self.status, self.problem or self.finished or (pending and ns.Locale:Get("highground.tourview.addon_changes_apply_after_reload_your_settings.816060")
+    Kit.StatusText(self.status, self.problem and ns.Locale:Get(self.problem) or self.finished or (pending and ns.Locale:Get("highground.tourview.addon_changes_apply_after_reload_your_settings.816060")
       or group and ns.Locale:Get("highground.tourview.each_path_saves_its_own_place.97ac31") or ns.Locale:Get("highground.tourview.each_guide_saves_its_own_place.505697")),
       self.finished and not self.problem and "success" or nil)
     self.later:ClearAllPoints(); self.later:SetPoint("BOTTOMRIGHT", -24, 18)
@@ -269,7 +269,7 @@ function O.Build()
       local rowHeight = 0
       for i, step in ipairs(guides) do
         local card, col = self.cards[step.key], (i - 1) % columns
-        card:Show(); card:Layout(cell)
+        card:Show(); card:Layout(cell, choices)
         card:ClearAllPoints(); card:SetPoint("TOPLEFT", col * (cell + 12), -y)
         rowHeight = math.max(rowHeight, card:GetHeight())
         if col == columns - 1 or i == #guides then

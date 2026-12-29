@@ -208,6 +208,8 @@ Unit fields include `yards`, `health`, `maxHealth`, `mana`, `maxMana`, `dead`, `
 
 Every event and clock step checks errors captured by the addon, including guarded core stages, map drawing, health rendering, focus markers and timer drivers. The frame fixture records widgets and rejects protected visibility, layout, scale and attribute changes during combat. Missing widget queries fail rather than returning fabricated answers. Presentation-only setters are inert.
 
+Each simulator tracks one explicitly focused edit box. `SetFocus()` transfers input from the previous box, `HasFocus()` checks ownership, and `ClearFocus()` only fires on a transition. A hidden box cannot take focus. Hiding or moving its parent out of view releases focus. The fixture leaves automatic focus and mouse hit-testing to the client. Exercise these paths from the addon folder with `luajit tests/wowsim_test.lua` and `luajit tests/ui_timeouts_test.lua`.
+
 ## Data provenance
 
 Arena display calls follow Blizzard's generated [unit API](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_APIDocumentationGenerated/UnitDocumentation.lua), [aura API](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_APIDocumentationGenerated/UnitAuraDocumentation.lua), and [status bar API](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_APIDocumentationGenerated/SimpleStatusBarAPIDocumentation.lua). Cata diminishing-return categories and the conservative 20-second reset bound were checked against [DRList's maintained Cata data](https://github.com/wardz/DRList-1.0/tree/master/DRList-1.0). Interrupts use observed casts and base cooldowns, without assuming talent or reset state.

@@ -22,6 +22,27 @@ return function(sim, env)
     if callback then callback(frame, ...) end
     for i = 1, count do hooks[i](frame, ...) end
   end
+  -- One edit box receives keyboard input per simulator. Release it before
+  -- callbacks so a handler may safely clear focus or choose a new field.
+  local focused
+  local function hasFocus(box) return focused == box end
+  local function clearFocus(box)
+    if focused ~= box then return end
+    focused = nil
+    fire(box, "OnEditFocusLost")
+  end
+  local function setFocus(box)
+    if focused == box or not box:IsVisible() then return end
+    if focused then
+      clearFocus(focused)
+      if focused or not box:IsVisible() then return end
+    end
+    focused = box
+    fire(box, "OnEditFocusGained")
+  end
+  local function clearHiddenFocus()
+    if focused and not focused:IsVisible() then clearFocus(focused) end
+  end
   local meta = { __index = methods } -- one per simulator, shared by its frames
   -- As in the game, backdrop methods exist only on frames made with
   -- BackdropTemplate. Elsewhere false stands in for nil: a check skips it
@@ -39,7 +60,9 @@ return function(sim, env)
     if not (template and template:find("BackdropTemplate", 1, true)) and kind ~= "GameTooltip" then
       for _, method in ipairs(BACKDROP) do frame[method] = false end
     end
-    if frame.kind == "Button" or frame.kind == "CheckButton" then
+    if frame.kind == "EditBox" then
+      frame.HasFocus, frame.ClearFocus, frame.SetFocus = hasFocus, clearFocus, setFocus
+    elseif frame.kind == "Button" or frame.kind == "CheckButton" then
       frame.IsEnabled = function(self) return self.enabled ~= false end
       frame.SetEnabled = function(self, on) self.enabled = not not on end
     end
@@ -112,7 +135,10 @@ return function(sim, env)
   end
   methods.Hide = function(f)
     mutable(f, "Hide"); local changed = f.shown; f.shown = false
-    if changed then fire(f, "OnHide") end
+    if changed then
+      clearHiddenFocus()
+      fire(f, "OnHide")
+    end
   end
   methods.SetShown = function(f, on) if on then f:Show() else f:Hide() end end
   methods.IsShown = function(f) return f.shown end
@@ -172,8 +198,6 @@ return function(sim, env)
     for line in ((f.text or "") .. "\n"):gmatch("(.-)\n") do lines = lines + math.max(1, math.ceil(#line / 80)) end
     return lines * 12
   end
-  methods.ClearFocus = function(f) fire(f, "OnEditFocusLost") end
-  methods.SetFocus = function(f) fire(f, "OnEditFocusGained") end
   methods.SetCursorPosition = function(f, pos) f.cursor = pos end
   methods.GetCursorPosition = function(f) return f.cursor or #(f.text or "") end
   methods.SetChecked = function(f, on) f.checked = not not on end
@@ -246,6 +270,7 @@ return function(sim, env)
     end
     f.parent = parent
     if parent then parent.children[#parent.children + 1] = f end
+    clearHiddenFocus()
   end
   methods.GetNumPoints = function(f) return #f.points end
   methods.SetFrameStrata = function(f, strata) f.strata = strata end

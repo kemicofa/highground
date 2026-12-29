@@ -83,6 +83,7 @@ end
 
 local function ID(b, from) return table.concat({ b.name, b.by or "", b.at or 0, from or "", b.state == "personal" and "personal" or B.Organizations.Key(b) or b.organization or "" }, ";") end
 function L.Record(b, from, killedAt, evidence, cause)
+  if not B.Kills.Reportable(evidence or "manual report", cause) then return nil end
   killedAt = killedAt or B.Public.Now()
   if killedAt >= B.Pot.Expires(b) then return nil end
   if b.publicID then

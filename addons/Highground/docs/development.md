@@ -163,7 +163,7 @@ Other shared services worth knowing before adding a feature:
 | Organizations | `Organizations.lua`, `Sync.lua`, `OrganizationSync.lua` | Per-organization data over the [organization service](../../../docs/organizations.md); guild (`HighgroundB`) and community sync |
 | Shared board | `Public*.lua` | Shared contributions in `HighgroundBountyData`, wire schemas, transport and channel discovery, claims |
 | Pots | `Pot*.lua` | A pot is a view over live offers for one target, never another payable reward; contributions adopt the original's terms |
-| Claims and kills | `Ledger.lua`, `Kills.lua`, `Proof.lua`, `Terms.lua` | Claim reports (never proof of a kill or payment), kill evidence and proof posters, hunt terms |
+| Claims and kills | `Ledger.lua`, `Kills.lua`, `Proof.lua`, `Terms.lua` | Claim reports and proof posters, hunt terms. An observed death can be recorded locally. `Kills.Reportable` excludes it from local and incoming claims. A report never proves a kill or payment. |
 | Gold | `Gold.lua`, `Funding.lua`, `GoldView.lua`, `GoldTooltip.lua`, `Currency.lua` | Account gold per realm or ruleset, reserved obligations and whole-gold inputs with amount presets |
 | Suggestions | `Suggestions.lua`, `SuggestionSync.lua`, `SuggestionView.lua` | Death-report suggestions and their guild messages |
 | Sharing | `Share.lua`, `Import.lua`, `Exchange*.lua` | Chat links, export codes and Discord posts, reviewed imports |

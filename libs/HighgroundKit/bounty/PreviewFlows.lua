@@ -156,7 +156,8 @@ function Demo.ProofItem()
   local causeIndex = state.causeIndex or (ns.GAME == "cata" and 1 or 3)
   return { bounty = Demo.bounty, at = P.Now(), preview = true, global = true,
     zone = ns.Locale:Get("shared.preview.tarren_mill.f2b545"), ruleset = B.Scope.Ruleset(), cause = causes[causeIndex] or nil,
-    evidence = ns.Caps.combatLog and "observed killing blow" or "honor credit",
+    evidence = causeIndex == 2 and "observed death" or ns.Caps.combatLog and "observed killing blow" or "honor credit",
+    reportText = causeIndex == 2 and ns.Locale:Get("shared.kills.no_report_sent_the_game_did_not.d1e446") or nil,
     screenshot = state.capture == "saved", captureState = state.capture,
     captureText = captureText or ({ pending = ns.Locale:Get("shared.previewflows.sample_screenshot_awaiting_confirmation_no_file_taken.b9d0ab"),
       saved = ns.Locale:Get("shared.previewflows.sample_screenshot_success_checkmark_no_file_taken.ac9876"),
@@ -201,6 +202,7 @@ end
 function Demo.AnotherKill()
   local state = Demo.Ensure()
   if state.kills >= B.Terms.Count(Demo.bounty) then Demo.Notice(ns.Locale:Get("shared.previewflows.the_sample_kill_goal_is_reached_review.7010fd")); return end
+  if state.causeIndex == 2 then state.causeIndex = nil end
   state.kills = state.kills + 1
   local claim = P.Copy(Demo.claims[1])
   claim.id, claim.killedAt, claim.claimedAt = "preview-repeat-" .. state.kills, P.Now() + state.kills, P.Now() + state.kills
@@ -238,6 +240,7 @@ function Demo.Actions(key)
         Demo.Notice(ns.Locale:Format("shared.previewflows.sample_sharing_audience_demo_state_audience_open.a8841c", { Demo_state_audience = Demo.state.audience }))
       end } },
     kill = { { ns.Locale:Get("shared.previewflows.another_kill.88fccc"), Demo.AnotherKill }, { ns.Locale:Get("shared.previewflows.approve_sample_kill.d94299"), function()
+        if Demo.state.causeIndex == 2 then Demo.state.causeIndex = nil end
         Demo.state.approved = math.min(Demo.state.kills, (Demo.state.approved or 0) + 1)
         Demo.Capture(Demo.state.capture); Demo.Notice(Demo.Progress(Demo.bounty))
       end }, { ns.Locale:Get("shared.previewflows.screenshot_success.6dafe3"), function() Demo.Capture("saved") end }, { ns.Locale:Get("shared.previewflows.screenshot_failure.a8c0fb"), function() Demo.Capture("failed") end },

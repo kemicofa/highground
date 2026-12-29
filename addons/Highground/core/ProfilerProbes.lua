@@ -274,12 +274,15 @@ local function Shown(kind, rows)
 end
 
 local function Stage(s, stage, ms)
-  local label = type(stage) == "string" and stage:sub(1, 80) or "unknown"
+  local label = type(stage) == "string" and ns.Text.ClipBytes(stage, 80) or "unknown"
   local row = s.stages[label]
   if not row then
     if s.stageKeys >= P.MAX_STAGES then label = "other" end
     row = s.stages[label] or { calls = 0, ms = 0, maxMS = 0 }
-    if not s.stages[label] then s.stages[label], s.stageKeys = row, s.stageKeys + 1 end
+    if not s.stages[label] then
+      s.stages[label] = row
+      if label ~= "other" then s.stageKeys = s.stageKeys + 1 end
+    end
   end
   row.calls, row.ms, row.maxMS = row.calls + 1, row.ms + ms, math.max(row.maxMS, ms)
 end
@@ -342,7 +345,7 @@ local function InstallHooks()
     return function(stage, err, ...)
       local s = P.Session()
       if s and #s.errors < P.MAX_ERRORS then
-        s.errors[#s.errors + 1] = string.format("%s %s: %s", Num(GetTime() - s.t0), tostring(stage), P.Clean(err))
+        s.errors[#s.errors + 1] = string.format("%s %s: %s", Num(GetTime() - s.t0), ns.Text.ClipBytes(P.Clean(stage), 80), P.Clean(err))
       end
       return original(stage, err, ...)
     end

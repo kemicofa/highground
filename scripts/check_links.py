@@ -1,8 +1,8 @@
 """Check relative links and anchors in the repository's Markdown files.
 
-External URLs are not fetched. A relative link must name an existing file or
-directory without passing through a symlink (GitHub cannot follow them), and a
-Markdown anchor must match a heading or an explicit HTML id/name.
+External URLs are not fetched. Sources and relative links must stay inside the
+repository and avoid symlinks. A Markdown anchor must match a heading or an
+explicit HTML id/name. Missing or unreadable Markdown sources are reported.
 
     python3 scripts/check_links.py              # every tracked Markdown file
     python3 scripts/check_links.py README.md docs
@@ -26,7 +26,8 @@ HEADING = re.compile(r"^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
 SETEXT = re.compile(r"^\s{0,3}(=+|-+)\s*$")
 LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s")
 INDENTED = re.compile(r"^(?: {4}|\t)")
-INLINE_CODE = re.compile(r"(`+)(.+?)\1")
+INLINE_CODE = re.compile(r"(?<![\\`])(`+)(?!`)(.+?)(?<!`)\1(?!`)")
+CODE_OR_COMMENT = re.compile(rf"{INLINE_CODE.pattern}|<!--.*?(?:-->|$)")
 EMPHASIS = re.compile(r"(?<![\w*])(\*{1,3}|_{1,3})(?=\S)(.+?)(?<=\S)\1(?![\w*])")
 INLINE_LINK = re.compile(r"!?\[(?:[^\[\]]|\[[^\[\]]*\])*\]\(\s*(<[^>]*>|[^\s()]*(?:\([^\s()]*\)[^\s()]*)*)(?:\s+[\"'(][^)]*)?\)")
 REFERENCE = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*(<[^>]*>|\S+)")
@@ -37,6 +38,8 @@ SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
 
 def slug(text: str) -> str:
     """GitHub's heading anchor: rendered text without punctuation, lowercase, spaces to hyphens."""
+    # A tag shown as inline code contributes its literal name.
+    text = INLINE_CODE.sub(lambda match: html.escape(match[0]), text)
     text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", text)
     text = re.sub(r"<[^>]+>", "", text)
     # Emphasis markers vanish when rendered; underscores inside words and code stay.
@@ -51,6 +54,27 @@ def strip_code(line: str) -> str:
     return INLINE_CODE.sub(lambda match: " " * len(match.group(0)), line)
 
 
+def strip_comments(line: str, continuing: bool) -> tuple[str, bool]:
+    """The first opener wins. A code example can contain a comment and vice versa."""
+    if continuing:
+        _, closed, line = line.partition("-->")
+        if not closed:
+            return "", True
+    if "<!--" not in line:
+        return line, False
+    pending = False
+
+    def replace(match: re.Match[str]) -> str:
+        nonlocal pending
+        if match[1]:
+            return match[0]
+        pending = not match[0][4:].endswith("-->")
+        return ""
+
+    visible = CODE_OR_COMMENT.sub(replace, line)
+    return visible, pending
+
+
 def scan(path: Path) -> tuple[list[tuple[int, str]], set[str]]:
     """Return (line, target) for each link outside code and comments, plus the file's lowercase anchors."""
     links: list[tuple[int, str]] = []
@@ -62,45 +86,43 @@ def scan(path: Path) -> tuple[list[tuple[int, str]], set[str]]:
 
     def add_heading(text: str) -> None:
         base = slug(text)
-        seen = counts.get(base, 0)
-        counts[base] = seen + 1
-        anchors.add(base if seen == 0 else f"{base}-{seen}")
+        name, suffix = base, counts.get(base, 0)
+        while name in counts:
+            suffix += 1
+            name = f"{base}-{suffix}"
+        counts[base] = suffix
+        counts[name] = 0
+        anchors.add(name)
 
-    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+    for number, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
         opened = FENCE.match(line)
         if fence:
-            if opened and opened.group(1)[0] == fence[0] and len(opened.group(1)) >= len(fence):
+            if opened and opened[1].startswith(fence) and not line[opened.end():].strip():
                 fence = None
             continue
-        if comment:
-            end = line.find("-->")
-            if end < 0:
+        if not comment:
+            if INDENTED.match(line) and line.strip() and (blank or indented) and not in_list:
+                indented, blank, previous = True, False, None
                 continue
-            line, comment = line[end + 3:], False
-        line = re.sub(r"<!--.*?-->", "", line)
-        if "<!--" in line:
-            line, comment = line[:line.index("<!--")], True
+            indented = False
+            if opened and (opened[1][0] == "~" or "`" not in line[opened.end():]):
+                fence, blank, previous = opened[1], False, None
+                continue
+        line, comment = strip_comments(line, comment)
         if not line.strip():
             blank, previous = True, None
-            continue
-        if INDENTED.match(line) and (blank or indented) and not in_list:
-            indented, blank, previous = True, False, None
-            continue
-        indented = False
-        if opened:
-            fence, blank, previous = opened.group(1), False, None
             continue
         if LIST_ITEM.match(line):
             in_list = True
         elif not line[0].isspace():
             in_list = False
-        anchors.update(name.lower() for name in HTML_ID.findall(line))
+        text = strip_code(line)
+        anchors.update(name.lower() for name in HTML_ID.findall(text))
         heading = HEADING.match(line)
         if heading:
             add_heading(heading.group(2))
         elif SETEXT.match(line) and previous is not None:
             add_heading(previous)
-        text = strip_code(line)
         reference = REFERENCE.match(text)
         if reference:
             links.append((number, reference.group(1)))
@@ -111,50 +133,79 @@ def scan(path: Path) -> tuple[list[tuple[int, str]], set[str]]:
     return links, anchors
 
 
-def symlink_in(path: Path, root: Path) -> Path | None:
-    """First symlink between root and path, or None."""
-    try:
-        parts = path.relative_to(root).parts
-    except ValueError:
-        return None
+def local_path(root: Path, path: Path, *, source: bool = False) -> Path:
+    """Check each component before opening it or reducing a later '..'."""
+    if not path.is_relative_to(root):
+        raise ValueError("leaves the repository")
     current = root
-    for part in parts:
-        current = current / part
+    for part in path.relative_to(root).parts:
+        if part == "..":
+            if current == root:
+                raise ValueError("leaves the repository")
+            current = current.parent
+            continue
+        if "\0" in part:
+            raise ValueError("contains a null byte")
+        current /= part
         if current.is_symlink():
-            return current
-    return None
+            hint = "" if source else "; link its source path"
+            raise ValueError(f"passes through symlink {current.relative_to(root).as_posix()}{hint}")
+    return current
 
 
-def markdown_files(root: Path, selected: list[str]) -> list[Path]:
+def markdown_files(root: Path, selected: list[str], problems: list[str]) -> list[Path]:
     if not selected:
         try:
             output = subprocess.check_output(
                 ["git", "-C", str(root), "ls-files", "-z", "--", "*.md"], stderr=subprocess.DEVNULL)
-            return sorted(root / name for name in output.decode().split("\0") if name)
+            selected = [os.fsdecode(name) for name in output.split(b"\0") if name]
         except (OSError, subprocess.CalledProcessError):
             selected = ["."]
+
     files: set[Path] = set()
-    for name in selected:
-        path = (root / name) if not Path(name).is_absolute() else Path(name)
+
+    def collect(name: str) -> None:
+        try:
+            path = local_path(root, root / name, source=True)
+        except ValueError as problem:
+            problems.append(f"{name}: source {problem}")
+            return
         if path.is_dir():
-            files.update(found for found in path.rglob("*.md")
-                         if not SKIPPED_DIRS.intersection(found.relative_to(path).parts))
-        elif path.suffix == ".md":
+            for parent, directories, names in os.walk(path):
+                directories[:] = sorted(d for d in directories if d not in SKIPPED_DIRS)
+                for filename in sorted(names):
+                    if filename.endswith(".md"):
+                        collect((Path(parent) / filename).relative_to(root).as_posix())
+        elif not path.is_file():
+            problems.append(f"{name}: missing source")
+        elif path.suffix != ".md":
+            problems.append(f"{name}: expected a Markdown source")
+        else:
             files.add(path)
+
+    for name in selected:
+        collect(name)
     return sorted(files)
 
 
 def check(root: Path, selected: list[str] | None = None) -> list[str]:
     root = root.resolve()
-    files = markdown_files(root, selected or [])
-    anchors: dict[Path, set[str]] = {}
-    links: dict[Path, list[tuple[int, str]]] = {}
-    for path in files:
-        if path.exists():
-            links[path], anchors[path] = scan(path)
-    problems = []
+    problems: list[str] = []
+    files = markdown_files(root, selected or [], problems)
+    anchors: dict[Path, set[str] | None] = {}
+
+    def read(path: Path) -> list[tuple[int, str]]:
+        try:
+            found, anchors[path] = scan(path)
+            return found
+        except (OSError, UnicodeError):
+            problems.append(f"{path.relative_to(root).as_posix()}: cannot read Markdown source")
+            anchors[path] = None
+            return []
+
+    links = {path: read(path) for path in files}
     for path, found in links.items():
-        shown = path.relative_to(root).as_posix() if path.is_relative_to(root) else str(path)
+        shown = path.relative_to(root).as_posix()
         for number, raw in found:
             target = raw[1:-1] if raw.startswith("<") else raw
             if not target or SCHEME.match(target) or target.startswith("//"):
@@ -165,20 +216,19 @@ def check(root: Path, selected: list[str] | None = None) -> list[str]:
                 destination = root / location.lstrip("/")
             else:
                 destination = path.parent / location if location else path
-            normalized = Path(os.path.normpath(destination))
+            try:
+                normalized = local_path(root, destination)
+            except ValueError as problem:
+                problems.append(f"{shown}:{number}: {target} {problem}")
+                continue
             if not normalized.exists():
                 problems.append(f"{shown}:{number}: missing {target}")
                 continue
-            link = symlink_in(normalized, root)
-            if link:
-                problems.append(f"{shown}:{number}: {target} passes through symlink "
-                                f"{link.relative_to(root).as_posix()}; link its source path")
-                continue
             if anchor and normalized.suffix == ".md" and normalized.is_file():
-                normalized = normalized.resolve()
                 if normalized not in anchors:
-                    anchors[normalized] = scan(normalized)[1]
-                if unquote(anchor).lower() not in anchors[normalized]:
+                    read(normalized)
+                headings = anchors[normalized]
+                if headings is not None and unquote(anchor).lower() not in headings:
                     problems.append(f"{shown}:{number}: no heading for #{anchor} in {target or shown}")
     return problems
 

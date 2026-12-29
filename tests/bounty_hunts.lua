@@ -264,7 +264,7 @@ return function(addon)
     local w = B.Proof.win
     t.equal(w.item.bounty.name, "First-Realm", "second kill cannot replace the waiting poster")
     s.env.UIParent:Show()
-    w.scripts.OnShow(w) -- simulate the inherited visibility change
+    s:runScript(w, "OnShow") -- simulate the inherited visibility change
     s:advance(0.3)
     t.equal(s.screenshots, 1, "first poster has rendered")
     s:event("SCREENSHOT_SUCCEEDED")

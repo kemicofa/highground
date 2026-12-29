@@ -167,8 +167,8 @@ function Win.Build()
   w.help:SetPoint("BOTTOMLEFT", 14, 42); w.help:SetPoint("RIGHT", -14, 0)
   w.help:SetHeight(32); w.help:SetJustifyH("LEFT"); w.help:SetWordWrap(true)
   if Macros.BuildPanel then Macros.BuildPanel.Create(w, LIST_TOP) end
-  w:SetScript("OnShow", function() Win.Refresh() end)
-  w:SetScript("OnSizeChanged", function() Win.Refresh() end)
+  w:HookScript("OnShow", function() Win.Refresh() end)
+  w:HookScript("OnSizeChanged", function() Win.Refresh() end)
   -- A language change relabels the window; refit labels while it is open.
   Localization.Watch(w, function() if w:IsShown() then Win.Refresh() end end)
   Win.AttachRoutes(w)

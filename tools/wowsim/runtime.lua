@@ -92,7 +92,7 @@ function Runtime:event(event, ...)
   local count = #self.frames
   for i = 1, count do
     local f = self.frames[i]
-    if f.events[event] and f.scripts.OnEvent then f.scripts.OnEvent(f, event, ...) end
+    if f.events[event] then self:runScript(f, "OnEvent", event, ...) end
   end
   self:assertHealthy()
 end
@@ -123,7 +123,7 @@ function Runtime:advance(seconds)
       if f.simOrder > count then break end -- newly created frames wait for the next step
       if f.simOrder > visited then
         visited = f.simOrder
-        if f.scripts.OnUpdate and f:IsVisible() then f.scripts.OnUpdate(f, delta) end
+        if (f.scripts.OnUpdate or f.hooks.OnUpdate) and f:IsVisible() then self:runScript(f, "OnUpdate", delta) end
       end
       -- A callback may insert an older frame before this cursor. Skip any
       -- already visited frames; newly subscribed later frames still run now.

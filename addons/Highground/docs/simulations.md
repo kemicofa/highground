@@ -191,6 +191,7 @@ Change scenario inputs, then drive events or time. Avoid calling internal scorin
 | `sim:join(mapID, instanceID, name)` / `sim:leave()` | Deliver world/scoreboard events and advance the drivers |
 | `sim:advance(seconds)` | Run scheduled callbacks and visible-frame updates with a virtual clock. `C_Timer` matches the game: zero delays wait for the next step, `NewTimer`/`NewTicker` handles are passed to their callbacks, tickers honour an iteration count, and handles support `Cancel`/`IsCancelled` |
 | `sim:event(name, ...)` | Dispatch an event only to registered frames |
+| `sim:runScript(frame, script, ...)` | Deliver a widget script and its hooks in order, for example a poster's inherited `OnHide`. Replacing or clearing one script with `SetScript` removes its earlier hooks. Run `luajit tests/window_hooks_test.lua` from the addon folder to check dispatch, window activation and cleanup. |
 | `sim:setCombat(boolean)` | Change combat restrictions and send the regeneration event |
 | `sim:combatLog(kind, sourceName, targetName, spellID, fields)` | Send a combat-log observation. Optional `fields`: `sourceGUID`, `sourceFlags`, `destGUID`, `destFlags`, `spellName`, `school` and `suffix` (such as `{ amount, overkill }`); `sim.combatFlags` names common unit flags |
 | `sim:command(text)` | Run the actual `/hg` command dispatcher |
@@ -208,6 +209,8 @@ Change scenario inputs, then drive events or time. Avoid calling internal scorin
 Unit fields include `yards`, `health`, `maxHealth`, `mana`, `maxMana`, `dead`, `position = { x, y }`, `buffs`, `debuffs` and Retail aura `categories`. A unit can be assigned to another token, such as `sim.units.target = enemy`, to model targeting without changing its identity.
 
 Every event and clock step checks errors captured by the addon, including guarded core stages, map drawing, health rendering, focus markers and timer drivers. The frame fixture records widgets and rejects protected visibility, layout, scale and attribute changes during combat. Missing widget queries fail rather than returning fabricated answers. Presentation-only setters are inert.
+
+Each simulator tracks one explicitly focused edit box. `SetFocus()` transfers input from the previous box, `HasFocus()` checks ownership, and `ClearFocus()` only fires on a transition. A hidden box cannot take focus. Hiding or moving its parent out of view releases focus. The fixture leaves automatic focus and mouse hit-testing to the client. Exercise these paths from the addon folder with `luajit tests/wowsim_test.lua` and `luajit tests/ui_timeouts_test.lua`.
 
 ## Data provenance
 

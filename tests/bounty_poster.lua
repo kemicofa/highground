@@ -60,7 +60,7 @@ return function(addon)
       t.equal(w.reward:GetText(), "No gold reward", "gold is optional")
       s:advance(2)
       local remaining = w.remaining
-      w.scripts.OnHide(w) -- native OnHide also fires when UIParent is hidden
+      s:runScript(w, "OnHide") -- native OnHide also fires when UIParent is hidden
       assert(w.item and w.portrait:IsShown(), "parent visibility does not dismiss the poster")
       t.equal(w.remaining, remaining, "hiding the UI preserves the remaining lifetime")
       s.mouseOver = w; s:advance(12)

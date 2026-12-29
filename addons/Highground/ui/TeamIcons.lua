@@ -100,6 +100,7 @@ function W.OpenPicker(target, anchor, others)
   local current = W.Icons()[target.key]
   Picker.Open(target.name, current and not current.auto and current.icon or nil, function(icon)
     if target.sample then
+      W.win.clear:Disarm()
       Core.MarkTeamIcon(W.sampleMarks, target.key, icon)
       W.Refresh()
     else
@@ -262,6 +263,10 @@ local function Build()
   ns.Localization.Bind(w.empty, "highground.teamicons.no_group_members_yet_join_a_group.52df22")
   w.clear = Kit.ConfirmButton(w.content, { key = "highground.teamicons.clear_all_icons.8c2748" }, {
     width = 200, confirm = { key = "highground.teamicons.click_again_to_clear.074ed4" }, timeout = 4,
+    subject = function()
+      if W.sample then return W.sampleMarks end
+      return Core.TeamIconState()
+    end,
     onConfirm = function()
       if W.sample then
         wipe(W.sampleMarks); W.Refresh()
@@ -308,6 +313,7 @@ function W.Refresh()
   w.everyone:SetEnabled(Switch("auto"))
   w.dungeons:SetChecked(Switch("dungeons"), true)
   w.dungeons:SetEnabled(Switch("auto"))
+  w.clear:IsArmed() -- retire a confirmation for an earlier assignment
   w.clear:SetEnabled(not lock and next(HandMarks()) ~= nil)
   w.list:SetItems(items)
   w.list:Render()

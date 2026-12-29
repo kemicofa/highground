@@ -229,6 +229,8 @@ handlers.PLAYER_ENTERING_WORLD = function() refresh:Cancel() end
 
 The kit has two small helpers for any frame ([libs/ui/kit/Controls.lua](../../../libs/HighgroundKit/ui/kit/Controls.lua)): `Kit.Tooltip(frame, lines[, opts])` adds a hover tooltip (a list of lines or a function returning one; the first line is the title; calling it again replaces the content), and `Kit.ClassIcon(texture, class)` shows a class icon from the game's atlas and returns whether it has one. Reusable page blocks (cards, labelled values, badges, empty states, toolbars, segmented choices, confirmations and recycled lists) are listed under the design system's [building blocks](design-system.md#building-blocks).
 
+Use `Kit.ConfirmButton` for two-click actions. Supply `subject` when the selected record can change. Return nil if there is no record. `timeout` is enforced on the second click even when the game delays a timer. `Kit.Dropdown.Attach` passes the text before and after the cursor to its provider. Return the matching word, suggestions, optional suffix and optional byte count to replace after the cursor. Only the owning field accepts the selection. See `tests/ui_timeouts_test.lua` and `tests/macro_actions_test.lua`.
+
 ## Directed messages
 
 Directed addon messages retry only while the recipient seems online: see [presence and outbox](../../../docs/networking.md#directed-messages-presence-and-outbox).

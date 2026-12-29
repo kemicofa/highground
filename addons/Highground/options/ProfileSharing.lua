@@ -9,7 +9,7 @@ P.Chat = Share
 -- it. Receipt adds it to the profile list under the sender's character name,
 -- never applies settings.
 local LINK, MAX, CHUNK, TTL = "addon:HighgroundP:", 32768, 200, 1800
-local cache, serial, nextReply = {}, 0, 0
+local cache, serial, pruning = {}, 0, false
 
 local function Name(name)
   if type(name) ~= "string" or Core.issecret(name) or #name > 96 or name:find("[%c|:%[%]%%]") then return end
@@ -28,7 +28,18 @@ function Share.Decode(payload)
 end
 
 local function Prune()
-  for id, item in pairs(cache) do if GetTime() - item.at >= TTL then cache[id] = nil end end
+  local now, earliest = GetTime()
+  for id, item in pairs(cache) do
+    local expires = item.at + TTL
+    if now >= expires then cache[id] = nil
+    elseif not earliest or expires < earliest then earliest = expires end
+  end
+  -- Refreshing an existing link can extend its lifetime. One pending wake-up
+  -- covers every export and reschedules against the earliest remaining one.
+  if earliest and not pruning then
+    pruning = true
+    C_Timer.After(earliest - now + 0.05, function() pruning = false; Prune() end)
+  end
 end
 
 -- Put a link to this character's settings for addon in the chat box.
@@ -58,8 +69,7 @@ function Share.ToChat(addon)
       or problem == "locked" and ns.Locale:Get("shared.chat.locked") or ns.Locale:Get("highground.profilesharing.chat_is_not_available.9a9d1b")
   end
   cache[id] = { text = text, at = GetTime() }
-  -- Release the export just after its link expires, not at the next share.
-  C_Timer.After(TTL + 1, Prune)
+  if not pruning then Prune() end
   return true, ns.Locale:Get("highground.profilesharing.link_added_to_chat_press_enter_to.b98ca4")
 end
 
@@ -72,63 +82,132 @@ local function Send(text, target)
   return Comms.Send(Share.PREFIX, text, "WHISPER", target)
 end
 
-function Share.Cancel() Share.receiving:Cancel() end
+local function Finish(attempt, state, message)
+  if not Share.receiving:Finish(attempt, state, message) then return false end
+  if attempt.timer then attempt.timer:Cancel(); attempt.timer = nil end
+  attempt.value.parts = nil
+  return true
+end
+
+function Share.Cancel() Finish(Share.receiving.current, "cancelled") end
 
 local function Fail(attempt, message)
-  if Share.receiving:Finish(attempt, "failed", message) then Share.Progress(message, true) end
+  if Finish(attempt, "failed", message) then Share.Progress(message, true) end
+end
+
+local function Progress(item, requested)
+  local percent = math.floor(item.received / item.count * 100)
+  -- The start and final review have their own messages. Even the largest
+  -- transfer needs at most four intermediate chat lines.
+  if not requested and percent < (item.reported or 0) + 20 then return end
+  item.reported = percent
+  Share.Progress(ns.Locale:Format("highground.profilesharing.receiving_profile_value2.bbf037",
+    { value2 = percent }))
 end
 
 function Share.OnLink(link)
   if type(link) ~= "string" or Core.issecret(link) or link:sub(1, #LINK) ~= LINK or not Core.db then return end
   local offer = Share.Decode(link:sub(#LINK + 1))
   if not offer then return end
+  local current = Share.receiving.current
+  local active = current and current.value
+  -- A second click while chunks are arriving should show progress and keep
+  -- the first parts. A stalled request can still be retried from the link.
+  if active and active.id == offer.id and active.source == offer.source and active.lastPart then
+    if GetTime() - active.lastPart < 2 then return Progress(active, true) end
+    -- Retain verified chunks if a slow sender is still working. A restarted
+    -- sender repeats them, and Receive checks that the bytes still agree.
+    offer.parts, offer.received, offer.bytes = active.parts, active.received, active.bytes
+    offer.count, offer.reported, offer.lastPart = active.count, active.reported, GetTime()
+  end
   Share.Cancel()
   Share.Review(nil, offer.source, offer.label)
   local attempt = Share.receiving:Start(offer)
   Prune()
   if offer.source == Core.CanonUnit("player") then
     if cache[offer.id] then
-      Share.receiving:Finish(attempt, "succeeded")
+      Finish(attempt, "succeeded")
       return Share.Review(cache[offer.id].text, offer.source, offer.label)
     end
     return Fail(attempt, ns.Locale:Get("highground.profilesharing.this_link_has_expired_share_the_profile.0ca2c5"))
   end
-  offer.parts, offer.received, offer.bytes = {}, 0, 0
+  if not offer.parts then offer.parts, offer.received, offer.bytes = {}, 0, 0 end
   if not Send("1:R:" .. offer.id, offer.source) then
     return Fail(attempt, Share.protocolProblem or ns.Locale:Get("highground.profilesharing.could_not_request_this_profile_try_the.a30b8c"))
   end
-  C_Timer.After(90, function()
+  local function Timeout()
+    attempt.timer = nil
+    if not Share.receiving:IsCurrent(attempt) then return end
     Fail(attempt, ns.Locale:Get("highground.profilesharing.profile_unavailable_the_sender_must_be_online.5f237f"))
-  end)
+  end
+  if C_Timer.NewTimer then attempt.timer = C_Timer.NewTimer(90, Timeout) else C_Timer.After(90, Timeout) end
+end
+
+-- A small independent allowance for status whispers lets a second reader
+-- hear "busy" even in the frame that started the active upload. Pace a
+-- raid's worth of additional replies with a single timer only on overflow.
+local answered, answers, resetAt = {}, 0, 0
+local queue, waiting = {}, {}
+local function ResetReplies()
+  for who in pairs(answered) do answered[who] = nil end
+  answers, resetAt = 0, GetTime() + 1
+end
+local function Answer(id, sender, status)
+  answered[sender], answers = id, answers + 1
+  Send("1:E:" .. id .. ":" .. status, sender)
+end
+local function DrainReplies()
+  ResetReplies()
+  while #queue > 0 and answers < 3 do
+    local sender = table.remove(queue, 1)
+    local reply = waiting[sender]
+    waiting[sender] = nil
+    if reply then Answer(reply.id, sender, reply.status) end
+  end
+  if #queue > 0 then C_Timer.After(1, DrainReplies) end
+end
+local function Reply(id, sender, status)
+  if #queue == 0 and GetTime() >= resetAt then ResetReplies() end
+  local reply = waiting[sender]
+  if reply then reply.id, reply.status = id, status; return end
+  if answered[sender] == id then return end
+  if answers < 3 then return Answer(id, sender, status) end
+  if #queue >= 40 then return end
+  queue[#queue + 1], waiting[sender] = sender, { id = id, status = status }
+  if #queue == 1 then C_Timer.After(math.max(0.05, resetAt - GetTime()), DrainReplies) end
 end
 
 local function Respond(id, sender)
   Prune()
-  if GetTime() < nextReply then return end
-  nextReply = GetTime() + 1
-  if not cache[id] then Send("1:E:" .. id .. ":expired", sender); return end
-  if Share.sending.state == "pending" then Send("1:E:" .. id .. ":busy", sender); return end
-  local item = { text = cache[id].text, part = 1, failures = 0 }
+  local current = Share.sending.current
+  if current and current.value.sender == sender and current.value.id == id then return end
+  if not cache[id] then return Reply(id, sender, "expired") end
+  if current then return Reply(id, sender, "busy") end
+  waiting[sender] = nil -- A retry won the slot before its queued busy reply.
+  local item = { text = cache[id].text, sender = sender, id = id, part = 1, failures = 0 }
   local count = math.ceil(#item.text / CHUNK)
   local attempt = Share.sending:Start(item)
   -- Below the normal addon-message budget; one transfer at a time.
   item.ticker = C_Timer.NewTicker(0.4, function()
     if not Share.sending:IsCurrent(attempt) then item.ticker:Cancel(); return end
     local chunk = item.text:sub((item.part - 1) * CHUNK + 1, item.part * CHUNK)
-    if Send(table.concat({ "1:D", id, item.part, count, chunk }, ":"), sender) then
+    local sent, result = Send(table.concat({ "1:D", id, item.part, count, chunk }, ":"), sender)
+    if sent then
       item.part, item.failures = item.part + 1, 0
-    elseif Share.protocolProblem then item.failures = 3
+    elseif Share.protocolProblem or Comms.Final(result) then item.failures = 3
     else item.failures = item.failures + 1 end
     if item.part > count or item.failures >= 3 then
       Share.sending:Finish(attempt, item.part > count and "succeeded" or "failed")
       item.ticker:Cancel()
+      item.text = nil
     end
   end)
 end
 
 function Share.Receive(text, channel, sender)
-  if channel ~= "WHISPER" or Core.issecret(text) or #text > 255 or not Name(Core.Canon(sender)) then return end
-  sender = Core.Canon(sender)
+  if Core.issecret(channel) or channel ~= "WHISPER" or type(text) ~= "string" or Core.issecret(text) or #text > 255 then return end
+  sender = Name(Core.Canon(sender))
+  if not sender then return end
   local request = text:match("^1:R:(%x+%-%x+)$")
   if request and #request <= 32 then return Respond(request, sender) end
   local attempt = Share.receiving.current
@@ -156,11 +235,11 @@ function Share.Receive(text, channel, sender)
   item.count, item.parts[part] = count, chunk
   item.received, item.bytes = item.received + 1, item.bytes + #chunk
   if item.bytes > MAX then return Fail(attempt, ns.Locale:Get("highground.profilesharing.the_shared_profile_is_too_large_ask.c029e8")) end
-  Share.Progress(ns.Locale:Format("highground.profilesharing.receiving_profile_value2.bbf037", { value2 = math.floor(item.received / count * 100) }))
+  item.lastPart = GetTime()
   if item.received == count then
-    Share.receiving:Finish(attempt, "succeeded")
-    Share.Review(table.concat(item.parts), item.source, item.label)
-  end
+    local text = table.concat(item.parts)
+    if Finish(attempt, "succeeded") then Share.Review(text, item.source, item.label) end
+  else Progress(item) end
 end
 
 Share.Filter = Chat.LinkFilter("%[HGP:([^%[%]]+)%]", function(payload)

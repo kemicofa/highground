@@ -189,6 +189,13 @@ class GitHubReleaseTests(PublishTestCase):
             publish.publish(self.addon, "owner/repo", COMMIT, self.directory)
         gh.assert_not_called()
 
+    def test_stale_release_notes_stop_publication_before_any_remote_call(self):
+        (self.directory / "RELEASE_NOTES.md").write_text("- Notes left over from an older beta.\n")
+        github = FakeGitHub()
+        with self.assertRaisesRegex(ValueError, "notes"):
+            self.run_publish(github, "test-curseforge", "test-wago")
+        self.assertEqual((github.commands(), github.writes, self.uploads), ([], [], 0))
+
     def test_short_commit_is_refused(self):
         with patch.object(publish, "gh") as gh, self.assertRaisesRegex(ValueError, "full tested commit"):
             publish.publish(self.addon, "owner/repo", "abc123", self.directory)

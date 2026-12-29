@@ -16,7 +16,6 @@ sent again without a check.
 The version is the one in the addon's TOCs; DIR defaults to dist/<Addon>.
 """
 import argparse
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -147,8 +146,9 @@ def check(addon, version, commit, directory):
     archive = directory / addon.zip_name(version)
     checksums = directory / "SHA256SUMS"
     notes = directory / "RELEASE_NOTES.md"
-    expected = f"{hashlib.sha256(archive.read_bytes()).hexdigest()}  {archive.name}\n"
-    if checksums.read_text() != expected or not notes.read_text().strip():
+    current, release_notes = build.release_info(addon)
+    if (version != current or checksums.read_text(encoding="utf-8") != build.checksum(archive)
+            or notes.read_text(encoding="utf-8") != release_notes):
         raise ValueError("Release artifacts or notes failed validation")
     build.validate_archive(addon, archive)
     return archive, checksums, notes
@@ -168,7 +168,7 @@ def publish_curseforge(addon, repository, version, commit, directory, token):
 
     def upload(before_send):
         ids = curseforge.game_version_ids(token, addon.game_versions)
-        file_id = curseforge.upload(addon.project, token, archive, notes.read_text(), name, ids,
+        file_id = curseforge.upload(addon.project, token, archive, notes.read_text(encoding="utf-8"), name, ids,
                                     release_type=addon.release_type, before_send=before_send)
         print(f"Uploaded {name} to CurseForge project {addon.project} as {addon.release_type}: file {file_id}")
 
@@ -220,7 +220,7 @@ def publish_wago(addon, repository, version, commit, directory, token):
 
     def upload(before_send):
         # The label names the type too: an alpha and a beta of one version are separate uploads.
-        wago.upload(addon.wago, token, archive, notes.read_text(), addon.label(version), addon.game_versions,
+        wago.upload(addon.wago, token, archive, notes.read_text(encoding="utf-8"), addon.label(version), addon.game_versions,
                     stability=stability, before_send=before_send)
         print(f"Uploaded {addon.title} {addon.label(version)} to Wago project {addon.wago} as {stability}")
 

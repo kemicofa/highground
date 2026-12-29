@@ -16,7 +16,7 @@
 - [Enemy appearance](enemy-appearance.md): readable presets, health bar styles, colors and sizing.
 - [Observations and timers](observations.md): map positions, shared intel, resurrection and capture countdowns.
 - [Data scopes](data-scopes.md): which data belongs to your character, faction, ruleset or account.
-- [Changelog](../CHANGELOG.md) and the [2.7–2.19 archive](changelog-2.7-2.19.md).
+- [Changelog](../CHANGELOG.md) and archives for [2.40–2.50](changelog-2.40-2.50.md), [2.20–2.39](changelog-2.20-2.39.md) and [2.7–2.19](changelog-2.7-2.19.md).
 
 ## Working on the addon
 

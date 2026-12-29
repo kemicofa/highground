@@ -132,8 +132,7 @@ function A.Build(provider)
     },
   })
   if not provider then
-    local refresh = Util.Every(2, function() if A.win:IsShown() then A.win:Refresh() end end, "world activity", "nearby")
-    refresh.Stop()
+    local refresh = Util.Ticker(2, function() if A.win:IsShown() then A.win:Refresh() end end, "world activity", "nearby")
     A.win:HookScript("OnShow", refresh.Start)
     A.win:HookScript("OnHide", refresh.Stop)
   end

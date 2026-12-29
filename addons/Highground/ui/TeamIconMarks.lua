@@ -249,8 +249,7 @@ function Core.TeamIconOn(plateUnit, frameName)
   return b ~= nil and b:IsShown()
 end
 
-ticker = ns.Util.Every(1, Check, "team icons", "battlegrounds")
-ticker.Stop()
+ticker = ns.Util.Ticker(1, Check, "team icons", "battlegrounds")
 
 -- In a match the tick follows plates; elsewhere their events do.
 ns.Util.Events({

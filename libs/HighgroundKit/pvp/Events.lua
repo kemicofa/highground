@@ -89,7 +89,7 @@ function E.Listen(handlers, stage, live, module, subevents)
   return l
 end
 
--- A U.Every ticker that runs only while live() is true. idle() runs once
+-- A U.Ticker handle that runs only while live() is true. idle() runs once
 -- when it stops, to clear what the ticker was showing. After each tick the
 -- check runs again, so state changed elsewhere without a Refresh (a preview
 -- stopped by another addon page) still stops the ticker.
@@ -100,8 +100,7 @@ function E.Every(seconds, tick, stage, live, module, idle)
     tick(elapsed)
     if t.live and not Live(t) then E.Refresh() end
   end
-  local handle = U.Every(seconds, Tick, stage, module)
-  handle.Stop()
+  local handle = U.Ticker(seconds, Tick, stage, module)
   t = { handle = handle, check = live, idle = idle, live = false, stage = stage,
     allowed = U.ModuleEnabled(module) }
   E.tickers[#E.tickers + 1] = t
@@ -156,8 +155,8 @@ end
 
 function E.Refresh()
   U.RunGuarded("pvp events", RefreshAll)
-  if poll then
-    if Context() then poll.Start() else poll.Stop() end
+  if poll and Context() ~= poll.running then
+    if poll.running then poll.Stop() else poll.Start() end
   end
 end
 
@@ -167,8 +166,7 @@ function E.Registered(event)
 end
 
 if U.ModuleEnabled({ "battlegrounds", "arena" }) then
-  poll = U.Every(1, RefreshAll, "pvp events")
-  poll.Stop()
+  poll = U.Ticker(1, RefreshAll, "pvp events")
   U.Events({
     PLAYER_ENTERING_WORLD = E.Refresh,
     ZONE_CHANGED_NEW_AREA = E.Refresh,

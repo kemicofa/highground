@@ -181,7 +181,7 @@ Arena and Nearby keep their own panel geometry in `style.scales`, `style.layouts
 
 ## Shared utilities
 
-`ns.Util` ([libs/core/Util.lua](../../../libs/HighgroundKit/core/Util.lua)) provides common helpers to the addon and feature modules. [libs/core/Events.lua](../../../libs/HighgroundKit/core/Events.lua) adds the guarded-call, error-record, event-frame and timer helpers (`Guard`, `RunGuarded`, `RecordError`, `ClearErrors`, `ModuleEnabled`, `Events`, `Every`) to the same table; every host loads it directly after `Util.lua`, and so must test fixtures that use those helpers.
+`ns.Util` ([libs/core/Util.lua](../../../libs/HighgroundKit/core/Util.lua)) provides common helpers to the addon and feature modules. [libs/core/Events.lua](../../../libs/HighgroundKit/core/Events.lua) adds the guarded-call, error-record, event-frame and timer helpers (`Guard`, `RunGuarded`, `RecordError`, `ClearErrors`, `ModuleEnabled`, `Events`, `Ticker`, `Every`) to the same table; every host loads it directly after `Util.lua`, and so must test fixtures that use those helpers.
 
 | Helper | Use |
 | --- | --- |
@@ -191,7 +191,8 @@ Arena and Nearby keep their own panel geometry in `style.scales`, `style.layouts
 | `Util.RecordError(stage, err)`, `Util.ClearErrors()` | Record a failure in `HighgroundDB.errors` (shown by `/hg err`); clear them |
 | `Util.ModuleEnabled(module)` | False for a disabled Highground module |
 | `Util.Events(handlers[, name, module])` | Event frame; each handler runs through `Util.Guard`. A handler can be `{ fn = f, unit = "player" }` for unit events. Unknown events are skipped; a disabled `module` registers nothing |
-| `Util.Every(seconds, fn[, name, module])` | Guarded native ticker; returns `:Stop()` / `:Start()`. OnUpdate fallback only for zero intervals or clients without tickers; a disabled `module` never schedules |
+| `Util.Every(seconds, fn[, name, module])` | Starts a guarded ticker immediately. Each `:Start()` begins a fresh interval. `:Stop()` retires queued callbacks. A disabled `module` never schedules. Zero intervals and unusable native timers use one reusable OnUpdate frame per handle. |
+| `Util.Ticker(seconds, fn[, name, module])` | Same handle, initially stopped. Use for a window or feature that starts later. Pass a stage name for profiling. Leave it out only for a composite tick that times its own stages. |
 | `PvPEvents.Listen(handlers, stage, live[, module])`, `PvPEvents.Every(seconds, fn, stage, live[, module, idle])` | Battleground and arena work: events register and tickers run only while `live()` passes; dispatch allocates nothing per event. Call `PvPEvents.Refresh()` after changing what `live()` reads; a one-second check runs in PvP instances |
 | `PvPEvents.Call(stage, fn, ...)` | `Util.Guard` for hot paths: up to six arguments, returns success and the first result without packing tables |
 | `Util.secret(v)`, `Util.plain(v)`, `Util.value(v)` | Secret values on Retail and Forever: test, readable boolean, value or nil |

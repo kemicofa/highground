@@ -121,17 +121,19 @@ function Core.SetActive(on)
     else
       ShowPanel(Core.PanelWanted())
     end
-    ticker = C_Timer.NewTicker(0.25, Core.TimedTick)
+    -- The tick has individual guarded stages for the profilers.
+    ticker = ticker or ns.Util.Ticker(0.25, Core.TimedTick)
+    ticker.Start()
     if bg then
-      scoreTicker = C_Timer.NewTicker(5, Core.RequestScores)
+      scoreTicker = scoreTicker or ns.Util.Ticker(5, Core.RequestScores, "score request")
+      scoreTicker.Start()
       Core.RequestScores()
       if Core.RequestSpecTags then Core.RequestSpecTags() end
     end
     Core.Tick()
   else
-    if ticker then ticker:Cancel() end
-    if scoreTicker then scoreTicker:Cancel() end
-    ticker, scoreTicker = nil, nil
+    if ticker then ticker.Stop() end
+    if scoreTicker then scoreTicker.Stop() end
     if Core.sniper then
       Core.sniper:Hide()
       Core.sniper.soundKey = nil

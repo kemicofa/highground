@@ -227,6 +227,84 @@ standby:Start()
 equal(#timers, before, "standby never schedules a timer")
 ns.STANDBY = nil
 
+-- Rejected schedules fall back exactly once. A failed cancellation cannot
+-- re-arm a queued callback or keep a retired handle's owner alive.
+do
+  local schedule, clock = env.C_Timer.NewTicker, env.GetTime
+  local fired, leaked = 0, {}
+  local function increment() fired = fired + 1 end
+  local h = Util.Ticker(0.5, increment, "retry")
+  local count, total = #frames, #timers
+  equal(h.running, false, "lazy handle starts stopped")
+  equal(#timers, total, "lazy constructor never calls the client")
+  equal(#frames, count, "lazy constructor never allocates a frame")
+  env.C_Timer.NewTicker = function(_, callback)
+    leaked[#leaked + 1] = callback
+    error("unavailable")
+  end
+  h.Start()
+  local frame = h.frame
+  local first = frame.scripts.OnUpdate
+  equal(h.running, true, "using fallback")
+  now = now + 1; leaked[1]()
+  equal(fired, 0, "client throwing after registration cannot duplicate a tick")
+  first(frame, 0.5 - 1e-12)
+  equal(fired, 1, "frame fallback tolerates rounding")
+  h.Stop()
+  first(frame, 1)
+  equal(fired, 1, "inactive frame callback ignored")
+  for _, result in ipairs({ false, true, {}, { Cancel = 1 }, setmetatable({}, {
+    __index = function() error("unavailable") end,
+  }) }) do
+    env.C_Timer.NewTicker = function(_, callback) leaked[#leaked + 1] = callback; return result end
+    h.Start()
+    equal(h.frame, frame, "unusable native handle reuses one fallback frame")
+    equal(h.timer, nil, "unusable native handle discarded")
+    first(frame, 1)
+    frame.scripts.OnUpdate(frame, 0.25)
+    equal(fired, 1, "restart forgets earlier elapsed time and callbacks")
+  end
+  frame.scripts.OnUpdate(frame, 2)
+  equal(fired, 2, "one frame tick after a stall")
+  equal(#frames, count + 1, "fallback frame reused")
+  env.C_Timer.NewTicker = schedule
+  env.GetTime = function() error("clock") end
+  h.Start()
+  equal(h.timer, nil, "unreadable clock uses the frame")
+  env.GetTime = clock
+  h.Start()
+  equal(frame.shown, false, "recovered native schedule leaves the frame asleep")
+  equal(frame.scripts.OnUpdate, nil, "no OnUpdate on a native schedule")
+  for _, callback in ipairs(leaked) do now = now + 1; callback() end
+  equal(fired, 2, "failed starts retain no work")
+  now = 0; h.timer.callback()
+  now = 0.2; h.timer.callback()
+  equal(fired, 2, "clock rewind rebases the interval")
+  env.GetTime = function() return math.huge end
+  h.timer.callback()
+  env.GetTime = clock
+  now = 0.5; h.timer.callback()
+  equal(fired, 3, "invalid samples cannot poison later intervals")
+  h.Stop()
+  local retired = setmetatable({}, { __mode = "v" })
+  env.C_Timer.NewTicker = function(seconds, callback)
+    local timer = schedule(seconds, callback)
+    function timer:Cancel() error("failed cancellation") end
+    return timer
+  end
+  h.Start()
+  local stale = h.timer
+  h.Stop()
+  now = 1; stale.callback()
+  equal(fired, 3, "cancellation errors cannot revive a timer")
+  retired[1], retired[2] = h, increment
+  h, first, increment = nil, nil, nil
+  collectgarbage("collect")
+  equal(retired[1], nil, "native callbacks release the stopped owner even when Cancel fails")
+  equal(retired[2], nil, "retired timers drop the work itself")
+  env.C_Timer.NewTicker = schedule
+end
+
 -- Text and game helpers
 equal(Util.Clean("a,b;c:d|e f"), "abcde f", "Clean strips separators")
 equal(Util.Clean(nil), "", "Clean of nil")

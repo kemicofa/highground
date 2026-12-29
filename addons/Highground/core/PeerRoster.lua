@@ -211,5 +211,4 @@ U.Events({ CHANNEL_ROSTER_UPDATE = Changed, CHANNEL_COUNT_UPDATE = Changed,
     if R.index and not R.mappingDirty then R.mappingDirty = true; Wake() end
   end,
 }, "addon user roster")
-ticker = U.Every(1, R.Tick, "addon user roster")
-ticker.Stop()
+ticker = U.Ticker(1, R.Tick, "addon user roster")

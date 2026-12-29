@@ -61,6 +61,14 @@ class ManifestTests(TempTestCase):
             with self.subTest(stage=bad), self.assertRaisesRegex(ValueError, "X-Release-Type"):
                 addon.release_type
 
+    def test_conflicting_release_types_cannot_silently_select_a_channel(self):
+        folder = self.temp / "Highground"
+        folder.mkdir()
+        (folder / "Highground.toc").write_text(
+            "## Version: 3.7.0\n## X-Release-Type: release\n## X-Release-Type: beta.2\n")
+        with self.assertRaisesRegex(ValueError, "X-Release-Type"):
+            addons.Addon("Highground", folder).tag()
+
     def test_differing_toc_fields_fail(self):
         addon = self.copy_addons()["Highground"]
         cata = addon.path / "Highground_Cata.toc"

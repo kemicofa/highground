@@ -52,7 +52,8 @@ function Hub.BuildUsers()
     if w.sample then
       local sample = w.sample
       w.sampleRefresh = sample
-      C_Timer.After(0.6, function()
+      w.sampleDelay = w.sampleDelay or U.Delay("guide member refresh", true)
+      w.sampleDelay.Start(0.6, function()
         if w.sampleRefresh ~= sample then return end
         w.sampleRefresh = nil
         if w.sample == sample then Hub.UsersSample(sample.next) end
@@ -164,7 +165,11 @@ function Hub.BuildUsers()
     if not w.sample then P.Roster.Request(true) end
     w:Refresh(true); ticker.Start()
   end)
-  w:SetScript("OnHide", function() ticker.Stop(); w.sample, w.sampleRefresh = nil, nil end)
+  w:SetScript("OnHide", function()
+    ticker.Stop()
+    if w.sampleDelay then w.sampleDelay.Stop() end
+    w.sample, w.sampleRefresh = nil, nil
+  end)
   Kit.OnLocale(w, function()
     -- BusyButton temporarily owns its text while the request is pending.
     w.refresh:SetText(ns.Locale:Get("highground.users.refresh_members.1b7daa"))
@@ -177,6 +182,7 @@ end
 -- Render-only examples for the Feature guide; never replace the live caches.
 function Hub.UsersSample(mode)
   local w = Hub.BuildUsers()
+  if w.sampleDelay then w.sampleDelay.Stop() end
   w.sampleRefresh = nil
   local full, fallback = mode == "members", mode == "fallback"
   local count = full and 4 or 3
@@ -196,5 +202,9 @@ end
 
 function Hub.StopUsersSample()
   local w = Hub.users
-  if w and w.sample then w.sample, w.sampleRefresh = nil, nil; w:Refresh() end
+  if w and w.sample then
+    if w.sampleDelay then w.sampleDelay.Stop() end
+    w.sample, w.sampleRefresh = nil, nil
+    w:Refresh()
+  end
 end

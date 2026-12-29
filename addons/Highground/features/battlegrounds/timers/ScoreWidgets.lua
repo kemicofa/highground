@@ -51,9 +51,11 @@ local function Parse(t)
   end
 end
 
-local function Text(W, id)
+local function Text(W, id, flag)
   local info = U.call(W.GetIconAndTextWidgetVisualizationInfo, id)
-  if Visible(info) then return Parse(info.text) end
+  if not Visible(info) then return end
+  if flag and (not Whole(info.state) or (info.state ~= 1 and info.state ~= 2)) then return end
+  return Parse(info.text)
 end
 
 local function Fill(a, h, limit, ab, hb)
@@ -72,13 +74,29 @@ end
 
 -- Modern double bars can omit the right maximum. A present but unreadable
 -- or differing maximum is a partial update, even if both scores are visible.
-local function Bar(W, id)
+local function BarValues(W, id)
   local info = U.call(W.GetDoubleStatusBarWidgetVisualizationInfo, id)
   if not Visible(info) then return end
   local a, h, m, right = info.leftBarValue, info.rightBarValue, info.leftBarMax, info.rightBarMax
   if Valid(a, m) and Valid(h, m) and not U.secret(right) and (right == nil or right == m) then
-    return Fill(a, h, m)
+    return a, h, m
   end
+end
+
+local function Bar(W, id)
+  local a, h, m = BarValues(W, id)
+  if a then return Fill(a, h, m) end
+end
+
+-- A flag score must come from the map's own widgets, never the resource
+-- forecast's fallback search. Do not mutate its reusable score tables.
+function Timers.FlagScores(ids)
+  local W = C_UIWidgetManager
+  if type(W) ~= "table" then return end
+  if not ids[2] then return BarValues(W, ids[1]) end
+  local a, am = Text(W, ids[1], true)
+  local h, hm = Text(W, ids[2], true)
+  if a and h and am == hm then return a, h, am end
 end
 
 local function ID(w)

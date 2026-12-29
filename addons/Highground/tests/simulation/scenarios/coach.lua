@@ -207,10 +207,13 @@ test("feature guides keep their switch on every step, enable parents and offer a
   local O, C, Core, A = sim.ns.Onboarding, sim.ns.Onboarding.Coach, sim.ns.Core, sim.ns.Alerts
   sim.ns.Hub.Open("checklist"); O.Go("objectives"); O.Explore(O.Current().actions[1])
   local w = C.win
-  for i, id in ipairs({ "resurrection", "estimate", "capture", "score", "share", "carrier" }) do
+  for i, id in ipairs({ "resurrection", "estimate", "capture", "score", "share", "carrier", "respawn" }) do
     C.Go(i); equal(C.steps[C.index].id, id)
     assert(w.enable:IsShown(), id .. " offers its feature switch")
   end
+  equal(C.feature, "objectives")
+  equal(C.steps[C.index].target(), sim.ns.Timers.objWin.rows[2], "flag countdown row")
+  equal(C.steps[C.index].target().data.kind, "FLAG")
   C.Go(2); equal(C.feature, "timers"); equal(w.enable:GetChecked(), true, "a step without its own switch keeps the previous one")
   C.Go(3); equal(C.feature, "objectives"); equal(w.enable:GetChecked(), false)
   click(w.enable); equal(Core.On("objectives"), true)

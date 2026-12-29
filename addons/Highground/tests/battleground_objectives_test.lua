@@ -237,6 +237,19 @@ t.test("flag carriers resolve to an arena token, a raid member or a selected uni
   equal(F.CarrierUnit("A", "Buddy"), "raid1", "a hostile token is never your carrier")
 end)
 
+t.test("a local enemy does not win an ambiguous cross-realm flag announcement", function()
+  local sim = new("cata", {})
+  sim:enemy("Twins")
+  sim.scores[3] = { name = "Twins-Other", classToken = "MAGE", faction = 0 }
+  sim:join(1460, 489, "Warsong Gulch")
+  local C = sim.ns.Core
+  chat(sim, "HORDE", "The Alliance flag was picked up by Twins!")
+  assert(not C.enemies["Twins-Realm"].carrier and not C.enemies["Twins-Other"].carrier, "the realm is required")
+  chat(sim, "HORDE", "The Alliance flag was picked up by Twins-Other!")
+  assert(C.enemies["Twins-Other"].carrier and not C.enemies["Twins-Realm"].carrier, "the full name resolves")
+  sim:assertHealthy()
+end)
+
 t.test("chat names match coloured, short and Forever first names but never an ambiguous one", function()
   local sim = new("retail", {}, function(_, env)
     env.GetBuildInfo = function() return "1.60.1", "70532", "Oct 22 2026", 16001 end

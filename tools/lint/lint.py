@@ -30,11 +30,14 @@ import re
 import shutil
 import subprocess
 import sys
-import xml.etree.ElementTree as ET
 
 sys.dont_write_bytecode = True  # no __pycache__ in tools/lint
 if str(Path(__file__).resolve().parent) not in sys.path:  # loaded by path, as tests/test_docs.py does
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+if str(Path(__file__).resolve().parents[2] / "scripts") not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+import addons  # noqa: E402
+import manifests  # noqa: E402
 import scopes  # noqa: E402
 
 GLOBALS_SCANNER = Path(__file__).resolve().with_name("globals.lua")
@@ -72,40 +75,32 @@ def require_luajit():
 
 def toc_entries(root, toc):
     """The files a TOC loads, in order; fails on a duplicate entry."""
-    lines = (Path(root) / toc).read_text().splitlines()
-    entries = [s.strip() for s in lines if s.strip() and not s.startswith("#")]
-    assert len(entries) == len(set(entries)), f"Duplicate load entry in {toc}"
-    return entries
+    try:
+        return [p.as_posix() for p in manifests.toc_entries(Path(root) / toc)]
+    except ValueError as exc:
+        raise AssertionError(str(exc)) from exc
 
 
 def saved_variables(root, toc):
     """The names in a TOC's SavedVariables and SavedVariablesPerCharacter fields."""
     names = set()
-    for match in re.finditer(r"^## SavedVariables(?:PerCharacter)?:(.*)$", (Path(root) / toc).read_text(), re.M):
-        names.update(match.group(1).replace(",", " ").split())
+    for field in ("SavedVariables", "SavedVariablesPerCharacter"):
+        for value in addons.toc_field(Path(root) / toc, field):
+            names.update(value.replace(",", " ").split())
     return names
 
 
 def dependencies(root, name):
     """name and every file its XML includes (Script and Include), recursively."""
-    root = Path(root)
-    path = root / name
-    assert path.is_file(), f"Missing runtime file: {name}"
-    result = {name}
-    if path.suffix == ".xml":
-        for node in ET.parse(path).iter():
-            if node.tag.rsplit("}", 1)[-1] in {"Script", "Include"} and "file" in node.attrib:
-                relative = (path.parent / node.attrib["file"]).relative_to(root).as_posix()
-                result.update(dependencies(root, relative))
-    return result
+    return loaded_files(root, [name])
 
 
 def loaded_files(root, entries):
     """Every file the TOC entries load, XML includes included."""
-    loaded = set()
-    for entry in entries:
-        loaded.update(dependencies(root, entry))
-    return loaded
+    try:
+        return {p.as_posix() for p in manifests.load_order(root, entries)}
+    except ValueError as exc:
+        raise AssertionError(str(exc)) from exc
 
 
 def check_unloaded(root, loaded, modules, toc):

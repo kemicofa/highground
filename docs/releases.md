@@ -34,6 +34,8 @@ Build and publication commands reject deprecated standalone names. The supported
 
 The ZIP contains the TOCs, their Lua/XML dependencies and `X-Package-Files`. The builder copies the owned feature files and follows the `libs/` link to package HighgroundKit as ordinary files. Reproducible builds exclude tests, build scripts and repository-level documentation. Highground's `docs/*.md` guides ship inside the ZIP. Links to repository files require a source checkout or the online repository.
 
+Use addon-relative paths in the TOC and paths relative to the containing XML file for external `Script` and `Include` tags. The validator and builder share [the manifest reader](../scripts/manifests.py). They normalize slash direction and dot aliases, then reject missing files, duplicate loads and cycles within each client. The two TOCs can share files. List `Bindings.xml` in `X-Package-Files` when present. WoW loads it automatically, so leave it out of the TOC load list.
+
 **Only assets used in the addon may reach CurseForge.** Stream banners, promotional images/videos, editable artwork, source scenes and unrelated release attachments must never be uploaded to CurseForge, either separately or inside an addon ZIP. Separate GitHub attachments do not become CurseForge uploads.
 
 [`scripts/package_assets.py`](../scripts/package_assets.py) lists approved in-game fonts, textures, logos and sounds with their runtime readers. Readers must be loaded by the TOC/XML and still reference the asset. Assets used only by another host, commented-out references and unregistered files caught by a wildcard fail the build. Addon metadata, bundled dependencies, guides, licenses and required source notices remain supported. Register actual runtime readers when adding assets.

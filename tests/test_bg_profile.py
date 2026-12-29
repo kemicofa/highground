@@ -73,6 +73,19 @@ class BgProfileTests(unittest.TestCase):
         path.write_text(text, encoding="utf-8")
         return path
 
+    def test_sparse_sessions_and_rows_keep_numeric_order(self):
+        path = self.saved("""
+            HighgroundDB = { bgProfiles = {
+              [900000000] = { rows = { "3.0 end left" } },
+              [2] = { rows = { [8] = "2.0 end stopped", [4] = "1.0 start command", extra = "bad" } },
+              extra = { rows = { "4.0 start stray" } },
+            } }
+        """)
+        sessions = bg_profile.load_sessions(path)
+        self.assertEqual(len(sessions), 2)
+        self.assertEqual(list(bg_profile.rows(sessions[0])), [(1, "start", "command"), (2, "end", "stopped")])
+        self.assertEqual(list(bg_profile.rows(sessions[1])), [(3, "end", "left")])
+
     def test_parser_reads_wow_savedvariables(self):
         doc = bg_profile.Parser(SAVED).document()
         other = doc["HighgroundDB"]["other"]

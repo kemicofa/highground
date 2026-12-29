@@ -29,7 +29,7 @@ Reply cooldowns belong to the current character, faction and realm or Forever ru
 
 Automatic replies only go to players whose whispers are blocked by Reputation. Each reply starts with a `[Highground Reputation]` prefix, in English whatever the addon language, and Highground never answers a whisper that starts with it. This stops reply loops between players who use different languages, including the translated prefixes Highground 3.0.0 sent. WoW's own chat restrictions still apply.
 
-`/hg reputation communities`, `/hg reputation manage`, `/hg reputation report target`, `/hg reputation sync`, `/hg reputation status`, `/hg reputation on`, `/hg reputation off`.
+`/hg reputation communities`, `/hg reputation manage`, `/hg reputation report target`, `/hg reputation sync`, `/hg reputation sync selected`, `/hg reputation status`, `/hg reputation on`, `/hg reputation off`.
 
 Membership and moderator permissions come from the game at the time of each action. Leaving a group stops its filtering and synchronization; role changes cancel that organization's transfers. Native roster data that is unavailable or unreadable grants no moderator access. Guild officers come from the game's rank permissions, without assuming that rank 1 is an officer.
 
@@ -37,7 +37,7 @@ Forever keeps first name and surname together and separates data by realmset. Ty
 
 ## Sharing and storage
 
-In **Overview**, select **Check for updates** to check the selected guild or community. Use **Request reputation updates** in **Reputation → Commands** or **Help and commands** to check all participating groups. The equivalent command is `/hg reputation sync`. You can also use **Show sharing status** or `/hg reputation status` for the selected group.
+In **Overview**, click **Check for updates** or type `/hg reputation sync selected` to check just the selected guild or community. The command opens **Overview** so you can follow the update. Use **Request reputation updates** in **Reputation → Commands** or **Help and commands** to check all participating groups. The equivalent command is `/hg reputation sync`. You can also use **Show sharing status** or `/hg reputation status` for the selected group.
 
 During a transfer the count shows records received and expected. Highground checks the entire update before applying decisions. Large histories can take more than 30 seconds. The check stays open while new records or parts of a large record arrive. If progress stops, Highground asks for missing records. The last verified decisions stay in effect. Wait for an online moderator and try again if a check fails.
 

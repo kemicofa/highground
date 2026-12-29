@@ -160,7 +160,7 @@ Run `luajit tests/active_reports_test.lua` to click between a game event and a p
 
 `tests/battleground_observers_test.lua` checks both map views after group changes, cross-realm namesakes, Forever surnames, contested base announcements, teammate areas and which sightings can be shared.
 
-Run `luajit tests/reputation_transfers_test.lua` to check lost acknowledgements, overlapping retries, slow fragments, a full sender queue and updates from more than 100 past moderators. `luajit tests/reputation_update_check_test.lua` checks the progress count, completion, timeout and cancellation on all three clients. `luajit tests/reputation_coach_test.lua` exercises the separate sample in the Reputation guide.
+Run `luajit tests/reputation_transfers_test.lua` to check lost acknowledgements, overlapping retries, slow fragments, a full sender queue and updates from more than 100 past moderators. `luajit tests/reputation_update_check_test.lua` checks the progress count, completion, timeout and cancellation on all three clients. It also checks the scope of `/hg reputation sync selected`, invalid arguments and the command list in `/hg reputation help`. `luajit tests/reputation_coach_test.lua` exercises the separate sample in the Reputation guide.
 
 `tests/profile_identity_test.lua` exercises delayed or restricted character details, realm and surname collisions, recovery of old size layouts and sparse imports, stale confirmations, command availability, invalid codes and the work done during profile browsing.
 

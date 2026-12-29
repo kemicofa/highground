@@ -88,6 +88,59 @@ for _, addon in ipairs({ "Highground" }) do
     end)
   end
 end
+t.test("the selected command and Overview check one group, bare sync checks every participant", function()
+  local s = new("Member", "Highground", 16001)
+  local W = F.W(s)
+  local first = F.community(s)
+  s.native[47] = F.native("Owner")[42]
+  local second = assert(W.Follow("club:47"))
+  local requests, reports, request, send = {}, {}, W.RequestSync, W.SendReports
+  W.RequestSync = function(c, ...) requests[#requests + 1] = c.id; return request(c, ...) end
+  W.SendReports = function(c, ...) reports[#reports + 1] = c.id; return send(c, ...) end
+  s:command("reputation sync selcted")
+  s:command("reputation sync selected extra")
+  t.equal(#requests + #reports, 0, "typos never request or flush every group")
+  s:command("reputation sync SELECTED")
+  local w = W.UI.window
+  assert(w and w:IsVisible() and W.UI.mode == "overview" and w.updateCheck.current)
+  t.equal(requests[1], second.id)
+  t.equal(reports[1], second.id)
+  s:command("reputation sync selected")
+  t.equal(#requests + #reports, 2, "repeat preserves the check")
+  W.Disable(second)
+  s:command("reputation sync selected")
+  t.equal(#requests + #reports, 2, "disabled group does not fall back to another one")
+  assert(not w.sync:IsEnabled() and not w.updateCheck.current)
+  W.db.selected = nil
+  s:command("reputation sync selected")
+  t.equal(#requests + #reports, 2, "no selection")
+  assert(W.Follow(second.id))
+  W.UI.SetMode("overview", first.id)
+  F.click(s, w.sync)
+  t.equal(requests[2], first.id)
+  t.equal(reports[2], first.id)
+  s:command("reputation sync")
+  assert(requests[3] ~= requests[4] and reports[3] ~= reports[4])
+  t.equal(#requests + #reports, 8, "all participants")
+  s:assertHealthy()
+end)
+
+t.test("Reputation help lists the owned catalog, including sync selected, without retired syntax", function()
+  local s = new("Member", "Highground", 40402)
+  local start = #s.messages
+  s:command("reputation help")
+  local text = table.concat(s.messages, "\n", start + 1)
+  for _, row in ipairs(s.ns.Modules.byKey.reputation.commands) do
+    assert(text:find("/hg " .. row.command, 1, true), row.id)
+    for _, alias in ipairs(row.aliases or {}) do assert(text:find("/hg " .. alias, 1, true), alias) end
+  end
+  assert(not text:find("/hgrep") and not text:find("/hg bounty"))
+  assert(text:find("[target||NAME]", 1, true), "literal pipe is quoted for chat")
+  s:command("reputation typo")
+  assert(not s.messages[#s.messages]:find("/hgrep") and s.messages[#s.messages]:find("/hg reputation help"))
+  s:assertHealthy()
+end)
+
 t.test("large translated controls fit and keep the active check across a language change", function()
   local s = new("Member", "Highground", 16001)
   local W, c = F.W(s), F.community(s)

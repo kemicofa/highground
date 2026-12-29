@@ -159,21 +159,25 @@ function Commands.map(arg, msg, say)
   end
 end
 
--- /hg help: the command catalog (config/Commands.lua) for this client.
-function Commands.help(arg, msg, say)
-  Core.UpdateMe()
-  local si = Core.me.specID and Core.specInfo[Core.me.specID]
-  say(ns.Locale:Format("highground.diagnostics.you_value1_value2_core_me_dmg_value4.63dfaa", { value1 = string.format("%s", si and si.name or "?"), value2 = string.format("%s", Core.me.class or "?"), Core_me_dmg = string.format("%s", Core.me.dmg), value4 = string.format("%s", Core.me.melee and "melee" or "ranged") }))
+function ns.CommandCatalog.PrintHelp(say, owner)
   local group
   for _, row in ipairs(ns.CommandCatalog.commands) do
     if not row[2] then
       group = row[1]
-    elseif ns.OptionAvailable(row) then
+    elseif (not owner or row.owner == owner) and ns.OptionAvailable(row) then
       if group then say(Hex("accent") .. group .. "|r"); group = nil end
       say(Hex("gold") .. Syntax(row[1]) .. "|r  " .. Hex("textMuted") .. ns.CommandCatalog.Description(row) .. "|r")
       for _, alias in ipairs(row.aliases or {}) do say(ns.Locale:Format("highground.diagnostics.also_hg_alias.9c8450", { alias = Syntax(alias) })) end
     end
   end
+end
+
+-- /hg help: the command catalog (config/Commands.lua) for this client.
+function Commands.help(arg, msg, say)
+  Core.UpdateMe()
+  local si = Core.me.specID and Core.specInfo[Core.me.specID]
+  say(ns.Locale:Format("highground.diagnostics.you_value1_value2_core_me_dmg_value4.63dfaa", { value1 = string.format("%s", si and si.name or "?"), value2 = string.format("%s", Core.me.class or "?"), Core_me_dmg = string.format("%s", Core.me.dmg), value4 = string.format("%s", Core.me.melee and "melee" or "ranged") }))
+  ns.CommandCatalog.PrintHelp(say)
   say(ns.Locale:Get("highground.diagnostics.keybind_target_kill_order_1_under_key.818d43"))
   say(ns.Locale:Get("highground.diagnostics.commands_and_ui_controls_help_and_commands.25474a"))
 end

@@ -218,7 +218,7 @@ test("WoW Forever without realm names uses the ruleset identity for typed and se
     equal(target.name, C.Canon("Efa Arianwen"), "typed name resolves like Core.Canon")
     W.Command("report Efa Arianwen")
     local f = W.UI.report
-    assert(f:IsShown(), "/hgrep report accepts a name without a realm")
+    assert(f:IsShown(), "/hg reputation report accepts a name without a realm")
     equal(f.name:GetText(), "Efa Arianwen", "no realm shown")
     f.categories.toxic:SetChecked(true); f.note:SetText("Explanation")
     F.click(s, f.submit)

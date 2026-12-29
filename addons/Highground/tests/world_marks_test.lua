@@ -48,6 +48,25 @@ local function pins(sim, mapID, kind)
   return out
 end
 
+test("practice map actions never send marks or clear live ones", function()
+  local sim = setup("forever", 16001)
+  local marks = sim.ns.WorldMarks
+  local original = assert(marks.Here("help"))
+  local before = #sent(sim, "PARTY", "1M:")
+  sim:command("nearby test")
+  assert(marks.Choose(HILLSBRAD, 0.3, 0.7))
+  local button = marks.chooser.buttons[2]
+  button.scripts.OnClick(button)
+  equal(#sent(sim, "PARTY", "1M:"), before, "practice is local")
+  equal(#pins(sim, HILLSBRAD, "ganker"), 1, "practice mark is visible")
+  sim:command("nearby mark clear")
+  equal(#pins(sim, HILLSBRAD, "ganker"), 0, "practice mark cleared")
+  sim:command("nearby test")
+  equal(marks.own[original.id], original, "live mark restored")
+  equal(#sent(sim, "PARTY", "1M:"), before, "no live cancellation")
+  sim:assertHealthy()
+end)
+
 for _, case in ipairs({ { "cata", 40402 }, { "retail", 120100 }, { "retail", 16001 } }) do
   local client, build = unpack(case)
 

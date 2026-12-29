@@ -6,7 +6,7 @@ local equal = t.equal
 
 local HILLSBRAD, ARATHI, CONTINENT = 1424, 1417, 1415
 
-local function setup(client, build)
+local function setup(client, build, configure)
   return new(client, nil, function(s, env)
     env.GetBuildInfo = function() return "x", "1", "Nov 18 2026", build end
     env.IsInGuild = function() return true end
@@ -18,6 +18,7 @@ local function setup(client, build)
     s.mapID, s.mapName, s.area = HILLSBRAD, "Hillsbrad Foothills", "Tarren Mill"
     s.units.player.position = { x = 0.5, y = 0.4 }
     s.grouped = true
+    if configure then configure(s, env) end
   end)
 end
 
@@ -47,6 +48,8 @@ local function pins(sim, mapID, kind)
   end
   return out
 end
+
+assert(loadfile("tests/world/mark_sessions.lua"))(t, setup, sent, receive, pins, HILLSBRAD, CONTINENT)
 
 for _, case in ipairs({ { "cata", 40402 }, { "retail", 120100 }, { "retail", 16001 } }) do
   local client, build = unpack(case)

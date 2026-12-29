@@ -218,9 +218,9 @@ local NEARBY_SWITCHES = {
 local function Mark(kind, say)
   local Marks = ns.WorldMarks
   if not Marks then return say(ns.Locale:Get("tracking.unavailable")) end
-  if kind == "clear" then return say(ns.Locale:Format("marks.cleared", { count = Marks.Clear() })) end
+  if kind == "clear" then return say(Marks.Feedback(ns.Locale:Format("marks.cleared", { count = Marks.Clear() }))) end
   local m, why = Marks.Here(kind)
-  say(m and ns.Locale:Format("marks.placed", { mark = Marks.Label(kind) }) or why)
+  say(m and Marks.Feedback(ns.Locale:Format("marks.placed", { mark = Marks.Label(kind) })) or why)
 end
 local function Track(verb, typed, say)
   local T = ns.Tracking

@@ -117,7 +117,7 @@ The runner prints each scenario's result and exits unsuccessfully if any asserti
 | `themes` | Every shipped theme sets every token; Highground, Class Colors, Dark, Ember, Parchment and Azeroth re-skin every open window, also in combat, without resizing; `/hg theme`, the Appearance picker, reloads |
 | `classrows` | Class-coloured row surfaces for enemies, arena and Nearby, custom class colours, neutral presets, repaint while idle and combat bindings |
 | `roworder` | Enemy list per size (fixed order, best first, top targets), its saved preference, deferred secure reorders in combat, new matches and row limits |
-| `nearbycount` | The live **NEARBY: N** count, visible enemies, restricted identities and combat-log-only sightings. Also run `luajit tests/nearby_personal_test.lua` for late names, soft targets, reused plates, setting changes and personal vs shared rows |
+| `nearbycount` | The live **NEARBY: N** count, visible enemies, restricted identities and combat-log-only sightings. Also run `luajit tests/nearby_personal_test.lua` for late player lookups, soft targets, reused plates after a pause, realm suffixes, settings and personal vs shared rows |
 | `bountysuggestions` | Death-report suggestions in Highground, using the shared suite in `addons/Highground/tests/bounties/suggestions/` |
 | `headers` | `Kit.Header` alignment inside and outside dialogs, text actions, macro metadata and the profile header |
 | `windows` | `Kit.Windows`: one foreground tool, nested child dialogs, review return paths and standalone kit instances; pages mounted in another window (bounty pages, hub pages): one shadow and drags that move the holding window |

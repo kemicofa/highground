@@ -31,10 +31,9 @@ Nearby.ACTION_H = 26
 Nearby.seen = {}
 Nearby.preview = false
 Nearby.ALERT_GAP = 10 -- seconds between new-enemy sounds
-local Stealth = ns.Stealth
 
 local Util, Core, Theme, Kit, Hud = ns.Util, ns.Core, ns.Theme, ns.Kit, ns.Hud
-local Call, Plain = Util.call, Util.value
+local Call = Util.call
 
 local function DB() return Timers.DB() end
 local function O(key) return Core and Core.O(key) end
@@ -55,101 +54,11 @@ function Nearby.State()
   return Nearby.InWorld() and "tracking" or "paused"
 end
 
-local lastAlert = -math.huge
 local soundFile = "Interface\\AddOns\\" .. addon .. "\\libs\\sounds\\nearby.ogg"
 function Nearby.Sound()
   if not Util.call(PlaySoundFile, soundFile, "Master") then
     Util.call(PlaySound, SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or 856, "Master")
   end
-end
-
-local function Alert(name)
-  if ns.NearbyHistory and ns.NearbyHistory.Muted and ns.NearbyHistory.Muted(name) then return end
-  local now = GetTime()
-  if not (DB() and ns.Alerts.Allowed("nearby", "sound")) or now - lastAlert < Nearby.ALERT_GAP then return end
-  lastAlert = now
-  if Util.Notify then Util.Notify("nearby", name, nil, ns.Alerts.cues.nearby) else Nearby.Sound() end
-end
-
--- Still remembered, and fully noted less than a second ago.
-local function Recent(e, now)
-  return e and not e.by and e.epoch == ns.WorldLayer.epoch and now - e.last <= O("nearbyForget") and now - (e.noted or -math.huge) < 1
-end
-
--- A sighting. Returns true for a new (or forgotten and back) enemy.
--- burst: a combat-log repeat, which can arrive many times a second. Within
--- a second of the last full sighting it only keeps the enemy fresh; zone,
--- history and bounty sightings update at most once per second per enemy.
--- An enemy only someone else saw is new to you: it sounds and counts as met.
-function Nearby.Note(name, class, level, guild, unit, burst)
-  if type(name) ~= "string" or name == "" then return end
-  local now = GetTime()
-  local e = Nearby.seen[name]
-  if burst and Recent(e, now) then
-    e.last, e.personalLast = now, now
-    return false
-  end
-  e = e and (e.personal or e)
-  local fresh = not e or not e.personalLast or now - e.personalLast > O("nearbyForget")
-  e = e or { name = name, first = now }
-  e.class, e.level, e.guild = class or e.class, level or e.level, guild or e.guild
-  e.zone = Util.ZoneName()
-  if fresh then e.first, e.hidden = now, nil end
-  e.last, e.noted, e.personalLast = now, now, now
-  Nearby.seen[name] = e
-  if ns.WorldShare then ns.WorldShare.Local(e, unit) end
-  if fresh then Alert(name) end
-  if ns.NearbyHistory then ns.NearbyHistory.Seen(e, fresh) end
-  if ns.Bounty then ns.Bounty.Spot(name, e.class, false, unit) end
-  return fresh
-end
-
-local function StealthOn() return DB() and O("nearbyStealth") end
-
--- An enemy cast a spell that hides them.
-function Nearby.Hid(name, spellId)
-  if StealthOn() then Stealth.Hid(Nearby.seen[name], spellId, true) end
-end
-
--- They show again: the stealth faded or broke.
-function Nearby.Shown(name, unit, confirmed)
-  local e = Nearby.seen[name]
-  if StealthOn() then Stealth.Shown(e, unit, true, confirmed)
-  elseif e then e.hidden = nil end
-end
-
-local UnitKey, Hostile = Stealth.UnitKey, Stealth.Hostile
-
--- Flight passengers are still sightings even when they cannot be attacked.
--- Keep this exception in Nearby; combat observers use Stealth.Hostile.
-function Nearby.IsEnemy(unit)
-  if Hostile(unit) then return true end
-  if not (Util.read(UnitIsPlayer, unit) and Util.read(UnitOnTaxi, unit)) then return false end
-  local mine, theirs = Util.read(UnitFactionGroup, "player"), Util.read(UnitFactionGroup, unit)
-  return (mine == "Alliance" and theirs == "Horde") or (mine == "Horde" and theirs == "Alliance")
-end
-
--- A unit token you can see: attackable players or opposing flight passengers.
--- Return whether the panel changed and the observed name. During bursts
--- of aura, cast and identity updates, record one full sighting per second.
-function Nearby.NoteUnit(unit, burst)
-  if Nearby.State() ~= "tracking" then return end
-  if not (Nearby.IsEnemy(unit) and Util.read(UnitIsVisible, unit)) then return end
-  local name = UnitKey(unit)
-  if not name then return end
-  local e = Nearby.seen[name]
-  local hidden, fresh, now = e and e.hidden, false, GetTime()
-  if burst and Recent(e, now) then e.last, e.personalLast = now, now
-  else
-    local _, class = Call(UnitClass, unit)
-    local level = Plain(Call(UnitLevel, unit))
-    local guild = Plain(Call(GetGuildInfo, unit))
-    fresh = Nearby.Note(name, Plain(class), level, guild, unit)
-  end
-  e = Nearby.seen[name]
-  if StealthOn() then Stealth.Observe(e, unit, true)
-  else e.hidden = nil end
-  return fresh or e.hidden ~= hidden, name
 end
 
 -- Most recently seen first (enemies still in sight tie: newest spotted

@@ -183,8 +183,18 @@ Removing a plate cancels its retry. The one-second scan covers missed events.
 The 40-plate case in `tests/nearby_events.lua` drops ten tokens, resolves ten
 others on the second retry and verifies one panel redraw. Unchanged flags on
 living enemies now skip the redraw. The 15-player, 25-creature workload above
-went from 270 updates to 60 on each simulated client. Actual event delivery,
-visibility range and timing depend on the client.
+went from 270 updates to 60 on each simulated client.
+
+Resuming with no plate list probes known slots, including previously removed
+ones. A removed slot stays inactive during normal polling. A missing player
+lookup can recover on the same short retries. In a simulated arrival 120 ms
+after a poll, a lookup that became readable after 80 ms drew at 150 ms instead
+of 880 ms. A flag change on a reused token recorded its new occupant immediately
+and drew within 100 ms. Across seven paired runs, the workload above still used
+60 panel updates and allocated 26.6 KiB on Cata, 28.7 KiB on Forever and
+25.8 KiB on Retail per minute. Cata checks an unknown class once per burst and
+fills in the details when a plate appears. Actual event delivery, visibility
+range and timing depend on the client.
 
 Guild membership checks also resolve the organization without building a
 descriptor and read each rank's officer permission once per synchronous sweep.

@@ -61,7 +61,7 @@ Run from the repository root. Tests require Python 3.10+, LuaJIT and Bash; ZIP b
 
 ```sh
 bash tests/run.sh --jobs 4      # addon, packaging, layout and release tests
-python3 scripts/check_links.py  # relative links in every Markdown file
+python3 scripts/check_links.py  # relative links in tracked Markdown files
 python3 scripts/build.py        # dist/Highground/Highground-<version>.zip
 ```
 

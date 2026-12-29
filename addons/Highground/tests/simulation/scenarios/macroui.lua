@@ -56,10 +56,9 @@ test("builder: auto attack cycles /startattack, /stopattack and off", function()
   equal(p.code:GetPlainText(), "#showtooltip\n/cast Gouge", "unchanged")
   assert(p.code.text:find("|c", 1, true) and p.code:GetPlainText():find("Gouge", 1, true),
     "the box holds the coloured text; plain text reads back")
-  local focused
-  p.code.scripts.OnEditFocusGained = function() focused = true end
-  p.wellButton.scripts.OnClick(p.wellButton)
-  assert(focused, "a click anywhere on the code area focuses the box")
+  p.spell:SetFocus()
+  p.wellButton:Click()
+  assert(p.code:HasFocus() and not p.spell:HasFocus(), "the code area takes focus from the spell")
   equal(p.code:GetPlainCursor(), #p.code:GetPlainText(), "cursor at the end")
 end)
 
@@ -100,8 +99,6 @@ test("suggestion list closes on a click outside it", function()
   sim:command("macros build")
   local p = sim.ns.Macros.BuildPanel.frame
   local D = sim.ns.Kit.Dropdown
-  local lost
-  p.spell.scripts.OnEditFocusLost = function() lost = true end
   p.spell:SetFocus()
   p.spell:SetText("He")
   assert(D.IsShown(), "suggestions while typing")
@@ -112,7 +109,7 @@ test("suggestion list closes on a click outside it", function()
   sim.mouseOver = nil
   list.scripts.OnUpdate(list)
   assert(not D.IsShown(), "a click elsewhere closes it")
-  assert(lost, "and the box lets go of the keyboard")
+  assert(not p.spell:HasFocus() and not p.spell.wbFocused, "and the box lets go of the keyboard")
   sim.mouseDown = nil
 end)
 

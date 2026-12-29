@@ -42,6 +42,33 @@ local function fire(b, event, ...)
   for _, fn in ipairs(b.hooks[event] or {}) do fn(b, ...) end
 end
 
+t.test("moving a focused form respects visibility and keeps clients independent", function()
+  local s, other = new("forever", {}), new("cata", {})
+  local frame = s.env.CreateFrame
+  local root = frame("Frame", nil, s.env.UIParent)
+  local panel = frame("Frame", nil, root)
+  local field, second = input(s, "Kick"), input(other, "Gouge")
+  local lost = 0
+  field:HookScript("OnEditFocusLost", function() lost = lost + 1 end)
+  field:SetParent(panel)
+  root:Hide()
+  field:SetFocus()
+  assert(not field:HasFocus() and not field.focusLine:IsShown(), "hidden form cannot keep focus")
+  assert(second:HasFocus() and second.focusLine:IsShown(), "other client still editing")
+  root:Show()
+  assert(not field:HasFocus(), "reopening the form leaves the keyboard free")
+  field:SetFocus()
+  local hidden = frame("Frame", nil, s.env.UIParent)
+  hidden:Hide()
+  assert(field:HasFocus(), "an unrelated window has no effect")
+  panel:SetParent(hidden)
+  root:Hide()
+  t.equal(lost, 2, "one blur per visible-to-hidden transition")
+  s:advance(0.3)
+  assert(not s.ns.Kit.Dropdown.IsShown() and other.ns.Kit.Dropdown.IsShown())
+  s:assertHealthy(); other:assertHealthy()
+end)
+
 for _, client in ipairs({ "cata", "retail", "forever" }) do
   t.test(client .. " clearing team icons applies only to the assignments reviewed", function()
     local s = new(client, {})
@@ -141,8 +168,8 @@ for _, client in ipairs({ "cata", "retail", "forever" }) do
     local s, chosen = new(client, {}), 0
     local K = s.ns.Kit
     local old = input(s, "Kick")
-    old:ClearFocus()
     local current = input(s, "Gouge")
+    assert(current:HasFocus() and not old:HasFocus() and not old.wbFocused)
     fire(old, "OnEnterPressed")
     t.equal(current:GetText(), "", "no edit from another input")
     assert(K.Dropdown.IsShown())

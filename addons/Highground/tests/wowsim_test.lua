@@ -375,4 +375,18 @@ t.test("focus belongs to one edit box and changes only on a transition", functio
   t.equal(table.concat(calls, ","), "+first,-first,+second,-second", "focus moves once")
 end)
 
+t.test("focus callbacks can redirect a request or hide its destination", function()
+  local sim = new()
+  local function input() return sim.env.CreateFrame("EditBox", nil, sim.env.UIParent) end
+  local a, b, c = input(), input(), input()
+  a:SetScript("OnEditFocusLost", function(self)
+    assert(not self:HasFocus()); self:ClearFocus(); c:SetFocus()
+  end)
+  c:SetScript("OnEditFocusLost", function() b:Hide() end)
+  a:SetFocus(); b:SetFocus()
+  assert(c:HasFocus() and not b:HasFocus(), "the callback redirected focus")
+  b:SetFocus()
+  assert(not c:HasFocus() and not b:HasFocus(), "a hidden destination stays unfocused")
+end)
+
 t.finish("Simulator clock: " .. t.tests .. " scenarios, " .. t.failures .. " failures")

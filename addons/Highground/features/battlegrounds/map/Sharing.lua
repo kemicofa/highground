@@ -57,7 +57,7 @@ local function AddReport(key, now)
     if tenths <= Intel.MAX_DEATH_AGE then
       Add(string.format("%s,D;%s,A,%d", key, key, tenths), key)
     end
-  elseif it and it.by == Intel.myName and now - it.t < Intel.KEEP then
+  elseif it and not it.observerKey and it.by == Intel.myName and now - it.t < Intel.KEEP then
     Add(string.format("%s,%d,%d,%d,%d,%s,", key, (it.x or 0) * 10000, (it.y or 0) * 10000, it.r,
       math.max(0, now - it.t), it.how or (it.x and "nearby" or "unknown")), key,
       it.how == "recent" and it.near or it.area)
@@ -103,18 +103,14 @@ end
 local deaths = {} -- [key] = when: one message's deaths, with their ages
 function Intel.Receive(text, sender)
   if not Intel.plain(text) or type(text) ~= "string" or not Intel.plain(sender) or type(sender) ~= "string" then return end
-  local short = sender:match("^[^-]+")
-  if not short then return end
-  if short == Intel.myName then
-    -- A teammate on a different realm may have the same character name.
-    local own = ns.CanonUnit and ns.CanonUnit("player")
-    if not own or not sender:find("-", 1, true) or not ns.Core.Canon or ns.Core.Canon(sender) == own then return end
-    short = sender
-  end
   local ver, map, body = text:match("^(%d+):(%d+):(.*)$")
   map = tonumber(map)
   if (ver ~= "2" and ver ~= "3") or not map or map ~= Intel.MapID() then return end
   Intel.EnsureMap(map)
+  Intel.RebuildAllies(1)
+  local observer = Intel.ObserverKey(sender)
+  if not observer or observer == Intel.allyKeys.player or sender == Intel.myName then return end
+  local by = Intel.ObserverLabel(observer)
   local now = GetTime()
   Intel.stats.recv = Intel.stats.recv + 1
   wipe(deaths)
@@ -122,9 +118,9 @@ function Intel.Receive(text, sender)
   for tok in body:gmatch("[^;]+") do
     local key, rest = tok:match("^([^,]+),(.+)$")
     if key == "@" then
-      local report = Intel.allyArea[short] or {}
+      local report = Intel.allyArea[observer] or {}
       report.area, report.t = Clean(rest), now
-      Intel.allyArea[short] = report
+      Intel.allyArea[observer] = report
     elseif key and ns.enemies and ns.enemies[key] then
       if rest == "D" then
         deaths[key] = now
@@ -153,7 +149,7 @@ function Intel.Receive(text, sender)
           elseif how ~= "coords" and how ~= "nearby" and how ~= "area" and how ~= "recent" then
             x, y, how = nil, nil, "unknown"
           end
-          Intel.Record(key, x, y, r, short, now - age, area, how)
+          Intel.Record(key, x, y, r, by, now - age, area, how, nil, observer)
         end
       end
     end
@@ -186,8 +182,8 @@ function Intel.Where(key)
     return ns.Locale:Format("battlegrounds.sharing.last_seen_where_age_s_ago_node.522e26", { where = string.format("%s", where), age = string.format("%d", age) }), placed
   end
   if age < Intel.FRESH then
-    local by = it.by == "flag" and ns.Locale:Get("battlegrounds.map.flag") or it.by
-    return where .. (by and it.by ~= Intel.myName and (" (" .. by .. ")") or ""), placed
+    local by = it.observerKey and Intel.ObserverLabel(it.observerKey) or it.by == "flag" and ns.Locale:Get("battlegrounds.map.flag") or it.by
+    return where .. (by and (it.observerKey or by ~= Intel.myName) and (" (" .. by .. ")") or ""), placed
   end
   return ns.Locale:Format("battlegrounds.sharing.last_seen_where_age_s_ago.1d61a4", { where = string.format("%s", where), age = string.format("%d", age) }), placed
 end

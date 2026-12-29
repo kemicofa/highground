@@ -140,6 +140,8 @@ Use `new("forever", savedSettings)` for the Retail manifest with WoW Forever’s
 
 `tests/battleground_forecast_test.lua` exercises scoreboard updates, localized thousands separators, hidden and mismatched widgets, incomplete learning intervals, damaged rates, simultaneous captures, defenses and the translated forecast shown on screen and in chat.
 
+`tests/battleground_observers_test.lua` checks both map views after group changes, cross-realm namesakes, Forever surnames, contested base announcements, teammate areas and which sightings can be shared.
+
 `tests/match_archive_test.lua` covers match timelines in the load-on-demand `HighgroundMatchData`: logins that leave it unloaded, opening an archived match, automatic loading after 20 waiting timelines outside instances and combat, collisions between characters, name-to-GUID migration, delayed results, interrupted timelines, UTF-8 events, undo at the history limit, the 200-event fallback and the guide's samples. The `addonwindows` group checks history access with only Arena enabled and with both recording modules disabled. Its sessions pass the archive through `sim.addonSaved`, which the simulator installs as the folder's SavedVariables when it loads.
 
 In particular, `addons/Highground/tests/bounty_public_test.lua` and `bounty_public_claims_test.lua` exercise shared contributions, funding, transport and claims. `bounty_public_prune_test.lua` and `bounty_public_audiences_test.lua` cover delayed payments, ledger retention, offline reservations, guild review replay and funding after partial payment. Use `bash tests/run.sh Highground` from the repository root to run them with that addon's other tests.

@@ -135,6 +135,65 @@ for _, case in ipairs({ { "cata", 40402 }, { "retail", 120100 }, { "retail", 160
     s:assertHealthy()
   end)
 
+  t.test(build .. ": temporary player lookup failures retry, confirmed creatures stop", function()
+    local s = setup(client, build)
+    s:advance(1.12)
+    local player, ready, checks = s.env.UnitIsPlayer, false, 0
+    s.env.UnitIsPlayer = function(unit)
+      if unit == "nameplate3" then checks = checks + 1; return false end
+      if not ready and unit == "nameplate1" then return nil end
+      if not ready and unit == "nameplate2" then error("unit still loading") end
+      return player(unit)
+    end
+    for i, name in ipairs({ "One", "Two", "Wolf" }) do
+      local token = "nameplate" .. i
+      s.units[token] = { name = name, enemy = true, classID = 5 }
+      s:event("NAME_PLATE_UNIT_ADDED", token)
+    end
+    local initial = checks
+    s:advance(0.06)
+    t.equal(checks, initial, "no creature retries")
+    assert(not next(s.ns.Nearby.seen), "no guessed encounters")
+    ready = true
+    s:advance(0.11)
+    assert(row(s, "One-Realm") and row(s, "Two-Realm"), "both recovered before the poll")
+    t.equal(s.ns.Nearby.count, 2, "players only")
+    s:assertHealthy()
+  end)
+
+  t.test(build .. ": the previous occupant cannot suppress a flag or cast sighting", function()
+    local s = setup(client, build)
+    s:advance(1.12)
+    plate(s, "First")
+    s.units.nameplate1 = { name = "Next", classID = 4, enemy = true }
+    s:event("UNIT_FLAGS", "nameplate1")
+    assert(s.ns.Nearby.seen["Next-Realm"], "flags belong to the current player")
+    if client ~= "cata" then
+      s.units.nameplate1 = { name = "Last", classID = 4, enemy = true }
+      s:event("UNIT_SPELLCAST_SUCCEEDED", "nameplate1", "Cast-1", 133)
+      assert(s.ns.Nearby.seen["Last-Realm"], "a fresh cast can resolve another occupant")
+    end
+    s:advance(0.11)
+    t.equal(s.ns.Nearby.count, 1, "one active player")
+    s:assertHealthy()
+  end)
+
+  t.test(build .. ": local short and full names share an encounter, foreign realms do not", function()
+    local s = setup(client, build)
+    local N, H = s.ns.Nearby, s.ns.NearbyHistory
+    s:advance(1.12)
+    plate(s, "First Last")
+    s.units.target = { name = "First Last", realm = "Realm", classID = 4, enemy = true }
+    s:event("PLAYER_TARGET_CHANGED")
+    t.equal(#N.List(s.now), 1, "one row")
+    t.equal(H.Get("First Last-Realm").times, 1, "one journal entry")
+    s.units.focus = { name = "First Last", realm = "Other", classID = 4, enemy = true }
+    s:event("PLAYER_FOCUS_CHANGED")
+    t.equal(#N.List(s.now), 2, "distinct realm")
+    t.equal(N.Count(), 2, "rows match unique players")
+    s:assertHealthy()
+  end)
+
   t.test(build .. ": the Nearby settings switch and command scan and stop immediately", function()
     local s = setup(client, build)
     local N, O = s.ns.Nearby, s.ns.Options

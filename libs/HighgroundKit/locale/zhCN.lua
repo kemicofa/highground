@@ -406,6 +406,7 @@ assert((ns.Locale or HighgroundLocale):Register("zhCN", {
   ["highground.commands.browse_highground.def826"] = "浏览Highground",
   ["highground.commands.open_the_native_blizzard_addon_settings_panel.883cf3"] = "打开原生 Blizzard 插件设置面板。",
   ["highground.commands.open_blizzard_settings.2c91f1"] = "打开Blizzard设置",
+  ["settings.native.unavailable"] = "暴雪设置暂不可用。你可以在 Highground 中更改相同的设置。",
   ["highground.commands.choose_playstyle_presets_and_place_panels.7f827e"] = "选择游戏风格预设和放置面板。",
   ["highground.commands.open_playstyle_presets.c74b26"] = "开放游戏风格预设",
   ["highground.commands.browse_addons_or_start_and_resume_a.950156"] = "浏览 Addons 或启动和恢复特定的步骤。",

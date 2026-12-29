@@ -406,6 +406,7 @@ assert((ns.Locale or HighgroundLocale):Register("koKR", {
   ["highground.commands.browse_highground.def826"] = "Highground 찾아보기",
   ["highground.commands.open_the_native_blizzard_addon_settings_panel.883cf3"] = "네이티브 Blizzard 애드온 설정 패널을 엽니다.",
   ["highground.commands.open_blizzard_settings.2c91f1"] = "Blizzard 설정 열기",
+  ["settings.native.unavailable"] = "블리자드 설정을 열 수 없습니다. Highground에서 같은 설정을 변경할 수 있습니다.",
   ["highground.commands.choose_playstyle_presets_and_place_panels.7f827e"] = "스타일 사전 설정을 선택하고 패널을 배치합니다.",
   ["highground.commands.open_playstyle_presets.c74b26"] = "스타일 미리 설정 열기",
   ["highground.commands.browse_addons_or_start_and_resume_a.950156"] = "Addons를 찾아보거나 특정 워크스루를 시작하고 재개합니다.",

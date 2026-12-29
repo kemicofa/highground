@@ -406,6 +406,7 @@ assert((ns.Locale or HighgroundLocale):Register("itIT", {
   ["highground.commands.browse_highground.def826"] = "Sfoglia Highground",
   ["highground.commands.open_the_native_blizzard_addon_settings_panel.883cf3"] = "Apri il pannello nativo di Blizzard per le impostazioni degli addon.",
   ["highground.commands.open_blizzard_settings.2c91f1"] = "Apri impostazioni Blizzard",
+  ["settings.native.unavailable"] = "Le impostazioni di Blizzard non sono disponibili. Puoi modificare le stesse impostazioni in Highground.",
   ["highground.commands.choose_playstyle_presets_and_place_panels.7f827e"] = "Scegli i preset dello stile di gioco e posiziona i pannelli.",
   ["highground.commands.open_playstyle_presets.c74b26"] = "Apri preset di stile di gioco",
   ["highground.commands.browse_addons_or_start_and_resume_a.950156"] = "Sfoglia Addon o avvia e riprendi una guida specifica.",

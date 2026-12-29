@@ -88,27 +88,6 @@ function Hub.Version()
   return build or ""
 end
 
-local function PageName(key)
-  local def = ns.OptionsConfig.pages[key]
-  return def and def.name
-end
-
--- The registered settings page for a page key, else nil.
-local function FindPage(key)
-  local name = PageName(key)
-  for _, p in ipairs(ns.Options.pages) do
-    if p.key == key or (name and p.name == name) then return p end
-  end
-end
-
-local function KeyOf(page)
-  if page.key then return page.key end
-  for key, def in pairs(ns.OptionsConfig.pages) do
-    if def.name == page.name then return key end
-  end
-  return page.name
-end
-
 -- Sidebar: { key, label, frame(), cmd } or { group = "Title" }. Pages this
 -- client lacks are left out; pages added later land at the end.
 function Hub.Sections()
@@ -128,12 +107,12 @@ function Hub.Sections()
     elseif OWN[s.key] then
       add(s)
     else
-      local page = FindPage(s.key)
+      local page = ns.Options.byKey[s.key]
       if page then add(s, page) end
     end
   end
   for _, p in ipairs(ns.Options.pages) do
-    if not used[p] then add({ key = KeyOf(p) }, p) end
+    if not used[p] then add({ key = p.key }, p) end
   end
   return list
 end
@@ -236,13 +215,6 @@ function Hub.Build()
   if Hub.BuildHome then Hub.BuildHome(Hub.content) end
   Hub.BuildRoutes(w)
   return w
-end
-
--- The Blizzard panel takes its pages back when it opens.
-if SettingsPanel and SettingsPanel.HookScript then
-  SettingsPanel:HookScript("OnShow", function() if Hub.win then Hub.win:Hide() end end)
-elseif InterfaceOptionsFrame and InterfaceOptionsFrame.HookScript then
-  InterfaceOptionsFrame:HookScript("OnShow", function() if Hub.win then Hub.win:Hide() end end)
 end
 
 -- Key binding (Bindings.xml).

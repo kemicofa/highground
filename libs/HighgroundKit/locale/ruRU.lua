@@ -412,6 +412,7 @@ assert((ns.Locale or HighgroundLocale):Register("ruRU", {
   ["highground.commands.browse_highground.def826"] = "Обзор Highground",
   ["highground.commands.open_the_native_blizzard_addon_settings_panel.883cf3"] = "Открыть стандартную панель настроек модификаций Blizzard.",
   ["highground.commands.open_blizzard_settings.2c91f1"] = "Открыть настройки Blizzard",
+  ["settings.native.unavailable"] = "Настройки Blizzard недоступны. Те же параметры можно изменить в Highground.",
   ["highground.commands.choose_playstyle_presets_and_place_panels.7f827e"] = "Выберите шаблоны стиля игры и разместите панели.",
   ["highground.commands.open_playstyle_presets.c74b26"] = "Открыть шаблоны стиля игры",
   ["highground.commands.browse_addons_or_start_and_resume_a.950156"] = "Просмотреть «Модификации» или запустить либо продолжить конкретное руководство.",

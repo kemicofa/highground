@@ -406,6 +406,7 @@ assert((ns.Locale or HighgroundLocale):Register("esES", {
   ["highground.commands.browse_highground.def826"] = "Explorar Highground",
   ["highground.commands.open_the_native_blizzard_addon_settings_panel.883cf3"] = "Abre el panel de ajustes de accesorios nativo de Blizzard.",
   ["highground.commands.open_blizzard_settings.2c91f1"] = "Abrir ajustes de Blizzard",
+  ["settings.native.unavailable"] = "Los ajustes de Blizzard no están disponibles. Puedes cambiar los mismos ajustes en Highground.",
   ["highground.commands.choose_playstyle_presets_and_place_panels.7f827e"] = "Elige estilos de juego predefinidos y coloca los paneles.",
   ["highground.commands.open_playstyle_presets.c74b26"] = "Abrir estilos de juego predefinidos",
   ["highground.commands.browse_addons_or_start_and_resume_a.950156"] = "Explora Accesorios o inicia y reanuda una guía concreta.",

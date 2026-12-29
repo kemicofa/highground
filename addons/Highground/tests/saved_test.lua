@@ -96,4 +96,13 @@ t.test("migrations run once, tolerate damaged markers and skip newer data", func
   t.equal(Saved.Room({ 1 }, 2), true, "room left")
 end)
 
+t.test("compact arrays keep numeric order without walking distant keys", function()
+  local a = { [1] = "one", [4] = "two", [1e12] = "three", [0] = 0, [-1] = 1, [1.5] = 2, extra = 3 }
+  t.equal(Saved.CompactArray(a), 3, "count")
+  t.equal(Saved.Count(a), 3, "invalid and distant keys compacted")
+  t.equal(table.concat(a, " "), "one two three", "stable order")
+  t.equal(Saved.CompactArray(a), 3, "repeat on dense array")
+  t.equal(Saved.CompactArray({}), 0, "empty")
+end)
+
 t.finish("Saved data: " .. t.tests .. " tests, " .. t.checks .. " checks")

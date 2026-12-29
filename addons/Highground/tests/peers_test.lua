@@ -2,7 +2,7 @@ local t = dofile("../../tools/harness.lua")("addon users")
 local new = dofile("../../tools/wowsim/battleground/runtime.lua")
 
 local function fixture(client, saved, configure)
-  return new(client or "retail", saved, function(s, env)
+  local sim = new(client or "retail", saved, function(s, env)
     env.LE_PARTY_CATEGORY_HOME, env.LE_PARTY_CATEGORY_INSTANCE = 1, 2
     env.IsInGroup = function(category) return category == 2 and s.instance or category ~= 2 and s.home or false end
     env.IsInRaid = function(category) return category == 2 and s.instanceRaid or category ~= 2 and s.homeRaid or false end
@@ -32,8 +32,9 @@ local function fixture(client, saved, configure)
     end
     if configure then configure(s, env) end
   end)
+  sim.metadata["X-Release-Type"] = "release" -- Exercise stable builds even on a beta branch.
+  return sim
 end
-
 local function messages(s)
   local out = {}
   for _, message in ipairs(s.sent) do if message.prefix == s.ns.Peers.PREFIX then out[#out + 1] = message end end
@@ -184,7 +185,6 @@ t.test("wire validation rejects wrong scope, channels, senders and malformed ver
   t.equal(P.Summary().total, 2, "unknown build can announce presence")
   assert(not P.latest, "unknown build cannot trigger an update")
 end)
-
 -- Versions one minor and one major release ahead of ours.
 local function Newer(P)
   local major, minor = P.VersionParts(P.Version())
@@ -199,15 +199,15 @@ t.test("newer releases notify locally once per session and at most once per day"
   t.equal(#s.messages, before, "one character in the realm channel is not enough")
   s:receive("Other", "CHANNEL", newer)
   t.equal(#s.messages, before + 1, "a second character confirms: one local notification")
-  s:receive("Third", "CHANNEL", newest)
-  t.equal(P.latest, newest, "latest reported version still updates")
+  s:receive("Third", "CHANNEL", newest); s:receive("Fourth", "CHANNEL", newest)
+  t.equal(P.latest, newest, "latest independently confirmed version still updates")
   s:step(90000); s:receive("Later", "CHANNEL", newest)
   t.equal(#s.messages, before + 1, "no notification storm, still once per session")
   local nextSession = fixture(nil, { peerVersionNotice = s.ns.Core.db.peerVersionNotice })
   nextSession:step(30); before = #nextSession.messages
   nextSession:receive("Friend", "CHANNEL", newest); nextSession:receive("Other", "CHANNEL", newest)
   t.equal(#nextSession.messages, before, "daily cooldown persists")
-  nextSession:step(86401); nextSession:receive("Third", "CHANNEL", newest)
+  nextSession:step(86401); nextSession:receive("Third", "CHANNEL", newest); nextSession:receive("Fourth", "CHANNEL", newest)
   t.equal(#nextSession.messages, before + 1, "following day can notify")
 end)
 

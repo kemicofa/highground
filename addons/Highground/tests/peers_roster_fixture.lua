@@ -1,6 +1,6 @@
 local new = dofile("../../tools/wowsim/battleground/runtime.lua")
 return function(client, saved, configure)
-  return new(client == "cata" and "cata" or "retail", saved or {}, function(s, e)
+  local sim = new(client == "cata" and "cata" or "retail", saved or {}, function(s, e)
     if client == "forever" then
       e.GetBuildInfo = function() return "1.60.1", "71037", "Nov 2026", 16001 end
       e.Enum.GameRule = { HardcoreRuleset = 1, RPRuleset = 2, PvPRuleset = 3 }
@@ -52,4 +52,6 @@ return function(client, saved, configure)
     end
     if configure then configure(s, e) end
   end)
+  sim.metadata["X-Release-Type"] = "release" -- Match the simulated stable peer announcements.
+  return sim
 end

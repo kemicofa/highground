@@ -30,7 +30,7 @@ function P.Clean(text)
   if text == nil then return "?" end
   text = tostring(text):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", ""):gsub("|A.-|a", "")
     :gsub("|H.-|h(.-)|h", "%1"):gsub("[\r\n]+", " ")
-  return (text:sub(1, P.MAX_TEXT))
+  return ns.Text.ClipBytes(text, P.MAX_TEXT)
 end
 
 function P.Session() return session end
@@ -59,35 +59,6 @@ function P.Num(v, places)
   if type(v) ~= "number" or v ~= v or v == math.huge or v == -math.huge then return "-" end
   if places == 0 then return string.format("%d", math.floor(v + 0.5)) end
   return string.format("%.1f", math.abs(v) < 0.05 and 0 or v)
-end
-
--- Saved sessions can be damaged by an edit or another release: keep the
--- newest well-formed ones and their string rows only.
-function P.Repair(db)
-  if db.bgProfilerOn ~= true then db.bgProfilerOn = nil end
-  local list = db.bgProfiles
-  if type(list) ~= "table" then db.bgProfiles = nil; return end
-  local keep = {}
-  for _, s in ipairs(list) do
-    if type(s) == "table" and type(s.rows) == "table" and type(s.t0) == "number" and #keep < P.KEEP then
-      -- Compacted in place: thousands of rows, read at every login.
-      local rows, n = s.rows, 0
-      for _, row in ipairs(rows) do
-        if type(row) == "string" and n < P.MAX_ROWS then n = n + 1; rows[n] = row end
-      end
-      for key in pairs(rows) do
-        if type(key) ~= "number" or key < 1 or key > n or key % 1 ~= 0 then rows[key] = nil end
-      end
-      for _, key in ipairs({ "counts", "stages", "errors", "map" }) do
-        if type(s[key]) ~= "table" then s[key] = {} end
-      end
-      if type(s.dropped) ~= "number" then s.dropped = 0 end
-      if type(s.stageKeys) ~= "number" then s.stageKeys = 0 end
-      if type(s.started) ~= "number" then s.started = 0 end
-      keep[#keep + 1] = s
-    end
-  end
-  db.bgProfiles = #keep > 0 and keep or nil
 end
 
 ---------------------------------------------------------------------------
@@ -212,7 +183,7 @@ local function Begin(how)
   session = { v = P.VERSION, started = time(), date = date("%Y-%m-%d %H:%M:%S"), t0 = GetTime(),
     rows = {}, counts = {}, dropped = 0, stages = {}, stageKeys = 0, errors = {}, map = { name = name, inst = inst },
     game = ns.GAME, client = ns.CLIENT, locale = U.read(GetLocale), build = (U.call(GetBuildInfo)),
-    addon = U.value(ns.Api.AddOnMetadata("Highground", "Version")) }
+    addon = ns.Api.AddOnVersion("Highground") }
   table.insert(list, 1, session)
   while #list > P.KEEP do table.remove(list) end
   wipe(death)
@@ -235,8 +206,7 @@ end
 local function Resume()
   local list, inst = Core.db.bgProfiles, select(2, Instance())
   local s = type(list) == "table" and list[1]
-  if not (s and not s.ended and s.map.inst == inst and time() - s.started < P.MAX_AGE) then return false end
-  if GetTime() < s.t0 then s.t0 = GetTime() - (time() - s.started) end -- the computer restarted
+  if not P.PrepareResume(s, inst) then return false end
   session = s
   wipe(death)
   P.Add("resume", "runtime=" .. Runtime())
@@ -249,7 +219,7 @@ local function CloseStale()
   local list = Core.db.bgProfiles
   local s = type(list) == "table" and list[1]
   if s and not s.ended then
-    s.ended, s.stop = time(), "lost"
+    s.ended, s.stop = time(), s.stop or "lost"
     return #s.rows, s.map.name
   end
 end
@@ -262,24 +232,46 @@ local RELOAD, NOT_NOW = "highground.profiler.reload_now.dfacbf", "highground.com
 local pending
 local regen = U.Events({}, "bg profiler reload", "battlegrounds")
 
+local function Layout(w)
+  local Kit = ns.Kit
+  local buttons = Kit.FitButton(w.later, 140) + Kit.FitButton(w.reload, 180)
+  w:SetWidth(math.max(520, buttons + 64))
+  w:LayoutHeader()
+  local function Height(text)
+    text:SetWidth(w:GetWidth() - 48)
+    text:SetHeight(0)
+    local height = math.ceil(text:GetStringHeight()) + 2
+    text:SetHeight(height)
+    return height
+  end
+  local top = w.head:GetHeight() + 16
+  Kit.Place(w.body, "TOPLEFT", w, "TOPLEFT", 24, -top)
+  w:SetHeight(math.max(246, top + Height(w.body) + 10 + Height(w.status) + 68))
+end
+
 local function Build()
   if P.win then return P.win end
-  local Kit, Theme, L = ns.Kit, ns.Theme, ns.Localization
+  local Kit, L = ns.Kit, ns.Localization
   local w = L.BindWidget(Kit.Dialog("HighgroundProfilerReload", { title = ns.Locale:Get(TITLE), width = 520, height = 250,
-    child = true }), { title = TITLE })
+    titleRole = "title", wrapTitle = true, child = true }), { title = TITLE })
   P.win = w
-  w.body = Theme.Text(w.content, "body", "text")
-  w.body:SetPoint("TOPLEFT"); w.body:SetPoint("RIGHT"); w.body:SetHeight(90)
-  w.body:SetJustifyH("LEFT"); w.body:SetJustifyV("TOP"); w.body:SetWordWrap(true)
-  w.status = Theme.Text(w, "body", "warning")
-  w.status:SetPoint("BOTTOMLEFT", 24, 64); w.status:SetPoint("RIGHT", -24, 0); w.status:SetJustifyH("LEFT")
+  w.body = Kit.Paragraph(w, "body", "text", { nonSpaceWrap = true })
+  w.status = Kit.Paragraph(w, "body", "warning")
+  w.status:SetPoint("BOTTOMLEFT", 24, 68)
   w.later = L.Bind(Kit.Button(w, ns.Locale:Get(NOT_NOW), 140, 32, { onClick = function() w:Hide() end }), NOT_NOW)
   w.later:SetPoint("BOTTOMLEFT", 24, 24)
   w.reload = L.Bind(Kit.Button(w, ns.Locale:Get(RELOAD), 180, 32, { tone = "accent", onClick = function()
-    local ok, problem = ns.Modules.Reload()
-    if not ok then w.status:SetText(problem or "") end
+    local ok, problem, key = ns.Modules.Reload()
+    if not ok then
+      if key then L.Bind(w.status, key) else w.status:SetText(problem or "") end
+      Layout(w)
+    end
   end }), RELOAD)
   w.reload:SetPoint("BOTTOMRIGHT", -24, 24)
+  w:HookScript("OnShow", Layout)
+  local function Refresh() if w:IsVisible() then Layout(w) end end
+  Kit.OnLocale(w, Refresh)
+  Core.OnFontScaleChange(Refresh)
   return w
 end
 
@@ -293,6 +285,7 @@ function P.Offer(count, map)
   local w = Build()
   ns.Localization.Bind(w.body, BODY, { count = count, map = map or "?" })
   w.status:SetText("")
+  if w:IsVisible() then Layout(w) end
   ns.Kit.Windows.Show(w)
 end
 
@@ -333,6 +326,9 @@ function P.Start(say)
   if P.Armed() or session then
     return say(ns.Locale:Get("highground.profiler.the_battleground_profiler_is_already_on_hg.ec2e72"))
   end
+  -- A previous offer should not interrupt a newly armed recording.
+  if pending then pending = nil; regen:UnregisterEvent("PLAYER_REGEN_ENABLED") end
+  if P.win and P.win:IsShown() then P.win:Hide() end
   Core.db.bgProfilerOn = true
   if InBattleground() then
     CloseStale()

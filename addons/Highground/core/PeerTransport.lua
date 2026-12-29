@@ -126,7 +126,8 @@ function P.SetPreference(key, value)
   if key ~= "peerDiscovery" and key ~= "peerRealmDiscovery" and key ~= "peerVersionNotices" then return end
   Core.db[key] = value == true
   if not P.RealmEnabled() then Leave(); ns.Chat.LeaveOtherChannels("HighgroundUsers") end
-  if not P.Enabled() then P.Clear(); wipe(due) end
+  if not P.Enabled() then P.Clear(); wipe(due)
+  elseif key == "peerRealmDiscovery" and not P.RealmEnabled() then P.ForgetRealm() end
   dirty = true
   P.RefreshContexts()
 end
@@ -211,7 +212,7 @@ function P.Diagnostics()
 end
 
 local function Send(context)
-  local version = P.VersionParts(P.Version()) and P.Version() or "?"
+  local version = P.AnnouncementVersion()
   local text = "1|" .. P.scope .. "|" .. version
   if #text > 160 then return false end
   if context == "CHANNEL" and not ns.Caps.addonChannel then

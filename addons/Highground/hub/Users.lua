@@ -26,28 +26,28 @@ function Hub.BuildUsers()
   w.scroll = scroll
   scroll:SetPoint("TOPLEFT", 16, -16); scroll:SetPoint("BOTTOMRIGHT", -8, 12)
   local body, parts = scroll.body, {}
-  local function Text(text, role, color)
+  local function Text(key, role, color)
     local fs = Kit.Paragraph(body, role, color)
-    fs:SetText(text)
+    if key then ns.Localization.Bind(fs, key) end
     parts[#parts + 1] = { frame = fs, text = true }
     return fs
   end
-  Text(ns.Locale:Get("highground.users.addon_users.dc08ad"), "title", "titleText")
-  Text(ns.Locale:Get("highground.users.counts_include_you_members_of_the_latest.c57c11"), "body", "textMuted")
-  w.total = Text("", "heading", "accent")
+  Text("highground.users.addon_users.dc08ad", "title", "titleText")
+  Text("highground.users.counts_include_you_members_of_the_latest.c57c11", "body", "textMuted")
+  w.total = Text(nil, "heading", "accent")
   w.rows = {}
   for _, def in ipairs(rows) do
     local row = CreateFrame("Frame", nil, body)
     row.label = Kit.Paragraph(row, "body", "text")
-    row.label:SetText(def[2]); row.label:SetPoint("TOPLEFT")
+    ns.Localization.BindField(row.label, def, 2); row.label:SetPoint("TOPLEFT")
     row.value = Kit.Paragraph(row, "body", "textMuted")
     row.value:SetPoint("TOPRIGHT"); row.value:SetJustifyH("RIGHT")
     w.rows[def[1]] = row
     parts[#parts + 1] = { frame = row, row = true }
   end
-  w.status = Text("", "body", "textMuted")
-  w.connection = Text("", "body", "textMuted")
-  w.roster = Text("", "body", "textMuted")
+  w.status = Text(nil, "body", "textMuted")
+  w.connection = Text(nil, "body", "textMuted")
+  w.roster = Text(nil, "body", "textMuted")
   w.refresh = ns.Localization.Bind(Kit.Button(body, ns.Locale:Get("highground.users.refresh_members.1b7daa"), 240, 32, { onClick = function()
     if w.sample then
       local sample = w.sample
@@ -66,32 +66,33 @@ function Hub.BuildUsers()
   parts[#parts + 1] = { frame = w.refresh, button = true }
   w.diagnostics = ns.Localization.Bind(Kit.Button(body, ns.Locale:Get("highground.users.copy_diagnostics.973495"), 240, 32, { onClick = Hub.CopyUsersDiagnostics }), "highground.users.copy_diagnostics.973495")
   parts[#parts + 1] = { frame = w.diagnostics, button = true }
-  w.limit = Text("", "body", "warning")
-  Text(ns.Locale:Get("highground.users.versions.a23910"), "heading", "text")
-  w.version = Text("", "body", "text")
-  w.versions = Text("", "body", "textMuted")
-  Text(ns.Locale:Get("reputation.window.preferences.9dfd34"), "heading", "text")
+  w.limit = Text(nil, "body", "warning")
+  Text("highground.users.versions.a23910", "heading", "text")
+  w.version = Text(nil, "body", "text")
+  w.versions = Text(nil, "body", "textMuted")
+  Text("reputation.window.preferences.9dfd34", "heading", "text")
   w.toggles = {}
   for _, def in ipairs({
-    { "peerDiscovery", ns.Locale:Get("highground.users.detect_and_announce_highground_users.2c9966") },
-    { "peerRealmDiscovery", ns.Locale:Get("highground.users.include_realm_faction_discovery.53025e") },
-    { "peerVersionNotices", ns.Locale:Get("highground.users.notify_me_when_a_newer_release_is.98c128") },
+    { "peerDiscovery", "highground.users.detect_and_announce_highground_users.2c9966" },
+    { "peerRealmDiscovery", "highground.users.include_realm_faction_discovery.53025e" },
+    { "peerVersionNotices", "highground.users.notify_me_when_a_newer_release_is.98c128" },
   }) do
     local key = def[1]
-    local toggle = Kit.Toggle(body, def[2], { onChange = function(_, on)
+    local toggle = Kit.Toggle(body, "", { onChange = function(_, on)
       P.SetPreference(key, on); w:Refresh()
     end })
+    ns.Localization.Bind(toggle.label, def[2])
     w.toggles[key] = toggle
     parts[#parts + 1] = { frame = toggle, toggle = true }
   end
-  Text(ns.Locale:Get("highground.users.channel_membership_does_not_confirm_a_responding.ee5706"), "body", "textMuted")
+  Text("highground.users.channel_membership_does_not_confirm_a_responding.ee5706", "body", "textMuted")
 
   function scroll:onLayout(width)
     local y = 0
     for _, part in ipairs(parts) do
       local f = part.frame
       if f:IsShown() then
-        local partWidth = part.button and math.min(width, 240) or width
+        local partWidth = part.button and math.min(width, Kit.LabelWidth(f, 240)) or width
         f:SetWidth(partWidth)
         local height
         if part.row then
@@ -124,7 +125,7 @@ function Hub.BuildUsers()
     end
     self.status:SetText(sample and ns.Locale:Get("highground.users.guide_sample_refresh_members_cycles_through_a.884cfc") or P.Status())
     self.connection:SetText(sample and ns.Locale:Get("highground.users.your_live_discovery_and_settings_are_unchanged.0d55c6") or P.ConnectionStatus())
-    self.roster:SetText(sample and sample.text or P.Roster.Status())
+    self.roster:SetText(sample and Kit.Text(sample.text) or P.Roster.Status())
     self.refresh:SetEnabled(sample ~= nil or P.RealmEnabled())
     self.refresh:RefreshBusy()
     self.diagnostics:SetEnabled(sample == nil)
@@ -135,7 +136,14 @@ function Hub.BuildUsers()
       or ns.Locale:Get("highground.users.no_newer_release_detected_this_is_not.b2b917")) }))
     local versions, lines, others = {}, {}, 0
     for version in pairs(data.versions) do versions[#versions + 1] = version end
-    table.sort(versions, function(a, b) return b == "?" and a ~= "?" or P.Newer(a, b) end)
+    -- Remote entries are releases or "?". Keep a known local prerelease
+    -- separate from the unknown peers without treating it as a release.
+    local localBuild = P.AnnouncementVersion() == "?" and P.Version()
+    table.sort(versions, function(a, b)
+      if a == "?" or b == "?" then return a ~= "?" end
+      if a == localBuild or b == localBuild then return a ~= b and a == localBuild end
+      return P.Newer(a, b)
+    end)
     for i, version in ipairs(versions) do
       if i <= 6 then lines[#lines + 1] = (version == "?" and ns.Locale:Get("highground.users.development_unknown.ac62a0") or version) .. ": " .. data.versions[version]
       else others = others + data.versions[version] end
@@ -158,6 +166,11 @@ function Hub.BuildUsers()
     w:Refresh(true); ticker.Start()
   end)
   w:SetScript("OnHide", function() ticker.Stop(); w.sample, w.sampleRefresh = nil, nil end)
+  Kit.OnLocale(w, function()
+    -- BusyButton temporarily owns its text while the request is pending.
+    w.refresh:SetText(ns.Locale:Get("highground.users.refresh_members.1b7daa"))
+    w:Refresh()
+  end)
   ns.Core.OnFontScaleChange(function() if w:IsVisible() then scroll:Refresh() end end)
   return w
 end
@@ -168,16 +181,17 @@ function Hub.UsersSample(mode)
   w.sampleRefresh = nil
   local full, fallback = mode == "members", mode == "fallback"
   local count = full and 4 or 3
-  local version = P.VersionParts(P.Version()) and P.Version() or "?"
-  local versions = { [version] = 2 }
+  local version = P.AnnouncementVersion()
+  local versions = { [P.LocalVersion()] = 1 }
+  versions[version] = (versions[version] or 0) + 1
   versions["?"] = (versions["?"] or 0) + 1
   local data = { total = count, realm = count, selfCount = 1, unconfirmed = full and 1 or 0,
     roster = not fallback, versions = versions,
     contexts = { PARTY = 0, RAID = 0, INSTANCE_CHAT = 0, GUILD = 2, CHANNEL = count },
     active = { GUILD = true, CHANNEL = true } }
   w.sample = { data = data, next = full and "departure" or fallback and "members" or "fallback",
-    text = fallback and ns.Locale:Get("highground.users.channel_member_list_is_unavailable_using_recent.28cb94")
-      or (ns.Locale:Format("highground.users.count_channel_members_in_the_last_complete.f17160", { count = count })) }
+    text = fallback and { key = "highground.users.channel_member_list_is_unavailable_using_recent.28cb94" }
+      or { key = "highground.users.count_channel_members_in_the_last_complete.f17160", values = { count = count } } }
   w:Refresh(true)
 end
 

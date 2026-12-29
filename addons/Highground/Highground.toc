@@ -221,6 +221,7 @@ features/battlegrounds/core/Migrations.lua
 features/battlegrounds/core/Events.lua
 core/Diagnostics.lua
 core/Profiler.lua
+core/ProfilerRecords.lua
 core/ProfilerProbes.lua
 commands/Diagnostics.lua
 commands/Settings.lua

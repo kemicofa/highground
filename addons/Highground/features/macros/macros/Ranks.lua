@@ -46,21 +46,6 @@ function Ranks.Pin(spell, rank)
   return Locale:Format("macros.ranks.spell_value2_rank.c0a015", { spell = string.format("%s", spell), value2 = string.format("%s", RANK or "Rank"), rank = string.format("%d", rank) })
 end
 
--- body with each "Name(Rank N)" replaced where to(name, n) returns a new
--- rank. Returns the new body and how many changed.
-function Ranks.Rewrite(body, to)
-  local count = 0
-  local out = body:gsub("([^%]\n;,]+)%(([^%d%(%)]+)(%d+)%)", function(before, word, n)
-    local name = before:gsub("^%s*[/#]%S+%s*", ""):gsub("^reset=%S+%s*", ""):gsub("^!", "")
-    name = name:match("^%s*(.-)%s*$")
-    local new = name ~= "" and to(name, tonumber(n))
-    if not new or new == tonumber(n) then return nil end
-    count = count + 1
-    return before .. "(" .. word .. new .. ")"
-  end)
-  return out, count
-end
-
 -- Spell IDs on your action buttons: { [slot] = id }.
 function Ranks.Buttons()
   local out = {}
@@ -110,17 +95,31 @@ function Ranks.Update()
   return moved
 end
 
-local function Place(slot, previous, id)
+-- When supplied, the fourth return is the spell ID. The second is a
+-- spellbook index. An unreadable cursor must never look empty.
+local function Cursor()
+  local ok, kind, _, _, id = pcall(GetCursorInfo)
+  if not ok or Host.secret(kind) or Host.secret(id) then return "unavailable" end
+  return kind, id
+end
+
+local function OnBar(slot, expected)
   local kind, action = Call(GetActionInfo, slot)
-  if Plain(kind) ~= "spell" or Plain(action) ~= previous or not GetCursorInfo or GetCursorInfo() then return false end
+  return Plain(kind) == "spell" and Plain(action) == expected
+end
+
+local function Place(slot, previous, id)
+  if InCombatLockdown() or not OnBar(slot, previous) or Cursor() then return false end
   Call(Host.Api.Fn("C_Spell", "PickupSpell"), id)
-  -- An unavailable spell can leave the cursor empty. Placing an empty
-  -- cursor would take the old action off the bar.
-  if GetCursorInfo() ~= "spell" then return false end
+  -- An empty cursor would remove the original action. Another spell
+  -- may belong to a newer drag and must stay on the cursor.
+  local kind, held = Cursor()
+  if kind ~= "spell" or held and held ~= id then return false end
+  if InCombatLockdown() or not OnBar(slot, previous) then Call(ClearCursor); return false end
   Call(PlaceAction, slot)
-  Call(ClearCursor)
-  kind, action = Call(GetActionInfo, slot)
-  return Plain(kind) == "spell" and Plain(action) == id
+  kind, held = Cursor()
+  if kind == "spell" and (not held or held == previous or held == id) then Call(ClearCursor) end
+  return OnBar(slot, id)
 end
 
 -- A manual request includes every lower rank; automatic requests preserve
@@ -138,14 +137,22 @@ local function Request(moved)
   return request
 end
 
+local retry
 local function Apply(attempt)
   local request = attempt.value
-  request.waitingFor = InCombatLockdown() and "combat" or GetCursorInfo and GetCursorInfo() and "cursor" or nil
-  if request.waitingFor then
-    if request.waitingFor == "cursor" and C_Timer then
-      C_Timer.After(1, function() if Ranks.upgrade:IsCurrent(attempt) then Ranks.Flush() end end)
-    end
+  local locked = InCombatLockdown()
+  local held = not locked and Cursor()
+  request.waitingFor = locked and "combat" or held and held ~= "unavailable" and "cursor" or nil
+  if request.waitingFor == "cursor" then
+    if retry and not retry.running then retry.Start() end
     return nil
+  end
+  if retry then retry.Stop() end
+  if locked then return nil end
+  if held == "unavailable" then
+    Ranks.upgrade:Finish(attempt, "failed")
+    Host.Say(Locale:Get("macros.ranks.failed"))
+    return 0, 0, 1
   end
   local moved = request.kind == "learned" and request.moves or nil
   local buttons, macros, failed = 0, 0, 0
@@ -189,6 +196,9 @@ end
 -- moved = Ranks.Update() result, or nil for every lower rank. A pending
 -- attempt records whether combat or the cursor is blocking application.
 function Ranks.Apply(moved)
+  -- New observations get their own first deadline. Polling a busy cursor
+  -- keeps the current attempt and ticker until the blocker changes.
+  if retry then retry.Stop() end
   return Apply(Ranks.upgrade:Start(Request(moved)))
 end
 
@@ -304,9 +314,11 @@ end
 -- Apply moves kept for later.
 function Ranks.Flush()
   local pending = Ranks.upgrade.current
-  if not pending then return end
-  -- Retire the previous retry callback before checking the blocker again.
-  local buttons, macros = Apply(Ranks.upgrade:Start(pending.value))
+  if not pending then
+    if retry then retry.Stop() end
+    return
+  end
+  local buttons, macros = Apply(pending)
   if buttons then Report(buttons, macros) end
 end
 
@@ -322,6 +334,7 @@ end
 local function Stale() trackedStale = true end
 -- Games without ranks register nothing.
 if Ranks.Supported() then
+  retry = Host.Ticker(1, Ranks.Flush, "macro ranks")
   Host.Events({ SPELLS_CHANGED = function() presets = nil; SpellsChanged() end,
     ACTIONBAR_SLOT_CHANGED = Stale, UPDATE_MACROS = Stale,
     PLAYER_REGEN_ENABLED = function() Ranks.Flush() end },

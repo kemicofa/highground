@@ -371,6 +371,7 @@ features/macros/macros/Explain.lua
 features/macros/macros/Highlight.lua
 features/macros/macros/Analyze.lua
 features/macros/macros/Ranks.lua
+features/macros/macros/RankText.lua
 features/macros/macros/General.lua
 features/macros/macros/Scripts.lua
 features/macros/macros/ClassesA.lua

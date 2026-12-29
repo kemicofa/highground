@@ -8,11 +8,17 @@ local function Foreign() local locale = H.Locale(); return locale ~= "enUS" and 
 -- then game; unknown names (already localized input) stay as they are.
 function M.LocalSpell(name, game, class)
   if type(name) ~= "string" or not Foreign() then return name end
-  local id = class and M.CLASS_SPELL_IDS[class] and M.CLASS_SPELL_IDS[class][name] or M.SpellIDs[name]
+  local spell = name
+  if M.Ranks and (name:find("(", 1, true) or name:sub(1, 1) == "!") then spell = M.Ranks.Parse(name) end
+  local id = class and M.CLASS_SPELL_IDS[class] and M.CLASS_SPELL_IDS[class][spell] or M.SpellIDs[spell]
   if type(id) == "table" then id = M.ForGame(id, game) end
   if id then
     local localized = H.value(H.SpellName(id))
-    if type(localized) == "string" then return localized end
+    if type(localized) == "string" then
+      if spell == name then return localized end
+      local first, last = name:find(spell, 1, true)
+      return name:sub(1, first - 1) .. localized .. name:sub(last + 1)
+    end
   end
   return name
 end

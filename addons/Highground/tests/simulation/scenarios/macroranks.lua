@@ -224,6 +224,57 @@ test("manual rank requests keep their scope through combat, new ranks and a busy
   sim:assertHealthy()
 end)
 
+test("a busy cursor can outlast timer refusal and combat without losing the upgrade", function()
+  local sim = new("retail", nil, ranked)
+  local op, env = sim.ns.Macros.Ranks.upgrade, sim.env
+  sim.bar[1], sim.cursor = 101, 201
+  env.C_Timer.NewTicker = function() return false end
+  env.C_Timer.After = function() return false end
+  sim:command("macros ranks")
+  local first = op.current
+  sim:advance(3)
+  equal(op.current, first, "polling keeps one pending request")
+  equal(sim.cursor, 201, "leave a busy cursor alone")
+  sim:setCombat(true)
+  sim.cursor = nil
+  sim:advance(1.1)
+  equal(op.current.value.waitingFor, "combat", "recheck combat before placing")
+  equal(sim.bar[1], 101, "no change in combat")
+  sim:setCombat(false)
+  equal(sim.bar[1], 102, "combat exit finishes the upgrade")
+  equal(op.current, nil, "no pending work")
+  sim:assertHealthy()
+end)
+
+test("rank placement rechecks the spell, slot and cursor owner", function()
+  local sim = new("retail", nil, ranked)
+  local R, env = sim.ns.Macros.Ranks, sim.env
+  local pickup = env.C_Spell.PickupSpell
+  sim.bar[1] = 101
+  env.GetCursorInfo = function() if sim.cursor then return "spell", 3, "spell", sim.cursor end end
+  env.C_Spell.PickupSpell = function() sim.cursor = 201 end
+  local buttons, _, failed = R.Apply()
+  equal(buttons, 0, "wrong spell never placed")
+  equal(failed, 1, "wrong spell reported")
+  equal(sim.bar[1], 101, "original button intact")
+  equal(sim.cursor, 201, "unexpected cursor contents left alone")
+  sim.cursor = nil
+  env.C_Spell.PickupSpell = function(id) pickup(id); sim.bar[1] = 201 end
+  R.Apply()
+  equal(sim.bar[1], 201, "a changed slot is no longer ours to update")
+  equal(sim.cursor, nil, "only the picked spell is released")
+  sim.bar[1], env.C_Spell.PickupSpell = 101, pickup
+  env.PlaceAction = function(slot) sim.bar[slot], sim.cursor = sim.cursor, 201 end
+  R.Apply()
+  equal(sim.bar[1], 102, "correct spell moved")
+  equal(sim.cursor, 201, "new cursor content preserved after placement")
+  env.GetCursorInfo = function() error("unavailable") end
+  sim:command("macros ranks")
+  equal(R.upgrade.state, "failed", "unreadable cursor ends the operation safely")
+  equal(sim.cursor, 201, "unreadable cursor preserved")
+  sim:assertHealthy()
+end)
+
 test("rank feedback is whole sentences with each language's counts and lists", function()
   local sim = new("retail", nil, ranked)
   local Ranks, Loc = sim.ns.Macros.Ranks, sim.ns.Localization

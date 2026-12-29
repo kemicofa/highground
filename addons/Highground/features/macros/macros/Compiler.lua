@@ -33,6 +33,20 @@ for _, c in ipairs(C.MORE_COMMANDS) do
   if not C.COMMANDS[c] and not C.EMOTES[c] then C.COMMANDS[c] = "plain" end
 end
 
+-- English aliases and the client's spell and item commands. Only these
+-- commands can carry spell references subject to rank upgrades.
+local actions = { spell = "cast" }
+for _, verb in ipairs({ "cast", "use", "castsequence", "castrandom", "userandom" }) do
+  actions[verb] = verb
+  for i = 1, 20 do
+    local alias = _G["SLASH_" .. verb:upper() .. i]
+    if type(alias) ~= "string" then break end
+    local word = alias:lower():match("^/(%S+)$")
+    if word and not C.COMMANDS[word] then actions[word] = verb end
+  end
+end
+function C.ActionVerb(cmd) return actions[cmd] end
+
 -- Slash commands and emotes the running client knows: Blizzard's and every
 -- addon's (SlashCmdList with its SLASH_NAMEn strings, EMOTEn_CMDm tokens).
 -- Read once; empty outside the game.
@@ -247,6 +261,7 @@ function C.Compile(text, game)
       firstCode = firstCode or n
       local cmd, args = line:match("^/(%S+)%s*(.-)$")
       cmd = (cmd or ""):lower()
+      cmd = C.ActionVerb(cmd) or cmd
       entry.cmd, entry.args = cmd, args or ""
       local kind = C.COMMANDS[cmd] or (C.EMOTES[cmd] and "emote") or C.InClient(cmd)
       if not kind then
@@ -278,6 +293,7 @@ function C.Compile(text, game)
             if #c.steps == 0 then add("error", Locale:Get("shared.copy.castsequence_needs_spells_separated_by_commas.b6d748")) end
           elseif cmd == "castrandom" or cmd == "userandom" then
             list = c.action
+            c.steps = Host.Split(list)
           end
           if list and list:match("%S") and ("," .. list .. ","):find(",%s*,") then
             add("error", Locale:Get("macros.steps.missing"))

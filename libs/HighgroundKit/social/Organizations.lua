@@ -135,6 +135,10 @@ local function SameRuleset(info, name, self)
   return realm ~= nil and (realm == Realm(Core.myRealm) or realm == Realm(ns.Scope.Ruleset()))
 end
 
+local function Online(presence, statuses)
+  return presence ~= nil and (presence == statuses.Online or presence == statuses.Away or presence == statuses.Busy)
+end
+
 local function Member(info, self)
   if not Table(info) then return end
   local name = Text(info.name)
@@ -144,7 +148,7 @@ local function Member(info, self)
   local role, presence = U.value(info.role), U.value(info.presence)
   local statuses = Enum and Enum.ClubMemberPresence or {}
   if not name then return end
-  local online = presence ~= nil and (presence == statuses.Online or presence == statuses.Away or presence == statuses.Busy)
+  local online = Online(presence, statuses)
   -- presence: "online", "mobile" (the app cannot receive addon messages),
   -- "offline", or "unknown" while the game has not reported it. Only
   -- "online" members are chosen as recipients; only "offline" is final.
@@ -186,6 +190,42 @@ local function GuildMember(name, rank, officer)
     presence = online == true and "online" or online == false and "offline" or "unknown" }
 end
 
+local function ClubRoster(id, clubId)
+  if not C_Club.GetClubMembers or not C_Club.GetMemberInfo then return nil, "unavailable" end
+  if not C_Club.AreMembersReady or U.read(C_Club.AreMembersReady, clubId) == true then
+    local ids = Table(U.read(C_Club.GetClubMembers, clubId))
+    if ids then return ids, "ready" end
+  end
+  O.RequestRoster(id)
+  return nil, "loading"
+end
+
+-- Visit at most one lap of a community in native order. The cursor is
+-- only a position in the latest list, never a saved recipient or permission.
+-- Returning false from visit stops before fetching another member.
+function O.VisitOnline(id, cursor, visit)
+  local kind, clubId = Resolve(id)
+  if kind ~= "community" then return cursor, "unavailable" end
+  local ids, status = ClubRoster(id, clubId)
+  if not ids then return cursor, status end
+  local statuses = Enum and Enum.ClubMemberPresence or {}
+  local index = memberIDs[id] or {}
+  memberIDs[id] = index
+  for step = 0, #ids - 1 do
+    local position = ((cursor or 0) + step) % #ids + 1
+    local memberId = U.value(ids[position])
+    local info = memberId and Table(U.read(C_Club.GetMemberInfo, clubId, memberId))
+    if info and Online(U.value(info.presence), statuses) then
+      local member = Member(info)
+      if member then
+        index[member.name] = memberId
+        if visit(member.name) == false then return position, status end
+      end
+    end
+  end
+  return 0, status
+end
+
 function O.Members(id, moderatorsOnly)
   local kind, clubId = Resolve(id)
   local members = {}
@@ -201,13 +241,9 @@ function O.Members(id, moderatorsOnly)
       if officer or not moderatorsOnly then members[#members + 1] = GuildMember(name, rank, officer) end
     end
     if next(G.ranks) == nil then O.RequestRoster(id); return members, "loading" end
-  elseif C_Club.GetClubMembers and C_Club.GetMemberInfo then
-    if C_Club.AreMembersReady and U.read(C_Club.AreMembersReady, clubId) ~= true then
-      O.RequestRoster(id)
-      return members, "loading"
-    end
-    local ids = Table(U.read(C_Club.GetClubMembers, clubId))
-    if not ids then O.RequestRoster(id); return members, "loading" end
+  else
+    local ids, status = ClubRoster(id, clubId)
+    if not ids then return members, status end
     local index = moderatorsOnly and memberIDs[id] or {}
     index = index or {}
     for _, memberId in ipairs(ids) do
@@ -224,7 +260,7 @@ function O.Members(id, moderatorsOnly)
       end
     end
     memberIDs[id] = index
-  else return members, "unavailable" end
+  end
   if not moderatorsOnly then table.sort(members, function(a, b) return a.name < b.name end) end
   return members, "ready"
 end

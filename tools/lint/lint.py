@@ -145,7 +145,7 @@ def global_reads(root, lua_files):
 
 
 def repository_path(root, name):
-    """name (relative to root, possibly through a libs/ or features/ link) relative to the repository."""
+    """Return a source path relative to the repository, resolving the libs/ link."""
     path = Path(os.path.realpath(Path(root) / name))
     real = Path(os.path.realpath(REPOSITORY))
     return path.relative_to(real).as_posix() if path.is_relative_to(real) else path.as_posix()
@@ -264,7 +264,6 @@ def validate(root, tocs, modules=(), allowed_globals=(), allowed_prefixes=(), ma
     tocs maps each TOC to the module globs it must load, or is a list of
     TOCs that share modules.
     """
-    require_luajit()
     if not isinstance(tocs, dict):
         tocs = {toc: modules for toc in tocs}
     runtime_lua = set()
@@ -272,10 +271,16 @@ def validate(root, tocs, modules=(), allowed_globals=(), allowed_prefixes=(), ma
         loaded = loaded_files(root, toc_entries(root, toc))
         check_unloaded(root, loaded, globs, toc)
         runtime_lua.update(name for name in loaded if name.endswith(".lua"))
+    return runtime_lua, validate_runtime(root, runtime_lua, allowed_globals, allowed_prefixes, max_lines)
+
+
+def validate_runtime(root, runtime_lua, allowed_globals=(), allowed_prefixes=(), max_lines=MAX_LINES):
+    """Run source checks on a validated load set and return the compiled Lua file count."""
+    require_luajit()
     check_globals(root, runtime_lua, allowed_globals, allowed_prefixes)
     compiled = check_sources(root, max_lines)
     check_scopes(root, runtime_lua)
-    return runtime_lua, compiled
+    return compiled
 
 
 def stale_entries(root, analysis, baseline):

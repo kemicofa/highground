@@ -91,6 +91,10 @@ Kit buttons built their hover and press layers, halo, glint and selection strip 
 
 WoW Forever logs in with 2,532 instead of 12,100. About 2,000 of what remains are the secure enemy rows, which must exist before combat. The simulator's retained heap after login fell from 48.8 to 31.1 MiB on Cata; it includes simulated widgets and is not WoW's memory meter. Idle allocations (`tools/performance_idle.lua`) are unchanged. `tests/performance_test.lua` keeps login under 3,000 regions and every page unbuilt until opened, and `tests/ui_components.lua` budgets an idle button.
 
+## Bounty requests in large communities
+
+Each two-minute request or manual refresh visits at most one lap of the current roster. A full queue skips that walk. The 1,000-member fixture in `tests/reputation_performance_test.lua` under `addons/Highground/` measures native work with 128 free slots. The first request read 385 member records including live authorization, down from 1,256. A second request with no free slots read none. Sparse online rosters may require a full walk. Keep the tests for offline members, repeated rounds and two communities sharing the queue alongside the allocation limit.
+
 ## Bounty lookups near many players
 
 Nameplate, Nearby and battleground-roster scans ask whether each visible player

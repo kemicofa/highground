@@ -9,7 +9,7 @@ local Core, Bounty = ns.Core, ns.Bounty
 -- with the bounty's audience. Also reports guild bounty
 -- messages (bounty/Sync.lua events) in chat.
 ---------------------------------------------------------------------------
--- This addon's src/sounds (ns.SOUNDS); Highground imports src/ as features/bounties.
+-- The cue lives under Highground's features/bounties/sounds/.
 Bounty.SOUND = (ns.SOUNDS or ("Interface\\AddOns\\" .. ADDON .. "\\features\\bounties\\sounds\\")) .. "bounty.ogg"
 Bounty.ICON = "Interface\\Icons\\INV_Misc_Coin_01"
 Bounty.ICON_CROP = { 0.08, 0.92, 0.08, 0.92 } -- trims the icon border

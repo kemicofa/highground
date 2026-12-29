@@ -1,6 +1,5 @@
 local _, ns = ...
 local Commands, Core = ns.Commands, ns.Core
--- Highground Bounties sets /hgb (its Host.lua).
 local CMD = ns.BOUNTY_CMD or "/hg bounty"
 
 local USAGE = ns.Locale:Format("shared.commands.cmd_board_list_add_gold_name_note.cf3ad9", { CMD = CMD })
@@ -67,7 +66,9 @@ function Commands.bounty(arg, msg, say)
     local _, text = Bounty.Act(sub, name)
     say(text)
   elseif sub == "sync" then
-    say(M.Sync(Bounty.RequestSync()))
+    local id = rest ~= "" and rest:lower() or "guild"
+    if id ~= "guild" and not Bounty.Organizations.ValidID(id) then return say(ns.CommandCatalog.Usage("bounty sync")) end
+    say(M.Sync(Bounty.RequestSync(id)))
   elseif sub == "test" then
     Bounty.Preview.Command(rest)
   elseif sub == "guide" then

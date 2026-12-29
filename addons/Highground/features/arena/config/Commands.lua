@@ -1,7 +1,6 @@
 local _, ns = ...
 local C = ns.CommandCatalog
--- Retained standalone hosts have their own slash entry points. Games
--- without arenas have no Arena module (core/Modules.lua).
+-- Games without arenas have no Arena module (core/Modules.lua).
 if not C or ns.Modules and not ns.Modules.byKey.arena then return end
 C.Register("arena", "highground.modules.arena.1a4ba8", {
   C.Action("arena", "arena.commands.show_arena_panel_status_in_chat.78bdd2", "arena.commands.show_arena_status.d5cf4d"),

@@ -1,6 +1,5 @@
 local _, ns = ...
 local C = ns.CommandCatalog
--- Retained standalone hosts have their own slash entry points.
 if not C then return end
 local A, L = C.Action, C.Link
 C.Register("bounties", "highground.modules.bounties.eba0bf", {
@@ -35,7 +34,17 @@ C.Register("bounties", "highground.modules.bounties.eba0bf", {
   A("guide bounty_post", "bounties.commands.start_or_resume_posting_and_claim_review.194f13", "highground.toursteps.start_posting_guide.4cedfa"),
   A("guide bounty_hunt", "bounties.commands.start_or_resume_hunting_and_claiming_lessons.fdaa22", "highground.toursteps.start_hunting_guide.46a876"),
   A("bounty list", "bounties.commands.print_current_bounties_in_chat.31f7d0", "bounties.commands.print_bounty_list.7f367e"),
-  A("bounty sync", "bounties.commands.request_current_guild_bounties.6cda4c", "bounties.commands.request_guild_bounties.c3d630"),
+  A("bounty sync", "bounties.sync.command", "bounties.sync.label", { usage = "[BOARD]", fields = {
+    ns.Localization.Define({ label = ns.Locale:Get("shared.board.organization_board.e058cb"),
+      current = function() return "guild" end, choices = function()
+        local choices = { { key = "guild", label = ns.Locale:Get("bounty.audience.guild") } }
+        for _, org in ipairs(ns.Organizations.List()) do
+          if org.kind == "community" then
+            choices[#choices + 1] = { key = org.id, label = org.name .. " (" .. org.id .. ")" }
+          end
+        end
+        return choices
+      end }, { label = "shared.board.organization_board.e058cb" }) } }),
   A("bounty shared sync", "bounties.commands.request_shared_realm_faction_bounties.3ea9cd", "bounties.commands.request_shared_bounties.3b7f15"),
   L("bounty on", "bounties.commands.enable_or_disable_bounty_alerts.2ebb59", "bounty", "bounties.commands.bounty_alert_switch.e09f01", { aliases = { "bounty off" } }),
 }, {

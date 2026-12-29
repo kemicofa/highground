@@ -41,7 +41,12 @@ function Router._SameRoute(a, b)
 end
 function Router._Same(a, b) return Router._SameRoute(a, b) and Equal(a.state, b.state) end
 
-function Router._Failure(code, message) return { code = code, message = tostring(message or code) } end
+-- Refusals and thrown errors can carry arbitrary values. Never run a
+-- failing formatter again outside the protected navigation callback.
+function Router._Failure(code, message)
+  local ok, text = pcall(tostring, message or code)
+  return { code = code, message = ok and type(text) == "string" and text or code }
+end
 
 local function Integer(value) return type(value) == "number" and value == math.floor(value) and math.abs(value) < math.huge end
 
@@ -78,7 +83,8 @@ function Router:Has(name) return type(name) == "string" and self._routes[name] ~
 -- Resolve validates and copies a location without running redirects or guards.
 function Router:Resolve(target)
   if type(target) == "string" then target = { name = target } end
-  if type(target) ~= "table" or type(target.name) ~= "string" or target.name == "" then
+  if type(target) ~= "table" or getmetatable(target) ~= nil
+      or type(target.name) ~= "string" or target.name == "" then
     return nil, self._Failure("invalid_target", ns.Locale:Get("shared.router.expected_a_route_name_or_name_params.51d69d"))
   end
   local route = self._routes[target.name]

@@ -11,8 +11,24 @@ local Util = ns.Util
 -- lastError is the first "stage: message" key (read by Timers.Errors).
 Util.GuardStats = {}
 
+local function Message(value)
+  if Util.secret(value) then return "?" end
+  if type(value) == "string" then return value end
+  local text = Util.read(tostring, value)
+  return type(text) == "string" and text or "?"
+end
+
 local function Trace(e)
-  return tostring(e) .. "\n" .. (debugstack and debugstack(2, 6, 0) or "")
+  return Message(e) .. "\n" .. (Util.read(debugstack, 4, 6, 0) or "")
+end
+
+-- Error text can contain chat escapes, line breaks or long filenames.
+-- Display it literally and keep the original trace for saved diagnostics.
+function Util.ErrorLine(value, limit)
+  local text = Message(value):gsub("[%c]", " ")
+  limit = limit or 320
+  if #text > limit then text = ns.Text.ClipBytes(text, limit - 3) .. "..." end
+  return (text:gsub("|", "||"))
 end
 
 -- The host addon's version, read once the client API wrapper has loaded.
@@ -22,6 +38,61 @@ local function Version()
   return version or nil
 end
 
+Util.ERROR_LIMIT = 64
+local validated
+local MAX_COUNT = 9007199254740991 -- largest exact incrementable range for Lua doubles
+
+local function Count(value)
+  local n = Util.Number(value)
+  if n and n > 0 and n <= MAX_COUNT and n % 1 == 0 then return n end
+end
+
+local function Field(text)
+  if type(text) == "string" and text ~= "" then return text end
+end
+
+-- Valid legacy records may have just a time, or no build. Rebuild only
+-- this diagnostic table so a broken alias cannot change another setting.
+function Util.RepairErrors(db)
+  local source = db.errors
+  local dropped = Count(db.errorsDropped)
+  validated = nil
+  if type(source) == "table" and source ~= db then
+    local keys = {}
+    for key, row in pairs(source) do
+      if Field(key) and type(row) == "table" and row ~= db and row ~= source and Count(row.count) then
+        keys[#keys + 1] = key
+      end
+    end
+    if #keys > Util.ERROR_LIMIT then
+      -- Keep the first records, as the recorder does at runtime.
+      table.sort(keys, function(a, b)
+        local first, other = Field(source[a].first) or "", Field(source[b].first) or ""
+        if first == other then return a < b end
+        return first < other
+      end)
+    end
+    if #keys > 0 then validated = {} end
+    for i, key in ipairs(keys) do
+      local row = source[key]
+      local count = Count(row.count)
+      if i <= Util.ERROR_LIMIT then
+        validated[key] = { count = count, first = Field(row.first), version = Field(row.version), trace = Field(row.trace) }
+      else
+        dropped = math.min(MAX_COUNT, (dropped or 0) + count)
+      end
+    end
+  end
+  db.errors, db.errorsDropped = validated, dropped
+end
+
+-- Also handle an early guarded error before the addon's normal load pass
+-- and a replacement log. Repeated failures do not scan the saved table.
+function Util.ErrorRecords(db)
+  if db.errors ~= validated then Util.RepairErrors(db) end
+  return validated
+end
+
 -- Store a failure in HighgroundDB.errors (read after /reload and by /hg err):
 -- errors["stage: first line"] = { count, first = "YYYY-MM-DD HH:MM:SS",
 -- version, trace }, at most 64 keys (later new ones only count in
@@ -29,23 +100,31 @@ end
 -- tell old ones apart. Every new message, saved or not, sets Core.lastError.
 -- No saved table yet: stats only.
 function Util.RecordError(stage, err)
-  stage = tostring(stage or "?")
-  local key = stage .. ": " .. tostring(err):match("^[^\n]*")
+  stage = Message(Util.value(stage) or "?")
+  local trace = Message(err)
+  local key = stage .. ": " .. trace:match("^[^\r\n]*")
   local stats = Util.GuardStats[stage] or { errors = 0 }
   Util.GuardStats[stage] = stats
   stats.errors, stats.lastError = stats.errors + 1, stats.lastError or key
   local Core = ns.Core
   local db = Core and Core.db or _G[ns.SAVED_VARIABLE or "HighgroundDB"]
   if type(db) ~= "table" then return end
-  if type(db.errors) ~= "table" then db.errors = {} end
-  local rec = db.errors[key]
-  if type(rec) == "table" and type(rec.count) == "number" then rec.count = rec.count + 1; return end
-  local kept = 0
-  for _ in pairs(db.errors) do kept = kept + 1 end
+  local records = Util.ErrorRecords(db)
+  if not records then
+    records = {}
+    db.errors, validated = records, records
+  end
+  local rec = records[key]
+  local count = type(rec) == "table" and Count(rec.count)
+  if count then rec.count = math.min(MAX_COUNT, count + 1); return end
   if Core then Core.lastError = key end
-  if rec == nil and kept >= 64 then db.errorsDropped = (tonumber(db.errorsDropped) or 0) + 1; return end
-  db.errors[key] = { count = 1, first = date and date("%Y-%m-%d %H:%M:%S") or "", version = Version(),
-    trace = tostring(err) }
+  local kept = 0
+  for _ in pairs(records) do kept = kept + 1 end
+  if rec == nil and kept >= Util.ERROR_LIMIT then
+    db.errorsDropped = math.min(MAX_COUNT, (Count(db.errorsDropped) or 0) + 1)
+    return
+  end
+  records[key] = { count = 1, first = date and date("%Y-%m-%d %H:%M:%S") or "", version = Version(), trace = trace }
 end
 
 -- Forget recorded failures (saved errors, Core.lastError, GuardStats).
@@ -54,7 +133,7 @@ function Util.ClearErrors()
   local db = Core and Core.db or _G[ns.SAVED_VARIABLE or "HighgroundDB"]
   if type(db) == "table" then db.errors, db.errorsDropped = nil, nil end
   if Core then Core.lastError = nil end
-  Util.GuardStats = {}
+  Util.GuardStats, validated = {}, nil
 end
 
 -- Lua 5.1's xpcall takes no arguments. Every event runs through Guard, so
@@ -136,49 +215,137 @@ function Util.Events(handlers, name, module)
   return frame
 end
 
--- Native timers sleep between calls instead of waking Lua every rendered
--- frame. Zero intervals and older clients retain the OnUpdate fallback.
--- Both paths guard errors, pass elapsed time and avoid catch-up bursts.
--- Returns a running :Stop() / :Start() handle. Standby never schedules work.
-function Util.Every(seconds, fn, name, module)
-  local native = seconds > 0 and C_Timer and C_Timer.NewTicker and GetTime
-  local frame = not native and CreateFrame("Frame") or nil
-  local handle = { frame = frame, elapsed = 0 }
-  local elapsed, last = 0, 0
+-- A timer can keep a queued callback even after cancellation. Its closure
+-- only retains the active tick, and is armed once we have a usable handle.
+local function CancelMethod(timer) return timer.Cancel end
+local function Schedule(seconds, tick)
+  local run
+  local timer = Util.read(C_Timer.NewTicker, seconds, function() if run then run() end end)
+  local cancel = timer and Util.read(CancelMethod, timer)
+  if type(cancel) ~= "function" then return end
+  run = tick
+  return timer, function()
+    run = nil
+    Util.call(cancel, timer)
+  end
+end
+
+-- Construct a stopped ticker for a panel or feature with its own lifetime.
+-- Start always begins a fresh interval. Standby never schedules work.
+function Util.Ticker(seconds, fn, name, module)
+  local handle = { running = false, elapsed = 0 }
+  local elapsed, last, stop
   local function Run() fn(elapsed) end
   local function Invoke(dt)
     elapsed = dt
-    Util.RunGuarded(name or "every", Run)
-  end
-  local function Update(_, dt)
-    handle.elapsed = handle.elapsed + (dt or 0)
-    if handle.elapsed >= seconds then dt, handle.elapsed = handle.elapsed, 0; Invoke(dt) end
+    -- Composite ticks leave timing to their own named stages.
+    if name then Util.RunGuarded(name, Run) else Finish("every", xpcall(Run, Trace)) end
   end
   local function Tick()
-    local now = GetTime()
+    local now = Util.Number(Util.read(GetTime))
+    if not now then return end
     local dt = now - last
+    if dt < 0 then last = now; return end
     if dt + 0.000001 < seconds then return end
     last = now
-    -- Subtracting two timestamps can undershoot the interval by a few
-    -- bits. Don't make downstream two-second accumulators wait a third tick.
+    -- Roundoff between timestamps must not delay downstream accumulators.
     Invoke(math.max(seconds, dt))
   end
   function handle.Stop()
-    if handle.timer then handle.timer:Cancel(); handle.timer = nil end
-    if frame then frame:SetScript("OnUpdate", nil) end
-    if frame and frame.Hide then frame:Hide() end
+    handle.running = false
+    if stop then stop(); stop, handle.timer = nil, nil end
+    if handle.update then
+      handle.update = nil
+      handle.frame:SetScript("OnUpdate", nil)
+      if handle.frame.Hide then handle.frame:Hide() end
+    end
   end
   function handle.Start()
     handle.Stop()
-    handle.elapsed = 0
-    if native then
-      last = GetTime()
-      handle.timer = C_Timer.NewTicker(seconds, Tick)
-    else
-      if frame.Show then frame:Show() end
-      frame:SetScript("OnUpdate", Update)
+    handle.running, handle.elapsed = true, 0
+    if seconds > 0 and C_Timer and C_Timer.NewTicker then
+      last = Util.Number(Util.read(GetTime))
+      if last then handle.timer, stop = Schedule(seconds, Tick) end
+      if stop then return end
     end
+    -- Zero intervals and clients without a working native ticker. Reuse
+    -- the frame across starts, even if a later native request succeeds.
+    local function Update(_, dt)
+      if handle.update ~= Update then return end
+      handle.elapsed = handle.elapsed + (dt or 0)
+      if handle.elapsed + 0.000001 >= seconds then
+        dt, handle.elapsed = handle.elapsed, 0
+        Invoke(math.max(seconds, dt))
+      end
+    end
+    local frame = handle.frame or CreateFrame("Frame")
+    handle.frame, handle.update = frame, Update
+    if frame.Show then frame:Show() end
+    frame:SetScript("OnUpdate", Update)
   end
-  if not Util.ModuleEnabled(module) then handle.Start = function() end else handle.Start() end
+  if not Util.ModuleEnabled(module) then handle.Start = function() end end
+  return handle
+end
+
+-- Like Ticker, but starts immediately and always has its own timing stage.
+function Util.Every(seconds, fn, name, module)
+  local handle = Util.Ticker(seconds, fn, name or "every", module)
+  handle.Start()
+  return handle
+end
+
+-- One reusable alarm per owner. Only a successful schedule arms its
+-- callback. Stop releases the work even on clients with only After.
+function Util.Delay(name, cancellable)
+  local handle, task, timer, cancel, frame = {}
+  local function Clear()
+    handle.pending, task, timer, cancel = nil, nil, nil, nil
+    if frame then frame:SetScript("OnUpdate", nil); frame:Hide() end
+  end
+  function handle.Stop()
+    if not handle.pending then return end
+    local stop, old = cancel, timer
+    Clear()
+    if stop then Util.call(stop, old) end
+  end
+  local function Fire()
+    local fn = task
+    Clear()
+    Util.RunGuarded(name, fn)
+  end
+  local function Try(api, seconds, native)
+    if type(api) ~= "function" then return end
+    local function Ready()
+      if handle.pending == Ready then Fire() end
+    end
+    local ok, result = pcall(api, seconds, Ready)
+    if not ok or Util.secret(result) or result == false then return end
+    if native then
+      local method = result and Util.read(CancelMethod, result)
+      if type(method) ~= "function" then return end
+      timer, cancel = result, method
+    end
+    handle.pending = Ready
+    return true
+  end
+  function handle.Start(seconds, fn)
+    handle.Stop()
+    task = fn
+    if C_Timer and (cancellable and Try(C_Timer.NewTimer, seconds, true)
+        or Try(C_Timer.After, seconds) or not cancellable and Try(C_Timer.NewTimer, seconds, true)) then
+      return timer
+    end
+    -- Last resort when both client APIs are absent or refuse the request.
+    -- Drop the handler as soon as the alarm fires or is cancelled.
+    local function Update(_, elapsed)
+      if handle.pending ~= Update then return end
+      seconds = seconds - elapsed
+      if seconds <= 0.000001 then Fire() end
+    end
+    frame = frame or CreateFrame("Frame")
+    handle.pending = Update
+    frame:SetScript("OnUpdate", Update)
+    frame:Show()
+  end
   return handle
 end

@@ -289,7 +289,7 @@ function ns.PressureCommand(arg, say)
     say(ns.Locale:Format("highground.focus.enemy_focus_markers_value2_up_to_value4.843948", { value2 = ns.Locale:Get(ns.Core.On("pressure") and "shared.copy.on.db3d40" or "shared.copy.off.ad5048"), value4 = Limit(db) }))
     for _, ally in ipairs(ranked) do say(ns.Locale:Format("highground.focus.value1_ally_count_enemies_targeting.ceb231", { value1 = ns.Core.DisplayName(ally.key:match("^[^-]+"), true), ally_count = ally.count })) end
   end
-  if db.pressureError then say(ns.Locale:Format("highground.focus.last_marker_error_db_pressureerror.1831e9", { db_pressureError = db.pressureError })) end
+  if db.pressureError then say(ns.Locale:Format("highground.focus.last_marker_error_db_pressureerror.1831e9", { db_pressureError = ns.Util.ErrorLine(db.pressureError) })) end
 end
 
 -- Other clients cannot read the target tokens: no timer or events there.

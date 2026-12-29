@@ -268,4 +268,131 @@ t.test("a permanent native refusal ends the upload on its first attempt", functi
   a:assertHealthy()
 end)
 
+t.test("broken timer handles and queued callbacks cannot finish a replacement", function()
+  local a = player("retail", "Alice")
+  local b, reader = player("retail", "Bob")
+  local link = draft(a)
+  local native = b.env.C_Timer.NewTimer
+  local rejected, cancelled
+  b.env.C_Timer.NewTimer = function(_, callback) rejected = callback; return {} end
+  b.env.SetItemRef(link)
+  local first = reader.receiving.current; rejected()
+  t.equal(first.state, "pending", "an unusable handle did not arm its callback")
+  b.env.C_Timer.NewTimer = function(delay, callback)
+    cancelled = callback
+    local timer = native(delay, callback)
+    function timer:Cancel() error("too late") end
+    return timer
+  end
+  b.env.SetItemRef(link)
+  local second = reader.receiving.current
+  t.equal(first.state, "cancelled", "only the retry owns the timeout")
+  b.env.C_Timer.NewTimer = native
+  b.env.SetItemRef(link)
+  local last = reader.receiving.current; cancelled()
+  t.equal(second.state, "cancelled", "cancel errors leave the attempt retired")
+  t.equal(second.value.parts, nil, "the old buffer is released")
+  t.equal(reader.receiving.current, last, "queued callbacks leave the retry active")
+  b:advance(91)
+  t.equal(last.state, "failed", "current deadline still fires")
+  b:assertHealthy()
+end)
+
+t.test("both timer APIs can refuse a deadline without keeping a buffer or frame per retry", function()
+  local a = player("cata", "Alice")
+  local b, reader = player("cata", "Bob")
+  local link, before = draft(a), #b.frames
+  local timers = b.env.C_Timer
+  b.env.C_Timer = { After = function() return false end, NewTimer = function() error("unavailable") end }
+  for _ = 1, 25 do b.env.SetItemRef(link) end
+  b.env.C_Timer = timers
+  local active = reader.receiving.current
+  t.equal(#b.frames, before + 1, "all requests share a fallback frame")
+  b:advance(89.9)
+  t.equal(active.state, "pending", "the deadline cannot run early")
+  b:advance(0.2)
+  t.equal(active.state, "failed", "fallback fires")
+  t.equal(active.value.parts, nil, "failed request holds no chunks")
+  t.equal(b.frames[before + 1].scripts.OnUpdate, nil, "completed alarm detaches")
+  b:assertHealthy()
+end)
+
+t.test("rejected cache and busy alarms fall through to a single native timer", function()
+  local a, sender = player("retail", "Alice")
+  local after, original = a.env.C_Timer.After, a.env.C_Timer.NewTimer
+  local delayed = {}
+  a.env.C_Timer.After = function() error("rejected") end
+  a.env.C_Timer.NewTimer = function(seconds, fn)
+    delayed[#delayed + 1] = seconds
+    return original(seconds, fn)
+  end
+  local link = draft(a)
+  local request = "1:R:" .. sender.Decode(link:match("HighgroundP:(.+)")).id
+  for _, who in ipairs({ "Bob", "Amy", "Ben", "Cara", "Dean" }) do
+    sender.Receive(request, "WHISPER", who .. "-Realm")
+  end
+  a.env.C_Timer.After, a.env.C_Timer.NewTimer = after, original
+  t.equal(#delayed, 3, "one cache, upload and delayed status alarm")
+  t.equal(#a.profilePackets, 3, "reply allowance enforced")
+  a:advance(1.2)
+  local count = 0
+  for _, packet in ipairs(a.profilePackets) do
+    if packet.target == "Dean-Realm" and packet.text:find(":busy", 1, true) then count = count + 1 end
+  end
+  t.equal(count, 1, "late status reaches the last reader once")
+  a:assertHealthy()
+end)
+
+t.test("a stalled upload retires and cannot send a chunk for the next reader", function()
+  local a, sender = player("retail", "Alice")
+  local request = "1:R:" .. sender.Decode(draft(a):match("HighgroundP:(.+)")).id
+  local retired, native = nil, a.env.C_Timer.NewTicker
+  a.env.C_Timer.NewTicker = function(_, callback)
+    retired = callback
+    return { Cancel = function() end }
+  end
+  sender.Receive(request, "WHISPER", "Bob-Realm")
+  a.env.C_Timer.NewTicker = native
+  local stalled = sender.sending.current
+  a:advance(91)
+  t.equal(stalled.state, "failed", "the upload stopped when its recipient would have timed out")
+  t.equal(stalled.value.text, nil, "expired stream releases its export")
+  sender.Receive(request, "WHISPER", "Cara-Realm")
+  local nextReader = sender.sending.current
+  a.now = a.now + 0.4 -- old and new work are due in this frame
+  retired()
+  t.equal(#a.profilePackets, 0, "old stream cannot advance the new one")
+  a:advance(70)
+  t.equal(nextReader.state, "succeeded", "second reader can finish")
+  t.equal(a.profilePackets[1].target, "Cara-Realm", "second reader owns the stream")
+  sender.Receive(request, "WHISPER", "Bob-Realm")
+  local third, sent = sender.sending.current, #a.profilePackets
+  sender.sending:Cancel(); a:advance(1)
+  assert(not third.value.text and #a.profilePackets == sent, "cancellation releases the stream")
+  a:assertHealthy()
+end)
+
+for _, client in ipairs({ "cata", "retail", "forever" }) do
+  t.test(client .. " two complete streams can use one fallback ticker", function()
+    local a, sender = player(client, client == "forever" and "Alice Dawn" or "Alice")
+    local b, reader = player(client, client == "forever" and "Bob Dusk" or "Bob")
+    local native = a.env.C_Timer.NewTicker
+    local link = draft(a)
+    for pass = 1, 2 do
+      b.env.SetItemRef(link)
+      local before, offset = #a.frames, #a.profilePackets
+      a.env.C_Timer.NewTicker = function() error("refused") end
+      deliver(b, a, pass)
+      a.env.C_Timer.NewTicker = native
+      t.equal(#a.frames - before, pass == 1 and 1 or 0, "the second transfer reuses the frame")
+      a:advance(70)
+      for i = offset + 1, #a.profilePackets do deliver(a, b, i) end
+      t.equal(reader.receiving.state, "succeeded", "a complete profile was received")
+      t.equal(sender.sending.state, "succeeded", "sender slot available")
+      t.equal(imports(b), pass, "no duplicate packets or imports")
+    end
+    a:assertHealthy(); b:assertHealthy()
+  end)
+end
+
 t.finish("Profile transfers: " .. t.tests .. " tests, " .. t.checks .. " checks")

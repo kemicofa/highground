@@ -12,12 +12,22 @@ function Commands.icon(arg, msg, say)
   local icon = Core.TeamIconFromText(last)
   local clear = last ~= nil and last:lower() == "clear"
   local name = (icon or clear) and rest:sub(1, #rest - #last):match("^(.-)%s*$") or rest
-  local unit
+  local quoted = name:match('^"([^"]+)"$')
+  if quoted then name = quoted end
+  local unit, problem
+  -- A Forever surname can itself be an icon, e.g. "Luna Tank". A full
+  -- name alone opens the picker. Append a code to make an assignment.
+  if not quoted and ns.GAME == "forever" and name ~= "" and (icon or clear) then
+    unit, problem = Core.TeamUnitByName(rest)
+    if problem == "ambiguous" then return say(ns.Locale:Get("team.name.ambiguous")) end
+    if unit then return ns.TeamIcons.PickFor(unit, say) end
+  end
   if name ~= "" then
-    unit = Core.TeamUnitByName(name)
+    unit, problem = Core.TeamUnitByName(name)
+    if problem == "ambiguous" then return say(ns.Locale:Get("team.name.ambiguous")) end
     if not unit then
       say(ns.Locale:Format("highground.display.no_teammate_named_name.0a00e4", { name = name }))
-      if name:find("%s") then say(ns.Locale:Format("highground.display.icons_icons.0c96a5", { icons = table.concat(Core.TeamIconChoices(), ", ") })) end
+      if name:find("%s") then say(ns.Locale:Format("highground.display.icons_icons.0c96a5", { icons = table.concat(Core.TeamIconChoices(), ", ") .. ", none, clear" })) end
       return
     end
   end

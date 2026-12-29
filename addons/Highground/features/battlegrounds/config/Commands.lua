@@ -6,6 +6,9 @@ local function Guide(key, aliases)
   local prefix = "commands.guide." .. key
   return A("guide " .. key, nil, nil, { descriptionKey = prefix .. ".description", labelKey = prefix .. ".action", aliases = aliases })
 end
+local function MemberField(quoted)
+  return ns.Localization.Define({ optional = true, quoted = quoted }, { label = "battlegrounds.commands.group_member_blank_under_your_mouse_else.617e63" })
+end
 C.Register("battlegrounds", "highground.modules.battlegrounds.2de13e", {
   Guide("battlegrounds", { "checklist battlegrounds" }),
   Guide("enemies", { "guide targeting", "checklist enemies", "checklist targeting" }),
@@ -95,16 +98,17 @@ C.Register("battlegrounds", "highground.modules.battlegrounds.2de13e", {
     fields = { ns.Localization.Define({ label = ns.Locale:Get("battlegrounds.commands.teammates.ca594f"), kind = "number", min = 1, max = 3, integer = true, default = "3",
       current = function() return ns.Core.db and ns.Core.db.pressureCount end }, { label = "battlegrounds.commands.teammates.ca594f" }) } }),
   L("pressure test", "battlegrounds.commands.start_or_stop_the_pressure_shield_sample.3b064a", "battlegrounds-previews", "battlegrounds.commands.pressure_preview_controls.78eec5", { cata = true }),
-  A("healer", "battlegrounds.commands.mark_or_unmark_a_teammate_as_a.806ec5", "battlegrounds.commands.mark_team_healer.b7993e", { usage = "[NAME]" }),
+  A("healer", "battlegrounds.commands.mark_or_unmark_a_teammate_as_a.806ec5", "battlegrounds.commands.mark_team_healer.b7993e", { usage = "[NAME]", fields = { MemberField() } }),
   C.Tool("healers", "battlegrounds.commands.open_team_healers_to_see_and_change.edf611", "healers", "battlegrounds.commands.open_team_healers.bb1b00"),
   L("healers test", "battlegrounds.commands.start_or_stop_the_team_healers_sample.db7fe3", "battlegrounds-previews", "battlegrounds.commands.team_healers_preview_controls.72f9b7"),
   A("icon", "battlegrounds.commands.give_a_group_member_a_team_icon.85a720", "battlegrounds.commands.set_a_team_icon.ac2a0f", { usage = "[NAME] [ICON|none|clear]", fields = {
-    ns.Localization.Define({ label = ns.Locale:Get("battlegrounds.commands.group_member_blank_under_your_mouse_else.617e63"), optional = true }, { label = "battlegrounds.commands.group_member_blank_under_your_mouse_else.617e63" }),
-    ns.Localization.Define({ label = ns.Locale:Get("battlegrounds.commands.icon.716f63"), choices = function()
-      local choices = {}
+    MemberField(true),
+    ns.Localization.Define({ label = ns.Locale:Get("battlegrounds.commands.icon.716f63"), optional = true, choices = function()
+      local choices = { { key = "", label = ns.Locale:Get("team.icon.picker") } }
       for _, code in ipairs(ns.Core.TeamIconChoices()) do
         choices[#choices + 1] = { key = code, label = ns.Core.TeamIconName(ns.Core.TeamIconFromText(code)) or code }
       end
+      choices[#choices + 1] = { key = "none", label = ns.Core.TeamIconName("none") }
       choices[#choices + 1] = { key = "clear", label = ns.Locale:Get("battlegrounds.commands.automatic_icon_clear.d9c189") }
       return choices
     end }, { label = "battlegrounds.commands.icon.716f63" }) } }),

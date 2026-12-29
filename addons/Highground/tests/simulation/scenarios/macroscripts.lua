@@ -92,6 +92,25 @@ test("quiet trinket: presses before the restore keep the player's sound setting"
   run("1"); run("0")
 end)
 
+test("quiet trinket leaves effects alone when the client refuses the restore", function()
+  local M = new("retail").ns.Macros
+  local body
+  for _, e in ipairs(M.catalog) do if e.name == "Quiet Trinket 1" then body = M.Build(e) end end
+  local press = assert(loadstring(body:match("\n/run ([^\n]+)")))
+  local sound = "1"
+  local env = {
+    GetCVar = function() return sound end,
+    SetCVar = function(_, v) sound = tostring(v) end,
+    C_Timer = { After = function() return false end },
+    UIErrorsFrame = { Clear = function() end },
+    pcall = pcall,
+  }
+  setfenv(press, env)
+  press()
+  equal(sound, "1", "denied timer cannot leave sound off")
+  equal(env.HGSFX, nil, "no pending restore")
+end)
+
 -- Build tab script action (Macros.Scripts.ForForm through Macros.FromForm).
 local WATER = "Refreshing Spring Water"
 local BUY_NEW = "/run for i=1,GetMerchantNumItems() do local t=C_MerchantFrame.GetItemInfo(i) "

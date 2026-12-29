@@ -14,6 +14,7 @@ end
 function A.CanSend(kind, value, id, who)
   if not A.Allowed(id, who, true) then return false end
   if kind == "offer" then
+    if value.organization ~= id or value.audience == "private" or value.audience == "guild" then return false end
     local entry = B.Guild(id)[B.Key(value.name)]
     if entry and entry.state == "pending" and who ~= entry.by and not O.CanModerate(id, who) then return false end
   end
@@ -116,6 +117,62 @@ function A.Send(text, id, target)
   return queued or A.Member(id)
 end
 
+-- Community requests arrive by whisper. Unlike a guild broadcast, a
+-- response to one member cannot satisfy a different member's request.
+local replies = {}
+function A.ScheduleReply(id, target, due)
+  for _, r in ipairs(replies) do
+    if r.organization == id and r.target == target then return end
+  end
+  if #replies < 128 then
+    replies[#replies + 1] = { organization = id, target = target, due = due, expires = due + 120, heard = {} }
+  end
+end
+
+-- Limit native lookups per tick. Rotate partial replies behind other
+-- members and preserve their position while the queue is full.
+function A.ReplyTick(now, send)
+  if #replies == 0 then return end
+  for i = #replies, 1, -1 do
+    if now >= replies[i].expires then table.remove(replies, i) end
+  end
+  if #replies == 0 or not P.ready or P.FreeSlots() == 0 or not P.CanSend() then return end
+  local refreshed = false
+  for _ = 1, math.min(8, #replies) do
+    local r = table.remove(replies, 1)
+    if now >= r.due then
+      if A.Allowed(r.organization, r.target, true) then
+        if not refreshed and not r.offers then P.CheckFunds(false, true); refreshed = true end
+        r = send(now, r)
+      else
+        local org = O.Get(r.organization)
+        if org and org.kind == "community" and C_Club.AreMembersReady
+          and ns.Util.read(C_Club.AreMembersReady, org.clubId) ~= true then
+          r.due = now + 2
+        else
+          r = nil
+        end
+      end
+    end
+    if r then replies[#replies + 1] = r end
+    if P.FreeSlots() == 0 then break end
+  end
+end
+
+function A.ReplyOffers(reply)
+  reply.offers = reply.offers or {}
+  for id, p in pairs(P.Data().offers) do
+    if not reply.offers[id] and p.organization == reply.organization and P.CanManage(p) then
+      if P.FreeSlots() == 0 then return false end
+      -- A pending offer can be private to someone else. Skip a refused
+      -- offer without holding up the permitted entries on this board.
+      P.Enqueue("offer", p, reply.target, reply.organization)
+      reply.offers[id] = true
+    end
+  end
+  return true
+end
+
 -- Approval and contributions have independent senders/queues. Keep a bounded
 -- untrusted snapshot until the approved original arrives, then validate again.
 local pendingOffers, replaying = {}, false
@@ -207,7 +264,12 @@ O.Listen(function(event, clubID)
       if organization and (not id or id == organization) then table.remove(P.outbox, i) end
     end
   end
-  if id and event == "CLUB_REMOVED" then synced[id], retry[id], cursors[id] = nil, nil, nil end
+  if event == "CLUB_REMOVED" then
+    if id then synced[id], retry[id], cursors[id] = nil, nil, nil end
+    for i = #replies, 1, -1 do
+      if not id or replies[i].organization == id then table.remove(replies, i) end
+    end
+  end
   if id and event == "CLUB_MEMBERS_UPDATED" and retry[id] and retry[id].loading
     and ns.Util.read(C_Club.AreMembersReady, clubID) == true then synced[id] = nil end
   if event ~= "CLUB_MEMBER_PRESENCE_UPDATED" and event ~= "CLUB_MEMBER_UPDATED" and event ~= "GUILD_ROSTER_UPDATE" then nextSync = 0 end
@@ -215,7 +277,7 @@ O.Listen(function(event, clubID)
   B.Emit("updated")
 end)
 B.Listen("scope", function()
-  wipe(synced); wipe(pendingOffers); wipe(cursors); wipe(retry)
+  wipe(synced); wipe(pendingOffers); wipe(cursors); wipe(retry); wipe(replies)
   nextSync, nextExpiry, listRetries = 0, 0, 0
 end)
 ns.Util.Every(5, A.Sync, "bounty organizations", "bounties")

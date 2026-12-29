@@ -97,9 +97,13 @@ end
 -- heartbeat is refreshed first; a reply never republishes to other audiences.
 function P.Broadcast(target, organization)
   if not P.CanExchange() then return end
-  P.CheckFunds()
+  P.CheckFunds(false, true)
+  local peer = target and target:sub(1, 1) ~= "@"
   for _, p in pairs(P.Data().offers) do
-    if P.CanManage(p) then P.QueueOffer(p, target, organization) end
+    -- A realm hello is not a request for private or community pledges.
+    if P.CanManage(p) and (not peer or p.audience == nil or p.audience == "global") then
+      P.QueueOffer(p, target, organization)
+    end
   end
 end
 

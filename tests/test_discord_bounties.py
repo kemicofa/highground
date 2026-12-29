@@ -17,9 +17,16 @@ class BountyDiscordTests(unittest.TestCase):
                 text = bounty.template(rule, proof)
                 self.assertLessEqual(len(text), 2000)
                 self.assertIn(rule, text)
-                self.assertIn("private and guild", text.lower())
+                self.assertIn("private, guild and community", text.lower())
                 self.assertNotIn("@everyone", text)
-                self.assertIn("screenshot", text.lower()) if proof else self.assertIn("HGB2-GLOBAL", text)
+                if proof:
+                    self.assertIn("screenshot", text.lower())
+                else:
+                    for part in ("HGB2-GLOBAL", "HGB3-GLOBAL", "highground://bounty/", "Share bounty",
+                                 "Import bounty", "Review import", "Confirm import", "Ctrl+C"):
+                        self.assertIn(part, text)
+                    self.assertNotIn("Post global bounty", text)
+                    self.assertNotIn("More tools", text)
 
     def test_reapplying_does_not_duplicate_channels_or_old_pinned_templates(self):
         channels, messages, writes = [], {}, []

@@ -10,7 +10,7 @@ local function Text(value)
 end
 
 function S.Validate(a)
-  if type(a) ~= "table" or P.Name(a.by) ~= a.by or not P.Integer(a.at, 1, P.Now() + 30)
+  if type(a) ~= "table" or not P.ValidName(a.by) or not P.Integer(a.at, 1, P.Now() + 30)
     or not Text(a.zone) or a.zone == "" or not Text(a.area) or not P.Integer(a.mapID, 0, 1000000)
     or type(a.world) ~= "boolean" or type(a.guid) ~= "string" or #a.guid > 64
     or a.guid ~= "" and not a.guid:match("^Player%-%w[%w%-]*$") then return end
@@ -229,7 +229,7 @@ function S.Notify(b, a)
 end
 
 function S.Receive(value, sender, channel, organization)
-  if type(value) ~= "table" or not P.ID(value.id) or P.Name(value.name) ~= value.name then return end
+  if type(value) ~= "table" or not P.ID(value.id) or not P.ValidName(value.name) then return end
   local a = S.Validate(value.report)
   local source = B.Pot.Source(value.id)
   if not a or a.by ~= sender or not a.world or P.Now() - a.at > S.FRESH or not source

@@ -88,8 +88,8 @@ local function Apply(d, p)
 end
 
 local function ValidDecision(d)
-  return type(d) == "table" and P.ID(d.id) and P.ID(d.contract) and P.Name(d.owner) == d.owner
-    and P.Name(d.name) == d.name and P.Name(d.claimant) == d.claimant
+  return type(d) == "table" and P.ID(d.id) and P.ID(d.contract) and P.ValidName(d.owner)
+    and P.ValidName(d.name) and P.ValidName(d.claimant)
     and P.Integer(d.killedAt, 1, P.Now() + 30) and P.Integer(d.claimedAt, d.killedAt, d.killedAt + P.CLAIM_WINDOW)
     and P.Integer(d.at, d.claimedAt, P.Now() + 30) and (d.state == "approved" or d.state == "rejected")
     and B.Kills.Reportable(d.evidence, d.cause)
@@ -210,7 +210,7 @@ function M.Claim(pot, killedAt, evidence, quiet, cause, targetGUID)
 end
 
 function M.ReceiveReport(r, sender)
-  if type(r) ~= "table" or not P.ID(r.id) or not P.ID(r.contract) or sender ~= r.claimant
+  if type(r) ~= "table" or not P.ID(r.id) or not P.ID(r.contract) or not P.ValidName(r.claimant) or sender ~= r.claimant
     or r.owner ~= B.Me() or not P.Integer(r.killedAt, P.Now() - P.CLAIM_WINDOW, P.Now() + 30)
     or not B.Kills.Reportable(r.evidence, r.cause) then return false end
   local b = M.Source(r.contract)

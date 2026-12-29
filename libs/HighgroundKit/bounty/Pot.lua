@@ -96,14 +96,14 @@ function M.Contract(b)
 end
 
 function M.ValidContract(c)
-  return type(c) == "table" and P.ID(c.id) and P.Name(c.by) == c.by and P.Name(c.name) == c.name
+  return type(c) == "table" and P.ID(c.id) and P.ValidName(c.by) and P.ValidName(c.name)
     and P.Integer(c.at, 1, P.Now() + 30) and P.Integer(c.expiresAt, c.at + 1,
       c.at + (c.audience == "global" and P.MAX_DURATION or M.MAX_DURATION))
     and ({ private = true, guild = true, community = true, global = true })[c.audience]
     and (c.organization == nil or B.Organizations.ValidID(c.organization))
     and (c.audience ~= "community" or B.Organizations.ValidID(c.organization))
     and type(c.note) == "string" and #c.note <= B.NOTE_MAX and B.Clean(c.note) == c.note
-    and B.Terms.Validate(c.killsRequired, c.killMethods) ~= nil
+    and B.Terms.ValidRecord(c)
 end
 
 function M.SameContract(a, b)

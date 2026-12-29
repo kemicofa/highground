@@ -38,7 +38,7 @@ function E.Encode(b, audience)
   local current = M.Source(M.ID(b)) or b
   if audience == "community" then return encode(current, audience) end
   local entries = E.PotEntries(current, audience)
-  if #entries <= 1 and current.id and not current.contract and not current.potID and current.revision <= 1 then
+  if #entries <= 1 and current.id and not current.contract and not current.potID and current.revision <= 1 and (current.killsStarted or 0) == 0 then
     return encode(b, audience)
   end
   if not M.Live(current) then return nil, ns.Locale:Get("shared.potexchange.only_live_bounties_can_be_shared.e71e97") end
@@ -67,11 +67,11 @@ local function Validate(b, audience)
       and not (audience == "guild" and M.Audience(out) == "global") then return nil end
     return out
   end
-  if audience == "global" or P.Name(b.name) ~= b.name or P.Name(b.by) ~= b.by or not P.ID(b.potID)
+  if audience == "global" or not P.ValidName(b.name) or not P.ValidName(b.by) or not P.ID(b.potID)
     or not P.Integer(b.gold, 0, B.MAX_GOLD) or not P.Integer(b.at, 1, P.Now() + 30)
     or not P.Integer(b.potAt, 1, b.at) or not P.Integer(b.expiresAt, b.potAt + 1, b.potAt + M.MAX_DURATION)
     or b.expiresAt <= P.Now() or type(b.note) ~= "string" or #b.note > B.NOTE_MAX or B.Clean(b.note) ~= b.note
-    or not B.Terms.Validate(b.killsRequired, b.killMethods)
+    or not B.Terms.ValidRecord(b)
     or not P.Integer(b.killsAwarded or 0, 0, B.Terms.Count(b) - 1) then return nil end
   return B.Terms.Copy({ name = b.name, by = b.by, gold = b.gold, note = b.note, at = b.at,
     potID = b.potID, potAt = b.potAt, expiresAt = b.expiresAt, killsAwarded = b.killsAwarded or 0,
@@ -101,6 +101,13 @@ function E.Decode(text)
   local packet = raw and C.Unpack(raw)
   if type(packet) ~= "table" or packet.version ~= 3 or packet.scope ~= P.Scope() or packet.audience ~= audience
     or type(packet.contributions) ~= "table" or #packet.contributions < 1 or #packet.contributions > 40 then return nil, ns.Locale:Get("shared.potexchange.invalid_pot_or_different_realm_faction.32483b") end
+  -- A sparse or keyed table can hide unreviewed entries after ipairs stops.
+  local count = 0
+  for index in pairs(packet.contributions) do
+    count = count + 1
+    if not P.Integer(index, 1, #packet.contributions) then return nil, ns.Locale:Get("shared.potexchange.invalid_or_duplicate_pot_contribution.8fef70") end
+  end
+  if count ~= #packet.contributions then return nil, ns.Locale:Get("shared.potexchange.invalid_or_duplicate_pot_contribution.8fef70") end
   local root, entries, ids, authors, accounts = Validate(packet.bounty, audience), {}, {}, {}, {}
   if not root then return nil, ns.Locale:Get("shared.potexchange.the_original_bounty_is_invalid_or_expired.a9b173") end
   for _, value in ipairs(packet.contributions) do
@@ -116,8 +123,23 @@ function E.Decode(text)
   return { version = 3, audience = audience, scope = packet.scope, bounty = root, contributions = entries }
 end
 
+-- An offline top-up can only advance an existing offer. It cannot change
+-- the target, original terms or the kills this contributor agreed to fund.
+local function SameOffer(old, b)
+  return old.by == b.by and old.contributor == b.contributor and old.name == b.name
+    and old.guid == b.guid and old.createdAt == b.createdAt and old.note == b.note
+    and M.Audience(old) == M.Audience(b) and M.SameContract(old.contract, b.contract)
+    and (old.killsStarted or 0) == (b.killsStarted or 0) and B.Terms.Same(old, b)
+end
+
 function E.Import(packet, replace)
-  if packet.version ~= 3 then return import(packet) end
+  if type(packet) ~= "table" or packet.version and packet.version ~= 2 and packet.version ~= 3 then
+    return nil, ns.Locale:Get("shared.exchangedata.invalid_bounty_import_code.d7c08e")
+  end
+  if not P.ready and (packet.version == 3 or packet.audience == "global") then
+    return nil, P.loadError or ns.Locale:Get("shared.potcontributions.bounties_are_still_loading.4cfe40")
+  end
+  if packet.version ~= 3 then return import(packet, replace) end
   -- Revalidate every entry before making any change, including when the
   -- review window has been left open across expiry or a realm switch.
   local code = "HGB3-" .. tostring(packet.audience):upper() .. ":" .. C.Encode64(C.Pack(packet))
@@ -126,12 +148,20 @@ function E.Import(packet, replace)
   local offers, originals, count, changes = P.Data().offers, M.Originals(), 0, {}
   for _ in pairs(offers) do count = count + 1 end
   for _ in pairs(originals) do count = count + 1 end
+  local foreign, me = false, B.Me()
   for _, b in ipairs(current.contributions) do
+    local mine = b.by == me or b.id and P.Account(b)
+    if not mine then foreign = true end
     if b.id then
       local old = offers[b.id]
-      if not P.Account(b) and b.by ~= B.Me() and (not old or old.imported and b.revision > old.revision) then
-        if old and (old.by ~= b.by or old.contributor ~= b.contributor or old.name ~= b.name
-          or not M.SameContract(old.contract, b.contract) or not B.Terms.Same(old, b) or b.gold < old.gold) then return nil, ns.Locale:Get("shared.potexchange.the_update_changes_the_original_contribution.eeb6c5") end
+      if old and old.imported and not SameOffer(old, b) then
+        return nil, ns.Locale:Get("shared.potexchange.the_import_changes_the_original_contribution.2f055b")
+      end
+      if not mine and (not old or old.imported and b.revision > old.revision) then
+        if old and (old.state ~= "active" or b.gold < old.gold or b.expiresAt < old.expiresAt
+          or (b.killsPaid or 0) < (old.killsPaid or 0) or (b.killsAwarded or 0) < (old.killsAwarded or 0)) then
+          return nil, ns.Locale:Get("shared.potexchange.the_update_changes_the_original_contribution.eeb6c5")
+        end
         for id, other in pairs(offers) do
           if id ~= b.id and P.Active(other) and B.Key(other.name) == B.Key(b.name)
             and (other.by == b.by or other.contributor == b.contributor) then return nil, ns.Locale:Get("shared.potexchange.this_player_already_has_a_live_reward.d1b748") end
@@ -142,11 +172,7 @@ function E.Import(packet, replace)
         b.importers = old and P.Copy(old.importers) or {}
         b.importers[ns.Scope.Character()] = true
         changes[#changes + 1] = b
-      elseif old and old.imported then
-        if old.by ~= b.by or old.contributor ~= b.contributor or old.name ~= b.name
-          or not M.SameContract(old.contract, b.contract) or not B.Terms.Same(old, b) then
-          return nil, ns.Locale:Get("shared.potexchange.the_import_changes_the_original_contribution.2f055b")
-        end
+      elseif not mine and old and old.imported then
         local known = P.Copy(old)
         known.importers = known.importers or {}
         known.importers[ns.Scope.Character()] = true
@@ -159,9 +185,12 @@ function E.Import(packet, replace)
         return nil, ns.Locale:Get("shared.potexchange.you_already_have_a_live_bounty_on.025256")
       end
       local old = M.Source(M.ID(b))
-      if b.by ~= B.Me() then
+      if not mine then
         if old and not old.id and old.importAudience then
-          if old.by ~= b.by or not B.Terms.Same(old, b) or (old.note or "") ~= b.note then return nil, ns.Locale:Get("shared.potexchange.the_original_completion_terms_cannot_change.6b751f") end
+          if old.by ~= b.by or old.name ~= b.name or old.potAt ~= b.potAt or old.expiresAt ~= b.expiresAt
+            or not B.Terms.Same(old, b) or (old.note or "") ~= b.note then
+            return nil, ns.Locale:Get("shared.potexchange.the_original_completion_terms_cannot_change.6b751f")
+          end
           if b.at >= old.at and b.gold >= old.gold and b.killsAwarded >= (old.killsAwarded or 0) then changes[#changes + 1] = b end
         elseif not old then
           for _, other in pairs(originals) do
@@ -172,6 +201,7 @@ function E.Import(packet, replace)
       end
     end
   end
+  if not foreign then return nil, ns.Locale:Get("shared.exchangedata.this_is_your_contribution_manage_it_on.a3d8d8") end
   if count > P.MAX_OFFERS then return nil, ns.Locale:Get("shared.potexchange.the_bounty_board_is_full.4990b7") end
   for _, b in ipairs(changes) do
     B.Sightings.Copy(b, M.Source(M.ID(b)), true)

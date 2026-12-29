@@ -23,8 +23,8 @@ end
 
 function P.Valid(p)
   local now = P.Now()
-  return type(p) == "table" and P.ID(p.id) and P.ID(p.contributor) and P.Name(p.name) == p.name
-    and P.Name(p.by) == p.by and P.Integer(p.gold, 1, B.MAX_GOLD)
+  return type(p) == "table" and P.ID(p.id) and P.ID(p.contributor) and P.ValidName(p.name)
+    and P.ValidName(p.by) and P.Integer(p.gold, 1, B.MAX_GOLD)
     and P.Integer(p.createdAt, 1, now + 30) and P.Integer(p.expiresAt, p.createdAt + (p.contract and 1 or 300),
       p.createdAt + (p.contract and B.Pot.MAX_DURATION or P.MAX_DURATION))
     and P.Integer(p.revision, 1, 128) and P.Integer(p.changedAt, p.createdAt, now + 30)
@@ -39,7 +39,7 @@ function P.Valid(p)
     and (p.organization == nil or B.Organizations.ValidID(p.organization))
     and (p.audience ~= "community" or B.Organizations.ValidID(p.organization))
     and (p.guildAt == nil or P.Integer(p.guildAt, 0, now + 30))
-    and B.Terms.Validate(p.killsRequired, p.killMethods) ~= nil
+    and B.Terms.ValidRecord(p)
     and P.Integer(p.killsAwarded or 0, 0, B.Terms.Count(p))
     and P.Integer(p.killsPaid or 0, 0, p.killsAwarded or 0)
     and P.Integer(p.killsStarted or 0, 0, p.killsPaid or 0)

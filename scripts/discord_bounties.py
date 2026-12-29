@@ -21,7 +21,7 @@ DESTINATION = Path(__file__).resolve().parents[1] / "docs/discord-bounties.json"
 def template(rule, proof=False):
     if proof:
         return f"""**{rule} — global bounty proof template**
-Post proof for a globally shared bounty here. Keep private and guild bounties in their own audience; do not post them on this server.
+Post proof for a globally shared bounty here. Keep private, guild and community bounties with their intended audience.
 
 1. Link the original global bounty post and identify the contribution/poster.
 2. Attach the screenshot from WoW's Screenshots folder. The wanted poster's checkmark means WoW confirmed that screenshot was saved; it does not verify the kill.
@@ -45,9 +45,11 @@ Screenshot / video attachment:
 ```
 Gold is paid by players through the game. Posting proof does not guarantee payment. Do not reuse one death for multiple kill slots on the same contribution."""
     return f"""**{rule} — globally shared bounty board**
-Use this channel only for **GLOBAL** bounties. Private and guild exports must stay with their intended audience.
+Use this channel only for **GLOBAL** bounties. Keep private, guild and community exports with their intended audience.
 
-Create a Shared bounty in Highground, then choose **Post global bounty** and copy its **HGB2-GLOBAL** import code. Paste that code below so hunters can import it even while you are offline. Hunters: open the bounty board → More tools → Import bounty, paste the code, review the target, audience, expiry and terms, then import.
+In Highground, open **Shared → View bounty → Share bounty** and press **Ctrl+C**. Paste the complete `highground://bounty/` link below. Check for **HGB2-GLOBAL** or **HGB3-GLOBAL** before posting.
+
+Hunters can import the link while the poster is offline. Open **Bounties → Import bounty**, paste the link or full post and choose **Review import**. Check the target, audience, contributors, expiry and terms. Choose **Confirm import** to enable receiving shared bounties.
 
 Copy and fill in:
 ```
@@ -60,11 +62,11 @@ Requested kills / maximum total gold:
 Preferred finishes (optional; any selected method):
 Separately agreed bonus, if any:
 Expiry (date/time + timezone):
-GLOBAL import code:
+GLOBAL bounty link:
 ```
-Attach the import code as text if Discord's message limit is reached. Link proof submissions back to this post. When the bounty is filled, withdrawn or changed, edit your post and replace any outdated code.
+Attach the link as a text file if the post exceeds Discord's message limit. Link proof submissions back to this post. When the bounty is filled, withdrawn or changed, edit your post and replace the old link.
 
-An offline import is the poster's stated offer, not verified funding or proof of identity. Claims need the poster's review; reconnect within the 15-minute claim window to deliver a new in-game report. Highground never holds or transfers gold."""
+Offline offers leave the poster’s identity and funds unverified. The poster reviews claims. Reconnect within the 15-minute claim window to deliver a new in-game report. Highground never holds or transfers gold."""
 
 
 def token_from(path):

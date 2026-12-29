@@ -128,6 +128,8 @@ The runner prints each scenario's result and exits unsuccessfully if any asserti
 | `motioncues` | Pooled transition records, easings, interrupted, hidden and reduced fades, protected frames in combat and deferred hides, progress and native Flash, Pop, Slide and Pulse cues |
 | `effects` | Glints, glows and hover halos, resizing during animation, and modern and legacy gradient APIs |
 
+`luajit tests/macro_imports_test.lua` exercises the scrollable paste and export windows, same-name macros in different tabs, rename checks, filtering, language switches and retry after a partial save. A 120-entry batch verifies that selecting, paging and searching use the existing analysis and that the final plan checks all selected bodies again.
+
 `luajit tests/command_inputs_test.lua` compares command aliases and owners across client families. It checks that incorrect input leaves settings, previews and outgoing messages alone, including rejected game settings and invalid numbers typed in the UI.
 
 `luajit tests/module_switches_test.lua` exercises the per-character API, unavailable and restricted values, save and reload failures, directory query counts and language changes on module overviews.

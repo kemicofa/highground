@@ -6,8 +6,6 @@ local S, Z = Theme.Space, Theme.Size
 -- field under the header, and a list column beside a scrolling detail.
 local INSET = S("xl")
 local GAP = S("sm") + S("xs")
-local SEARCH_Y = Z("header") + S("xl") * 2
-local LIST_Y = SEARCH_Y + Z("input") + S("lg")
 local ROW_STEP = 46
 local STATUS_Y = INSET + Z("input") + S("lg")
 local ACTION_GAP = S("md")
@@ -19,11 +17,15 @@ local ACTION_GAP = S("md")
 -- A feature may supply router/route to include browsing in its page history.
 -- state(window) may return ResolveState facts (loading/error/unavailable/
 -- disabled). Blocked providers are not read; refresh again when they recover.
+-- fitActions stacks the action buttons if a translated label needs the full column.
 -- Optional filters = { choices (Segmented choices; the first shows every
 -- entry), match(entry, key, window), empty(key) (message when none match) }
 -- add a choice beside the search. It is part of the page state.
 function Kit.Browser(name, opts)
-  local w = Kit.Dialog(name, { title = opts.title, titleRole = "title", sub = opts.hint or "", width = opts.width or 760, height = opts.height or 610,
+  local SEARCH_Y = (opts.header or Z("header")) + S("xl") * 2
+  local LIST_Y = SEARCH_Y + Z("input") + S("lg")
+  local w = Kit.Dialog(name, { title = opts.title, titleRole = "title", sub = opts.hint or "", header = opts.header,
+    width = opts.width or 760, height = opts.height or 610,
     savedKey = not opts.transient and name or nil, strata = opts.strata or "DIALOG", alpha = opts.alpha, child = opts.child })
   w.offset, w.items, w.actions = 0, {}, {}
   w.search = ns.Localization.BindWidget(Kit.Input(w, 330, ns.Locale:Get("highground.tracking.search.bce064")), { caption = "highground.tracking.search.bce064" })
@@ -125,6 +127,9 @@ function Kit.Browser(name, opts)
     -- Rows fill the height between the list top and the status/pager footer.
     self.visible = math.max(1, math.min(#self.rows, math.floor((self:GetHeight() - LIST_Y - STATUS_Y - S("xl") * 2 - footer) / step)))
     self.search:SetWidth(width)
+    if opts.fitActions then
+      Kit.FitButton(self.prev, 90); Kit.FitButton(self.next, 90); Kit.FitButton(self.clear, 120)
+    end
     if self.filter then
       -- Right of Clear search, to the window's edge, centred on the search.
       local left = INSET + width + S("lg") + self.clear:GetWidth() + GAP
@@ -136,7 +141,13 @@ function Kit.Browser(name, opts)
     self.status:SetWidth(width)
     Kit.Place(self.prev, "BOTTOMLEFT", self, "BOTTOMLEFT", INSET, INSET + (opts.footerHeight or 0))
     local height = control * math.min(1.25, scale)
-    local count = math.ceil(#self.actions / 2)
+    local columns = 2
+    if opts.fitActions then
+      for _, button in ipairs(self.actions) do
+        if Kit.LabelWidth(button) > rightWidth / 2 - ACTION_GAP then columns = 1; break end
+      end
+    end
+    local count = math.ceil(#self.actions / columns)
     self.detailScroll:ClearAllPoints()
     self.detailScroll:SetPoint("TOPLEFT", detailX, -LIST_Y)
     self.detailScroll:SetPoint("BOTTOMRIGHT", -INSET, INSET + S("md") + count * (height + ACTION_GAP))
@@ -145,8 +156,8 @@ function Kit.Browser(name, opts)
       row.label:SetWordWrap(false)
     end
     for i, button in ipairs(self.actions) do
-      Kit.Place(button, "BOTTOMLEFT", self, "BOTTOMLEFT", detailX + ((i - 1) % 2) * (rightWidth / 2 + S("sm")),
-        INSET + (count - 1 - math.floor((i - 1) / 2)) * (height + ACTION_GAP), rightWidth / 2 - ACTION_GAP, height)
+      Kit.Place(button, "BOTTOMLEFT", self, "BOTTOMLEFT", detailX + ((i - 1) % columns) * (rightWidth / columns + S("sm")),
+        INSET + (count - 1 - math.floor((i - 1) / columns)) * (height + ACTION_GAP), rightWidth / columns - ACTION_GAP, height)
     end
   end
   function w:Refresh()
@@ -203,10 +214,16 @@ function Kit.Browser(name, opts)
     Kit.StatusText(self.status, self.viewState.blocked and self.viewState.message
       or #self.items == 0 and (self.viewState.kind == "filtered" and ns.Locale:Get("shared.browser.no_matches.cd0af6") or ns.Locale:Get("shared.browser.no_entries.814b2d"))
       or ns.Locale:Format("shared.browser.value1_entries_page_value2_of_value3.2ac312", { value1 = string.format("%d", #self.items), value2 = string.format("%d", math.floor(self.offset / count) + 1), value3 = string.format("%d", math.max(1, math.ceil(#self.items / count))) }), self.viewState.tone)
+    local resize
     for _, b in ipairs(self.actions) do
       b:SetEnabled(CanRun(b.action))
-      if b.action.text then b:SetText(b.action.text(self.entry, self)) end
+      if b.action.text then
+        local text = b.action.text(self.entry, self)
+        if opts.fitActions and text ~= b:GetText() then resize = true end
+        b:SetText(text)
+      end
     end
+    if resize then self:Layout() end
     if opts.selected then opts.selected(self.entry, self) end
   end
   local router, route = opts.router or ns.Router.New(), opts.route or "entries"

@@ -163,21 +163,39 @@ function Demo.ProofItem()
       failed = ns.Locale:Get("shared.previewflows.sample_screenshot_failed_try_the_sample_retry.44702f") })[state.capture] }
 end
 
+local capture = ns.Util.Delay("bounty sample capture", true)
+Demo.StopCapture = capture.Stop
 function Demo.Capture(state)
+  capture.Stop()
   local current = Demo.Ensure()
   current.capture, current.captureRevision = state, (current.captureRevision or 0) + 1
   Demo.Dock(B.Proof.Preview(Demo.bounty, Demo.ProofItem())); Demo.Refresh()
   return current.captureRevision
 end
 
+-- The standalone sample and tour share a simulated result, independent
+-- of live screenshots. A completed retry never reopens a closed poster.
+function Demo.CompleteCapture(seconds)
+  local state = Demo.state
+  if not state or state.capture ~= "pending" then return end
+  local revision = state.captureRevision
+  local function Complete()
+    if Demo.state ~= state or state.captureRevision ~= revision or state.capture ~= "pending" then return end
+    if Demo.scene and Demo.scene.key == "kill" and B.Proof.previewWin:IsShown() then
+      Demo.Capture("saved")
+    else
+      state.capture = "saved"
+    end
+  end
+  if capture.Start(seconds, Complete) == false then Complete() end
+end
+
 function Demo.RetryCapture()
-  local state = Demo.Ensure()
-  if state.capture == "pending" then return end
-  local revision = Demo.Capture("pending")
-  C_Timer.After(0.6, function()
-    if Demo.state == state and Demo.scene and Demo.scene.key == "kill" and state.captureRevision == revision
-      and state.capture == "pending" then Demo.Capture("saved") end
-  end)
+  local w = B.Proof.previewWin
+  if not (w and w:IsVisible() and Demo.scene and Demo.scene.key == "kill"
+    and Demo.state and Demo.state.capture == "failed") then return end
+  Demo.Capture("pending")
+  Demo.CompleteCapture(0.6)
 end
 
 function Demo.AnotherKill()

@@ -119,6 +119,22 @@ for _, case in ipairs({ { "cata", 40402 }, { "retail", 120100 }, { "retail", 160
     s:assertHealthy()
   end)
 
+  t.test(build .. ": resuming without a plate list finds a reused slot immediately", function()
+    local s = setup(client, build)
+    s:advance(1.12)
+    plate(s, "Previous")
+    leave(s)
+    s:command("nearby off")
+    s.env.C_NamePlate.GetNamePlates = nil
+    s.units.nameplate1 = { name = "New Arrival", classID = 5, enemy = true }
+    s:event("NAME_PLATE_UNIT_ADDED", "nameplate1")
+    assert(not s.ns.Nearby.seen["New Arrival-Realm"], "off means no sightings")
+    s:command("nearby on")
+    assert(row(s, "New Arrival-Realm"), "resume must recover a missed add event")
+    t.equal(s.ns.Nearby.Count(), 1, "the current occupant counts once")
+    s:assertHealthy()
+  end)
+
   t.test(build .. ": the Nearby settings switch and command scan and stop immediately", function()
     local s = setup(client, build)
     local N, O = s.ns.Nearby, s.ns.Options

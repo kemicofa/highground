@@ -140,4 +140,153 @@ t.test("overlapping captures release both callbacks in either stop order", funct
   end
 end)
 
+t.test("stopping one capture keeps the other working exactly once", function()
+  for _, first in ipairs({ "perf", "bg profiler" }) do
+    local s = Sim()
+    local C, U, P = s.ns.Core, s.ns.Util, s.ns.Profiler
+    local base = U.Guard
+    local second = first == "perf" and "bg profiler" or "perf"
+    s:join()
+    s:command(first .. " start")
+    s:command(second .. " start")
+    local perf, bg = C.db.lastPerformance, P.Session()
+    local function step()
+      local ok, a, b, c = U.Guard("observed", function(n)
+        U.RunGuarded("inner", function() end)
+        s.cpuMS = s.cpuMS + n
+        return 2, nil, 4
+      end, 3)
+      assert(ok and a == 2 and b == nil and c == 4)
+    end
+    step()
+    t.equal(perf.stages.observed.ms, 3, "capture includes nested work once")
+    t.equal(bg.stages.observed.ms, 3, "match records nested work once")
+    assert(not perf.stages.inner and not bg.stages.inner)
+    s:command(first .. " stop")
+    step()
+    t.equal(perf.stages.observed.calls, first == "perf" and 1 or 2, "performance count after first stop")
+    t.equal(bg.stages.observed.calls, first == "perf" and 2 or 1, "match count after first stop")
+    s:command(second .. " stop")
+    t.equal(U.Guard, base, "baseline callbacks")
+    s:assertHealthy()
+  end
+end)
+
+t.test("automatic completion and zone exits do not leak an older observer", function()
+  local s = Sim()
+  local C, U, P = s.ns.Core, s.ns.Util, s.ns.Profiler
+  local base, run, errors = U.Guard, U.RunGuarded, U.RecordError
+  s:command("perf start")
+  s:command("bg profiler start")
+  s:join()
+  s:advance(60)
+  assert(P.Recording() and not C.db.lastPerformance.running)
+  s:command("perf start")
+  s:leave()
+  assert(not P.Recording() and C.db.lastPerformance.running)
+  s:command("perf stop")
+  assert(U.Guard == base and U.RunGuarded == run and U.RecordError == errors)
+  s:assertHealthy()
+end)
+
+t.test("old external references cannot measure a second recording", function()
+  local s = Sim()
+  local P, U = s.ns.Profiler, s.ns.Util
+  s:join()
+  s:command("bg profiler start")
+  local retired = U.RecordError
+  local external = function(...) return retired(...) end
+  U.RecordError = external
+  s:command("bg profiler stop")
+  t.equal(U.RecordError, external, "leave a later hook alone")
+  s:command("bg profiler start")
+  local bad = setmetatable({}, { __tostring = function() error("unknown object") end })
+  t.equal(P.Clean(bad), "?", "unprintable details do not interrupt a hook")
+  U.RecordError("sample", "one")
+  t.equal(#P.Session().errors, 1, "only the active observer sees the error")
+  U.ClearErrors()
+  s:command("bg profiler stop")
+  t.equal(U.RecordError, external, "original external callback still present")
+  s:assertHealthy()
+end)
+
+t.test("unavailable, rejected and broken timers leave the last recording and functions alone", function()
+  local s = Sim()
+  local C, U = s.ns.Core, s.ns.Util
+  local guard, original = U.Guard, s.env.C_Timer.NewTicker
+  local old = { heapStart = 123 }
+  C.db.lastPerformance = old
+  for _, broken in ipairs({ function() error("unavailable") end, function() end, function() return false end,
+    function() return {} end }) do
+    s.env.C_Timer.NewTicker = broken
+    s:command("perf start")
+    t.equal(C.db.lastPerformance, old, "last report preserved")
+    assert(U.Guard == guard and not C.StopPerformance())
+  end
+  local tick
+  s.env.C_Timer.NewTicker = function(_, fn, iterations)
+    tick = fn
+    assert(iterations == 60)
+    return { Cancel = function() error("failed cancellation") end }
+  end
+  s:command("perf start")
+  s:command("perf stop")
+  assert(U.Guard == guard)
+  s.env.C_Timer.NewTicker = original
+  s:command("perf start")
+  for i = 1, 60 do tick() end
+  assert(C.db.lastPerformance.running, "old ticks cannot stop a later capture")
+  s:command("perf stop")
+  s:assertHealthy()
+end)
+
+t.test("missing mid-capture readings never suppress the measured callbacks", function()
+  local s = Sim()
+  local C, U = s.ns.Core, s.ns.Util
+  local fail = false
+  local function reading()
+    if fail then error("unavailable") end
+    return 1024
+  end
+  s.env.collectgarbage, s.env.debugprofilestop = reading, reading
+  s.env.GetFramerate = function() return math.huge end
+  s:join()
+  s:command("perf start")
+  s:command("bg profiler start")
+  local r = C.db.lastPerformance
+  fail = true
+  local ran = 0
+  local ok, result = U.Guard("missing", function() ran = ran + 1; return "called" end)
+  assert(ok and result == "called" and ran == 1)
+  t.equal(r.stages.missing.calls, 1, "count even without a reading")
+  assert(r.partial and not s.ns.Profiler.Session().stages.missing)
+  s:advance(1)
+  s:command("perf stop")
+  assert(not r.running and not r.heapEnd and r.fpsSamples == 0)
+  s:command("perf")
+  fail = false
+  U.Guard("again", function() end)
+  t.equal(s.ns.Profiler.Session().stages.again.calls, 1, "other recorder resumes measurements")
+  s:command("bg profiler stop")
+  s:assertHealthy()
+end)
+
+t.test("reports tolerate interrupted or damaged saved data and preserve valid rows", function()
+  local s = Sim()
+  local C = s.ns.Core
+  local commands = dofile("tests/support/commands.lua")
+  for _, broken in ipairs({ false, true, 1, "damaged", {}, { heapStart = math.huge } }) do
+    C.db.lastPerformance = broken
+    assert(commands.has(commands.run(s, "perf"), "Use /hg perf start"))
+  end
+  C.db.lastPerformance = { running = true, heapStart = 123, heapEnd = 0 / 0, stages = {
+    hidden = "bad", missing = { calls = 2 }, bad = { ms = 1, maxMS = 1, kb = math.huge, calls = 2 },
+    ["alpha|n"] = { calls = 2, kb = 9, ms = 5, maxMS = 3 },
+  }, elapsed = -1, addonStartKB = {}, fpsSamples = 2, fpsTotal = math.huge }
+  local out = commands.run(s, "perf")
+  assert(commands.has(out, "interrupted") and commands.has(out, "alpha|n: 9.0 KiB"))
+  assert(not commands.has(out, "bad:") and not commands.has(out, "Sampled FPS"))
+  s:assertHealthy()
+end)
+
 t.finish("Live performance capture: " .. t.tests .. " scenarios, " .. t.failures .. " failures")

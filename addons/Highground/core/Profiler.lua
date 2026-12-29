@@ -27,8 +27,9 @@ end
 -- Row text: no colour, texture or link codes, one line, bounded.
 function P.Clean(text)
   text = U.value(text)
-  if text == nil then return "?" end
-  text = tostring(text):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", ""):gsub("|A.-|a", "")
+  if text ~= nil and type(text) ~= "string" then text = U.read(tostring, text) end
+  if type(text) ~= "string" then return "?" end
+  text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", ""):gsub("|A.-|a", "")
     :gsub("|H.-|h(.-)|h", "%1"):gsub("[\r\n]+", " ")
   return (text:sub(1, P.MAX_TEXT))
 end

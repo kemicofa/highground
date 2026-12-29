@@ -231,6 +231,7 @@ end
 local live, shown = {}, {}
 function Nearby.Update()
   if Nearby.SyncEvents then Nearby.SyncEvents() end
+  if ns.WorldMarks then ns.WorldMarks.SyncPreview(Nearby.test or Nearby.preview or nil) end
   local want = Nearby.test or Nearby.preview or Nearby.State() == "tracking"
   if not want then
     -- Nothing to track: no roster scan, list or sort.

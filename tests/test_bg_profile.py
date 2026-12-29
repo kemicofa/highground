@@ -1,6 +1,7 @@
 """scripts/bg_profile.py: reading /hg bg profiler recordings from SavedVariables."""
 import contextlib
 import io
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -85,6 +86,82 @@ class BgProfileTests(unittest.TestCase):
         self.assertEqual(len(sessions), 2)
         self.assertEqual(list(bg_profile.rows(sessions[0])), [(1, "start", "command"), (2, "end", "stopped")])
         self.assertEqual(list(bg_profile.rows(sessions[1])), [(3, "end", "left")])
+
+    def test_import_only_keeps_the_requested_branch_and_does_not_skip_syntax_errors(self):
+        doc = bg_profile.Parser(SAVED).document(("HighgroundDB", "bgProfiles"))
+        self.assertEqual(list(doc), ["HighgroundDB"])
+        self.assertEqual(list(doc["HighgroundDB"]), ["bgProfiles"])
+        self.assertEqual(doc["HighgroundDB"]["bgProfiles"], bg_profile.Parser(SAVED).document()["HighgroundDB"]["bgProfiles"])
+        with self.assertRaises(ValueError):
+            bg_profile.load_sessions(self.saved(SAVED + "Other = { a = 1, b = "))
+
+    def test_escaped_bytes_bom_and_split_utf8_at_old_row_limit(self):
+        path = self.saved()
+        path.write_bytes(b'\xef\xbb\xbfHighgroundDB = { bgProfiles = { { rows = { '
+                         b'"0.0 chat \\195\\169\\n\\t\\"\\\\", "1.0 chat old \xe7" } } } };')
+        self.assertEqual(bg_profile.load_sessions(path)[0]["rows"], ['0.0 chat é\n\t"\\', '1.0 chat old \ufffd'])
+
+    def test_mixed_tables_keep_usable_counts_stages_and_errors(self):
+        session = {
+            "map": 8, "duration": float("inf"),
+            "counts": {"chat": 2, "garbage": [], 2: 99, "negative": -1, "boolean": False},
+            "rows": {2: "0.5 wave exact H Farm at=0.1 err=nan", 5: "9" * 800 + " end left"},
+            "stages": {"ok": {"ms": 3.5, "calls": 2, "maxMS": 2}, "bad": {"calls": [], "ms": "unknown"},
+                       "fractional": {"ms": 2, "calls": 1.5, "maxMS": 1}, 5: {"ms": 1, "calls": 1, "maxMS": 1}},
+            "errors": {12: "second", 1: "first", 6: {}},
+        }
+        report = bg_profile.report(session)
+        self.assertIn("rows by kind: chat 2\n", report)
+        self.assertIn("length open", report)
+        self.assertIn("waves exact: 1 seen; prediction before them: none measured", report)
+        self.assertIn("2 calls  avg 1.750  max 2.0", report)
+        self.assertIn("Errors: 2\n  first\n  second", report)
+        self.assertNotIn("fractional", report)
+        self.assertNotIn("garbage", report)
+        self.assertEqual(len(list(bg_profile.rows(session))), 1)
+        self.assertIn("Session 1", bg_profile.report({"stages": True, "map": 1, "counts": 1, "rows": 1, "errors": -1}))
+
+    def test_nonfinite_data_uses_standard_json_and_stays_out_of_measurements(self):
+        path = self.saved("""HighgroundDB = { bgProfiles = { {
+            duration=1e999, invalid={nan, -inf, inf}, infiniteText="ok",
+            stages={bad={ms=nan, calls=1, maxMS=1.5}}, rows={ [8]="1.0 end left" }
+        } } }""")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(bg_profile.main([str(path), "--json"]), 0)
+        data = json.loads(out.getvalue(), parse_constant=self.fail)[0]
+        self.assertEqual(data["invalid"], [None, None, None])
+        self.assertIsNone(data["duration"])
+        self.assertEqual(data["infiniteText"], "ok")
+        self.assertEqual(data["rows"], ["1.0 end left"])
+        self.assertNotIn("bad", bg_profile.report(data))
+
+    def test_session_selection_orders_gaps_and_trims_kind_filters(self):
+        path = self.saved("""HighgroundDB = { bgProfiles = {
+            [42] = {rows={"3.0 chat hi", "4.0 wave last"}},
+            [2.0] = {rows={"1.0 wave first", "2.0 me here"}},
+        } }""")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(bg_profile.main([str(path), "--session", "0", "--timeline", "--kinds", "me, wave "]), 0)
+        self.assertEqual([line.split()[-1] for line in out.getvalue().splitlines() if line], ["first", "here", "last"])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(bg_profile.main([str(path), "--session", "2", "--json"]), 0)
+        self.assertEqual(json.loads(out.getvalue()), [{"rows": ["3.0 chat hi", "4.0 wave last"]}])
+
+    def test_file_errors_and_malformed_input_give_a_concise_message(self):
+        missing = self.saved()
+        missing.unlink()
+        for path in (missing, self.saved("HighgroundDB = {"), self.saved("HighgroundDB = { [{}] = {} }"),
+                     self.saved("HighgroundDB = { bgProfiles = { a=1 b=2 } }"), self.saved("HighgroundDB = dofile()"),
+                     self.saved("HighgroundDB = " + "{" * 1000 + "}" * 1000)):
+            out, err = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stderr(err), contextlib.redirect_stdout(out):
+                self.assertEqual(bg_profile.main([str(path), "--json"]), 1)
+            self.assertEqual(out.getvalue(), "")
+            self.assertIn(f"Cannot read {path}", err.getvalue())
+            self.assertNotIn("Traceback", err.getvalue())
 
     def test_parser_reads_wow_savedvariables(self):
         doc = bg_profile.Parser(SAVED).document()

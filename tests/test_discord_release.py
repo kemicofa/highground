@@ -47,6 +47,8 @@ class AnnouncementTests(unittest.TestCase):
             return None
         if "/releases/tags/" in path:
             return self.release
+        if "/commits/" in path:
+            return {"sha": COMMIT}
         return {"object": {"sha": COMMIT}}
 
     def mock_delivery(self):
@@ -133,6 +135,19 @@ class AnnouncementTests(unittest.TestCase):
         self.assertIsNone(self.announce())
         gh.assert_not_called()
         request.assert_not_called()
+
+    def test_a_recovered_upload_tag_cannot_confirm_a_different_build(self):
+        lookup, gh, request = self.mock_delivery()
+        lookup.side_effect = lambda path: ({"object": {"sha": "b" * 40}}
+                                           if path.endswith("tags/wago-v2.31.0") else self.lookup(path))
+        with self.assertRaisesRegex(ValueError, "wago-v2.31.0.*another commit"):
+            self.announce()
+        gh.assert_not_called()
+        request.assert_not_called()
+
+    def test_delivery_retry_uses_the_release_commit_even_after_main_moves(self):
+        self.mock_delivery()
+        self.assertIn("/channels/100/200/300", self.announce(commit="c" * 40))
 
     def test_one_combined_message_is_sent_before_recording_delivery(self):
         _, gh, request = self.mock_delivery()

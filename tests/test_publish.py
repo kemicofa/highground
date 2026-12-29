@@ -326,23 +326,18 @@ class CurseForgeTests(PublishTestCase):
         self.run_publish(github, up)
         self.assertEqual(up.call_count, 1)
 
-    def test_upload_that_never_arrived_can_be_retried(self):
-        refused = urllib.error.HTTPError("https://wow.curseforge.com/api", 500, "Server Error", {}, None)
-        self.addCleanup(refused.close)
-        cases = [(refused, False), (urllib.error.URLError("connection refused"), False),
-                 (ValueError("no game versions"), False), (TimeoutError("reply lost"), True)]
-        for error, unknown in cases:
-            with self.subTest(error=error):
-                github = self.published()
-                with self.assertRaises(type(error)):
-                    self.run_publish(github, unittest.mock.Mock(side_effect=error))
-                self.assertNotIn(self.tag, github.tags)
-                self.assertEqual(f"{self.tag}-pending" in github.tags, unknown)
-                if not unknown:
-                    up = unittest.mock.Mock(return_value=99)
-                    self.run_publish(github, up)
-                    up.assert_called_once()
-                    self.assertIn(self.tag, github.tags)
+    def test_unconfirmed_file_id_prevents_blind_retry(self):
+        github = self.published()
+        with patch.object(publish, "gh", github), \
+                patch.object(curseforge, "game_version_ids", return_value=[1]), \
+                patch.object(curseforge, "request", return_value={"id": None}) as post:
+            with self.assertRaisesRegex(ValueError, "file ID"):
+                publish.publish(self.addon, "owner/repo", COMMIT, self.directory, "tok")
+            self.assertNotIn(self.tag, github.tags)
+            self.assertIn(f"{self.tag}-pending", github.tags)
+            with self.assertRaisesRegex(ValueError, "earlier upload"):
+                publish.publish(self.addon, "owner/repo", COMMIT, self.directory, "tok")
+            post.assert_called_once()
 
     def test_without_token_only_the_github_release(self):
         argv = ["publish.py", "Highground", "--repository", "owner/repo", "--commit", COMMIT,
@@ -403,12 +398,22 @@ class WagoTests(PublishTestCase):
         self.run_publish(github).assert_not_called()
         self.assertEqual(github.writes, [])
 
-    def test_upload_failure_leaves_no_tag(self):
+    def test_patch_lookup_timeout_does_not_block_the_first_wago_upload(self):
         github = FakeGitHub()
-        refused = urllib.error.HTTPError("https://addons.wago.io/api", 500, "Server Error", {}, None)
+        with patch.object(publish, "gh", github), patch.object(publish, "publish_release"), \
+                patch.object(wago, "known_patches", side_effect=TimeoutError), \
+                patch.object(wago.uploads, "request") as post, self.assertRaises(TimeoutError):
+            publish.publish(self.addon, "owner/repo", COMMIT, self.directory, "", "key")
+        post.assert_not_called()
+        self.assertEqual(github.tags, {})
+
+    def test_explicit_upload_refusal_leaves_no_tag(self):
+        github = FakeGitHub()
+        refused = urllib.error.HTTPError("https://addons.wago.io/api", 422, "Invalid archive", {}, None)
         self.addCleanup(refused.close)
         with patch.object(publish, "gh", github), patch.object(publish, "publish_release"), \
-                patch.object(wago, "upload", side_effect=refused), self.assertRaises(urllib.error.HTTPError):
+                patch.object(wago, "known_patches", return_value=self.KNOWN), \
+                patch.object(wago.uploads, "request", side_effect=refused), self.assertRaises(urllib.error.HTTPError):
             publish.publish(self.addon, "owner/repo", COMMIT, self.directory, "", "key")
         self.assertEqual(github.tags, {})
 
@@ -417,6 +422,7 @@ class WagoTests(PublishTestCase):
                 patch.object(wago.uploads, "request", return_value={"id": "x"}) as req:
             wago.upload("b6Xy3OKp", "key", self.directory / self.addon.zip_name(), "notes", "1.2.3", ["12.1.0"])
         method, url, headers, body = req.call_args.args
+        self.assertEqual(req.call_args.kwargs["expected_status"], 201)
         self.assertEqual((method, url), ("POST", "https://addons.wago.io/api/projects/b6Xy3OKp/version"))
         self.assertEqual(headers["Authorization"], "Bearer key")
         self.assertIn(b'"supported_retail_patches": ["12.1.0"]', body)
@@ -454,12 +460,13 @@ class WagoTests(PublishTestCase):
         self.assertTrue(agent.startswith("highground-release"), agent)
 
     def test_a_reply_that_is_not_json_is_still_a_success(self):
-        # Wago's upload succeeds with a non-JSON body; only HTTP errors fail.
+        # Wago confirms creation by status even with a non-JSON body.
         for body, expected in ((b"ok", "ok"), (b"", None), (b'{"id": 1}', {"id": 1})):
             response = unittest.mock.MagicMock()
+            response.__enter__.return_value.status = 201
             response.__enter__.return_value.read.return_value = body
             with self.subTest(body=body), patch.object(wago.uploads.urllib.request, "urlopen", return_value=response):
-                self.assertEqual(wago.uploads.request("POST", "https://addons.wago.io/x", {}), expected)
+                self.assertEqual(wago.uploads.request("POST", "https://addons.wago.io/x", {}, expected_status=201), expected)
 
 
 if __name__ == "__main__":

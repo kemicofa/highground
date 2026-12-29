@@ -87,18 +87,25 @@ def published_releases(plan, found, repository):
     releases, waiting = [], []
     for name, version in sorted(plan["releases"].items()):
         addon = found[name]
-        release = publish.lookup(f"repos/{repository}/releases/tags/{addon.tag(version)}")
+        release_tag = addon.tag(version)
+        release = publish.lookup(f"repos/{repository}/releases/tags/{release_tag}")
         if not release or release["draft"]:
-            waiting.append(addon.tag(version))
-        else:
-            releases.append(release)
+            waiting.append(release_tag)
+            continue
+        # A retry may be running on a later main commit. Compare upload markers
+        # to the release itself, never to the workflow that is announcing it.
+        target = publish.lookup(f"repos/{repository}/commits/{release_tag}")
+        if not target:
+            waiting.append(release_tag)
+            continue
+        releases.append(release)
         tags = []
         if addon.project:
             tags.append(addon.curseforge_tag(version))
         if addon.wago:
             tags.append(addon.wago_tag(version))
         for tag in tags:
-            if not publish.lookup(f"repos/{repository}/git/ref/tags/{tag}"):
+            if not publish.upload_recorded(repository, tag, target["sha"]):
                 waiting.append(tag)
     if waiting:
         print("Discord announcement waits for: " + ", ".join(waiting))

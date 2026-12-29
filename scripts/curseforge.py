@@ -30,7 +30,8 @@ def game_version_ids(token, names):
     return ids
 
 
-def upload(project, token, archive, changelog, display_name, game_versions, release_type="release"):
+def upload(project, token, archive, changelog, display_name, game_versions, release_type="release",
+           *, before_send=None):
     """Upload archive as a release, beta or alpha file; returns the CurseForge file ID."""
     candidates = [addon for addon in addons.load().values() if addon.project == str(project)]
     if len(candidates) != 1:
@@ -41,5 +42,10 @@ def upload(project, token, archive, changelog, display_name, game_versions, rele
     metadata = {"changelog": changelog, "changelogType": "markdown", "displayName": display_name,
                 "gameVersions": game_versions, "releaseType": release_type}
     body, content_type = uploads.multipart(metadata, archive)
+    if before_send:
+        before_send()
     result = request("POST", f"/api/projects/{project}/upload-file", token, body, {"Content-Type": content_type})
-    return result["id"]
+    file_id = result.get("id") if isinstance(result, dict) else None
+    if type(file_id) is not int or file_id <= 0:
+        raise ValueError("CurseForge did not confirm the upload with a file ID")
+    return file_id

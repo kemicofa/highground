@@ -125,7 +125,7 @@ assert((ns.Locale or HighgroundLocale):Register("zhCN", {
   ["profiles.guide.copy_title"] = "从其他角色或好友复制",
   ["profiles.guide.copy_text"] = "请确认角色或导入的配置文件。点击两次可替换此插件的设置。删除会移除所有插件的此配置文件。",
   ["profiles.guide.share_title"] = "与好友分享",
-  ["profiles.guide.share_text"] = "“导出”会生成可发送的代码。“导入”会以好友的角色名在此保存其代码。“在聊天中分享”会在聊天框中放入链接。",
+  ["profiles.guide.share_text"] = "“导出”和“导入”使用代码。“在聊天中分享”会在聊天框中插入链接。点击链接可保存配置文件，不会直接应用。下载时再次点击可查看进度或重试。",
   ["enemy.appearance.color"] = "敌方生命颜色",
   ["enemy.appearance.custom"] = "自定义敌方颜色",
   ["enemy.appearance.texture"] = "敌方血条材质",

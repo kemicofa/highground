@@ -70,7 +70,7 @@ function Share.Decode(payload)
 end
 
 function Share.Encode(b)
-  if b and b.state == "public" then return nil, ns.Locale:Get("shared.share.shared_rewards_have_separate_contributors_use_shared.d00b53") end
+  if type(b) == "table" and b.state == "public" then return nil, ns.Locale:Get("shared.share.shared_rewards_have_separate_contributors_use_shared.d00b53") end
   if type(b) ~= "table" or not ValidName(b.name) or not ValidName(b.by)
     or type(b.gold) ~= "number" or b.gold ~= math.floor(b.gold) or b.gold < 0 or b.gold > Bounty.MAX_GOLD
     or (b.note ~= nil and type(b.note) ~= "string") then return nil, ns.Locale:Get(INVALID) end
@@ -89,7 +89,12 @@ end
 
 -- Prepare a draft in the player's chosen chat. Never send it for them or
 -- overwrite an existing draft. Reject overflow instead of truncating data.
-function Share.Draft(payload)
+function Share.Draft(b, payload)
+  -- A window can outlive the reward until its next refresh. Recheck
+  -- visibility, lifetime and the exact terms that the player reviewed.
+  if not b or not payload or not Bounty.Visible(b) or not Bounty.Pot.Live(b) or Share.Encode(b) ~= payload then
+    return nil, ns.Locale:Get("bounty.form.changed")
+  end
   local ok, problem = Chat.Draft("[HGB:" .. payload .. "]")
   if ok then return true end
   return nil, problem == "full" and ns.Locale:Get("shared.share.not_enough_room_in_the_chat_draft.7812ee")
@@ -102,10 +107,12 @@ function Share.ToChat(name)
   if not b then return Bounty.Say(ns.Locale:Format("shared.share.no_bounty_on_value2.bce987", { value2 = tostring(name) })) end
   local payload, err = Share.Encode(b)
   if not payload then return Bounty.Say(err) end
-  local ok
-  ok, err = Share.Draft(payload)
-  if not ok then Bounty.Say(err) end
-  return ok
+  Chat.AfterCommand(function()
+    if not ns.Util.ModuleEnabled("bounties") then return end
+    local current = Bounty.Entry(name)
+    local ok, problem = Share.Draft(current == b and current, payload)
+    if not ok then Bounty.Say(problem) end
+  end, Bounty.Say)
 end
 
 Share.Filter = Chat.LinkFilter("%[HGB:([^%[%]]+)%]", function(payload)

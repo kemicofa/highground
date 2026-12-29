@@ -244,3 +244,16 @@ test("the share command opens its draft after Blizzard clears the slash input", 
   equal(sim.chatDraft, "[HGB:2:private:Rival-Realm:25:Me-Realm::1:]", "draft survives slash input cleanup")
   equal(#sim.chat, 0, "player must send the prepared draft")
 end)
+
+test("a refused chat delay still prepares the requested bounty after slash cleanup", function()
+  local s = make()
+  command(s, "add 15 Rival")
+  s.env.C_Timer.After = function() return false end
+  s.env.C_Timer.NewTimer = nil
+  command(s, "share Rival", true)
+  equal(s.chatDraft, nil, "nothing inserted during the command")
+  s:advance(0.1)
+  equal(s.chatDraft, "[HGB:2:private:Rival-Realm:15:Me-Realm::1:]", "draft recovered")
+  equal(#s.chat, 0, "never sent")
+  s:assertHealthy()
+end)

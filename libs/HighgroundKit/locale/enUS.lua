@@ -3632,6 +3632,7 @@ assert(ns.Locale:Register("enUS", {
   ["shared.share.not_enough_room_in_the_chat_draft.7812ee"] = "not enough room in the chat draft; send or clear it before sharing this bounty",
   ["shared.share.chat_is_not_available.20aba3"] = "chat is not available",
   ["shared.chat.locked"] = "Chat links can't be shared during a match. Share it after the match.",
+  ["shared.chat.changed"] = "Chat changed. Check your draft and try again.",
   ["shared.share.no_bounty_on_value2.bce987"] = "no bounty on {value2}",
   ["shared.sightings.first_spotted_value2.8403c4"] = "First spotted: {value2}",
   ["shared.sightings.in_your_zone.37159c"] = "In your zone · ",

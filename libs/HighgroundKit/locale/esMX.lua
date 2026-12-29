@@ -3632,6 +3632,7 @@ assert((ns.Locale or HighgroundLocale):Register("esMX", {
   ["shared.share.not_enough_room_in_the_chat_draft.7812ee"] = "No hay suficiente espacio en el borrador del chat; envíalo o límpialo antes de compartir esta recompensa",
   ["shared.share.chat_is_not_available.20aba3"] = "El chat no está disponible",
   ["shared.chat.locked"] = "No se pueden compartir enlaces en el chat durante una partida. Compártelo al terminar.",
+  ["shared.chat.changed"] = "El chat cambió. Revisa tu borrador y vuelve a intentarlo.",
   ["shared.share.no_bounty_on_value2.bce987"] = "no hay ninguna recompensa sobre {value2}",
   ["shared.sightings.first_spotted_value2.8403c4"] = "Visto por primera vez: {value2}",
   ["shared.sightings.in_your_zone.37159c"] = "En tu zona · ",

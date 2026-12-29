@@ -89,27 +89,107 @@ function Chat.ShareButton(parent, macro, after)
   return button
 end
 
+-- Distinguish an empty chat box from one whose draft we cannot read.
+local function Window()
+  local active = ChatFrameUtil and ChatFrameUtil.GetActiveWindow or ChatEdit_GetActiveWindow
+  if not active then return end
+  local ok, edit = pcall(active)
+  if not ok or Util.secret(edit) then return end
+  -- OpenChat can redirect text into a different focused editor.
+  if Util.secret(CHAT_FOCUS_OVERRIDE) or CHAT_FOCUS_OVERRIDE and CHAT_FOCUS_OVERRIDE ~= edit then return end
+  if not edit then return nil, "" end
+  if type(edit) ~= "table" and type(edit) ~= "userdata" then return end
+  local text = Util.read(edit.GetText, edit)
+  if type(text) == "string" then return edit, text end
+end
+
+local function Destination(edit)
+  if not edit then return end
+  local kind = Util.read(edit.GetChatType, edit)
+  if kind == "WHISPER" or kind == "BN_WHISPER" then return kind, Util.read(edit.GetTellTarget, edit) end
+  if kind == "CHANNEL" then return kind, Util.read(edit.GetChannelTarget, edit) end
+  return kind
+end
+
+-- ChatFrameEditBox clears slash input after dispatch. Only the latest
+-- request owns the next frame, and only while chat is still free or has
+-- the same draft. A new conversation belongs to the player.
+local delayed, pending
+local function Deliver()
+  local prepare = pending
+  pending = nil
+  prepare()
+end
+
+local function Cancel()
+  if delayed then delayed.Stop() end
+  pending = nil
+end
+
+function Chat.AfterCommand(run, say)
+  delayed = delayed or Util.Delay("prepare chat draft", true)
+  local before, original = Window()
+  local kind, recipient = Destination(before)
+  local function Prepare()
+    local edit, text = Window()
+    if not text then return say(ns.Locale:Get("shared.share.chat_is_not_available.20aba3")) end
+    local current, target = Destination(edit)
+    local changed = edit and (edit ~= before or current ~= kind or target ~= recipient or text ~= "" and text ~= original)
+    local abandoned = original ~= "" and not original:match("^%s*/") and (not edit or text ~= original)
+    if changed or abandoned then
+      return say(ns.Locale:Get("shared.chat.changed"))
+    end
+    run()
+  end
+  pending = Prepare
+  if not original or not delayed.pending and delayed.Start(0.01, Deliver) == false then
+    Cancel()
+    say(ns.Locale:Get("shared.share.chat_is_not_available.20aba3"))
+  end
+end
+
+local function Apply(fn, ...)
+  if type(fn) ~= "function" then return false end
+  local ok, result = pcall(fn, ...)
+  return ok and not Util.secret(result) and result ~= false
+end
+
 -- Append to the player's draft or open one, on channel ("/i ") when given.
 -- The player still chooses the channel and presses Enter. Failures return
 -- nil and "full" / "locked" (a match: Enter would send nothing) /
 -- "unavailable".
 function Chat.Draft(token, channel)
+  Cancel()
+  if not Util.plain(token) or type(token) ~= "string" or Util.secret(channel)
+    or channel ~= nil and type(channel) ~= "string" then return nil, "unavailable" end
   if #token > MAX_CHAT then return nil, "full" end
   if Chat.Locked() then return nil, "locked" end
-  local active = ChatFrameUtil and ChatFrameUtil.GetActiveWindow or ChatEdit_GetActiveWindow
-  local edit = active and active()
+  local edit, text = Window()
+  if not text then return nil, "unavailable" end
   if edit then
-    local text = edit:GetText()
-    if Util.secret(text) then return nil, "unavailable" end
     local insert = (text ~= "" and " " or "") .. token
-    if #text + #insert > MAX_CHAT then return nil, "full" end
-    edit:Insert(insert)
+    local draft = text .. insert
+    local bytes = Util.read(edit.GetMaxBytes, edit)
+    local letters = Util.read(edit.GetMaxLetters, edit)
+    if #draft > MAX_CHAT or type(bytes) == "number" and bytes > 0 and #draft > bytes
+      or type(letters) == "number" and letters > 0 and ns.Text.Len(draft) > letters then return nil, "full" end
+    -- Insert normally replaces a selection or splits text at the cursor.
+    if edit.HighlightText and not Apply(edit.HighlightText, edit, #text, #text)
+      or edit.SetCursorPosition and not Apply(edit.SetCursorPosition, edit, #text) then return nil, "unavailable" end
+    if not Apply(edit.Insert, edit, insert) then return nil, "unavailable" end
+    local actual = Util.read(edit.GetText, edit)
+    if actual ~= draft then
+      if type(actual) == "string" and #actual > #text and draft:sub(1, #actual) == actual then
+        Apply(edit.SetText, edit, text)
+        return nil, "full"
+      end
+      return nil, "unavailable"
+    end
   else
     local open = ChatFrameUtil and ChatFrameUtil.OpenChat or ChatFrame_OpenChat
-    if not open then return nil, "unavailable" end
     local draft = (channel or "") .. token
     if #draft > MAX_CHAT then return nil, "full" end
-    open(draft)
+    if not Apply(open, draft) then return nil, "unavailable" end
   end
   return true
 end

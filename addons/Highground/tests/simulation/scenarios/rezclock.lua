@@ -308,3 +308,62 @@ test("WoW Forever Alterac Valley: neighbouring bases keep their own graveyards a
   assert(T.Available(aid) and T.NextWave(aid, sim.now), "the Aid Station still resurrects on the start clock")
   sim:assertHealthy()
 end)
+
+test("revivals follow a player through slot swaps, not a reused short name", function()
+  local sim = new("cata")
+  sim.raid, sim.members = true, 3
+  local first = { name = "Twin", realm = "East", classID = 5, ghost = true }
+  local second = { name = "Twin", realm = "West", classID = 6 }
+  sim.units.raid1, sim.units.raid2 = first, second
+  sim:join(1460, 489, "Warsong Gulch")
+  local T = sim.ns.Timers
+  local home = graveyard(sim, T.MyTeam())
+  sim.units.raid1, sim.units.raid2 = second, first
+  sim:advance(1)
+  equal(home.wave, nil, "the namesake in the old slot never died")
+  first.ghost = false
+  sim.units.raid1, sim.units.raid2 = first, second
+  sim:event("GROUP_ROSTER_UPDATE")
+  sim:advance(0.75)
+  assert(home.wave, "revival follows the player to the new slot")
+  equal(T.stats.waves, 1, "one revival is timed once")
+  first.ghost = true
+  sim:advance(0.5)
+  sim.units.raid1 = nil
+  sim:advance(3)
+  first.ghost, sim.units.raid1 = false, first
+  sim:advance(1)
+  equal(T.stats.waves, 1, "departing and rejoining does not time a second wave")
+  sim:assertHealthy()
+end)
+
+test("a second match can time an immediate revival even on the same slot", function()
+  local sim = new("cata")
+  sim.raid, sim.members = true, 2
+  local T = sim.ns.Timers
+  for i = 1, 2 do
+    sim.units.raid1 = { name = "Ally" .. i, classID = 1, ghost = true }
+    sim:join(1460, 489, "Warsong Gulch")
+    sim.units.raid1.ghost = false
+    sim:advance(0.5)
+    assert(graveyard(sim, T.MyTeam()).wave, "new match has its own observations")
+  end
+  sim:assertHealthy()
+end)
+
+test("unreadable healer clocks do not change the period or break a later countdown", function()
+  local sim = new("retail")
+  sim:join(1460, 489, "Warsong Gulch")
+  sim.units.player.ghost = true
+  local T = sim.ns.Timers
+  local period = T.WavePeriod()
+  for _, invalid in ipairs({ "?", true, {secret = true}, 0/0, math.huge, 999999 }) do
+    sim.healerTime = invalid
+    sim:advance(0.5)
+    equal(T.WavePeriod(), period, "invalid period ignored")
+  end
+  sim.healerTime = 12
+  sim:advance(0.5)
+  assert(T.healerG and T.healerG.wave, "subsequent valid countdown used")
+  sim:assertHealthy()
+end)

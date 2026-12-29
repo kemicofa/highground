@@ -41,30 +41,28 @@ Timers.GameGraveyards = function(mapID, refresh)
   if not mapID then
     return false
   end
-  if not refresh and Timers.gameGYs[mapID] ~= nil then
-    return Timers.gameGYs[mapID]
+  if not refresh then
+    local cached = Timers.gameGYs[mapID]
+    if cached or cached == false and GetTime() < (Timers.retryGraveyards or 0) then return cached end
   end
-  local out = {}
-  local f = C_DeathInfo and C_DeathInfo.GetGraveyardsForMap
-  local ok, list = false, nil
-  if f then
-    ok, list = pcall(f, mapID)
-  end
-  for _, g in ipairs(ok and type(list) == "table" and list or {}) do
-    local p = g.position
-    local x, y
-    if type(p) == "table" then
-      x, y = p.x, p.y
-      if x == nil and p.GetXY then
-        x, y = p:GetXY()
+  local out, U = {}, ns.Util
+  local list = U.read(C_DeathInfo and C_DeathInfo.GetGraveyardsForMap, mapID)
+  if type(list) == "table" then
+    for _, g in ipairs(list) do
+      local p = Timers.plain(g) and type(g) == "table" and U.value(g.position)
+      if type(p) == "table" then
+        local x, y = p.x, p.y
+        if type(x) == "nil" then x, y = U.call(p.GetXY, p) end
+        if Timers.plain(x) and Timers.plain(y) and type(x) == "number" and type(y) == "number"
+          and x >= 0 and x <= 1 and y >= 0 and y <= 1 and (x ~= 0 or y ~= 0) then
+          local id, name = U.value(g.graveyardID), U.value(g.name)
+          out[#out + 1] = { id = ns.Saved.Version(id),
+            name = type(name) == "string" and name ~= "" and name or nil, x = x, y = y }
+        end
       end
     end
-    if Timers.plain(x) and Timers.plain(y) and type(x) == "number" and type(y) == "number"
-      and x >= 0 and x <= 1 and y >= 0 and y <= 1 then
-      out[#out + 1] = { id = Timers.plain(g.graveyardID) and g.graveyardID or nil,
-        name = Timers.plain(g.name) and g.name ~= "" and g.name or nil, x = x, y = y }
-    end
   end
+  if #out == 0 then Timers.retryGraveyards = GetTime() + 5 end
   Timers.gameGYs[mapID] = #out > 0 and out or false
   return Timers.gameGYs[mapID]
 end
@@ -77,7 +75,7 @@ function Timers.DropPlaceholders(learned)
   for _, word in ipairs(ns.Locale:Variants("battlegrounds.graveyards.graveyard.2b11fa")) do fallback[word:lower()] = true end
   for i = #(learned or {}), 1, -1 do
     local g = learned[i]
-    if not g.exact and (g.x == 0.5 and g.y == 0.5
+    if type(g) ~= "table" or not g.exact and (g.x == 0.5 and g.y == 0.5
       or not g.fromPlace and type(g.label) == "string" and fallback[g.label:lower()]) then
       table.remove(learned, i)
     end
@@ -111,7 +109,7 @@ function Timers.SideName(g)
     return ns.Locale:Format("battlegrounds.labels.value1_base.82e0a9", { value1 = sides[dA < dH and "A" or "H"] })
   end
   if math.abs(dA - dH) <= span * 0.15 then
-    return "mid"
+    return ns.Locale:Get("battlegrounds.map.mid")
   end
   return ns.Locale:Format("battlegrounds.labels.mid_value2_side.234354", { value2 = sides[dA < dH and "A" or "H"] })
 end
@@ -152,7 +150,7 @@ function Timers.GYName(g)
     return side
   end
   if g.x then
-    return Timers.Place(g.x, g.y)
+    return ns.Intel and ns.Intel.PlaceLabel(near) or near
   end
   return ""
 end

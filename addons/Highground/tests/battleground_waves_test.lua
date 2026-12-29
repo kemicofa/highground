@@ -52,6 +52,15 @@ t.test("your graveyard is the one in your area; low health near its wave suggest
   equal(T.DieAlert(sim.now), nil, "switched off")
 end)
 
+t.test("a teammate's revival replaces a capture estimate even when their times disagree", function()
+  local sim, gy = arathi()
+  local T, g = sim.ns.Timers, gy.Stables
+  T.SetWave(g, sim.now + 8, "cap")
+  T.SetWave(g, sim.now, "exact", true)
+  equal(g.conf, "exact", "an estimate cannot exclude the first observed revival")
+  equal(g.wave, sim.now, "revival replaces the estimate")
+end)
+
 t.test("spirit guides set the wave of the graveyard they belong to", function()
   local sim, gy = arathi()
   local T = sim.ns.Timers

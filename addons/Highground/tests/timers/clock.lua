@@ -10,7 +10,7 @@ local function twoGraveyards()
   s:pulse(0.25)
   local a = { team = "A", label = "Stables", x = 0.2, y = 0.3 }
   local h = { team = "H", label = "Farm", x = 0.7, y = 0.7 }
-  T.gys[#T.gys + 1], T.gys[#T.gys + 1] = a, h
+  T.gys[#T.gys + 1], T.gys[#T.gys + 2] = a, h
   return s, T, a, h
 end
 
@@ -115,4 +115,44 @@ do
   assert(s.db.errors, "saved for /hg err")
   s.ns.Util.ClearErrors()
   assert(not s.ns.TimersStatus():find("error x", 1, true), "cleared")
+end
+
+do
+  local s, T, a, h = twoGraveyards()
+  T.SetWave(a, s.now, "exact")
+  T.SetWave(a, s.now + 15, "shared")
+  equal(T.clock.at, s.now, "a refused estimate cannot move the local clock")
+  T.SetWave(h, s.now + 15, "shared")
+  equal(T.SharedClock(), nil, "shared estimates do not teach a clock verdict")
+  T.SetWave(h, s.now + 30, "guide")
+  equal(T.SharedClock(), true, "an independently seen guide can confirm it")
+  T.SetWave(h, s.now + 75, "guide")
+  equal(T.WavePeriod(), 30, "one pair on a confirmed clock counts only once")
+  s.now = s.now + 121
+  T.SetWave(h, s.now + 8, "shared")
+  equal(h.conf, "guide", "local timing survives later estimates in the same match")
+  T.ClearWave(h)
+  T.SetWave(h, s.now + 8, "shared")
+  local _, estimated = T.NextWave(h, s.now)
+  equal(estimated, false, "confirmed battleground clock still takes priority")
+end
+
+do
+  local s, T, a = twoGraveyards()
+  local db = T.LearnedDB()
+  db.sharedClock = { [s.ns.CLIENT or "client"] = { yes = "?", no = 2 } }
+  equal(T.SharedClock(), false, "valid verdict survives a damaged counter")
+  db.capLearned = { [s.bg.rulesKey] = { [1] = 62, [2] = 0/0, [4] = 61, [999999] = 63 } }
+  equal(T.CapTime(), 62, "only valid captures count, including sparse samples")
+  db.flagLearned = { [s.bg.rulesKey] = { 12, 12, math.huge, 13, false } }
+  equal(T.FlagRespawnTime(), 12, "invalid reset samples are ignored")
+  T.LearnFlagRespawn(0/0)
+  equal(#db.flagLearned[s.bg.rulesKey], 3, "new invalid observations are ignored")
+  db.reviveLag = { [2] = 1, [5] = 1.1, [6] = 1.2, [7] = true }
+  equal(T.ReviveLag(), 1.1, "damaged lag history keeps valid samples")
+  db.gyLearned = { [93] = { false, a, { team = "Z", x = 0.2, y = 0.3 },
+    { team = "A", x = 0/0, y = 0.2 }, [999999] = { team = "A", x = 0.8, y = 0.4, label = "Last" } } }
+  T.Reset(s.map)
+  equal(#T.gys, 2, "damaged locations do not remove their neighbors")
+  equal(T.gys[2].label, "Last", "sparse last graveyard restored")
 end

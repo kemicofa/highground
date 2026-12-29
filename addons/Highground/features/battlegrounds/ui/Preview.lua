@@ -20,9 +20,9 @@ end
 
 local function ResurrectionRows(me, them)
   return {
-    Row({ team = me, color = Timers.TeamColor(me), text = ns.Locale:Get("battlegrounds.preview.stables.4f2cd9"), left = 12, total = 30 }, "YOU"),
-    Row({ team = me, color = Timers.TeamColor(me), text = ns.Locale:Get("battlegrounds.preview.farm.c3215b"), left = 12, total = 30 }, "OURS"),
-    Row({ team = them, color = Timers.TeamColor(them), text = ns.Locale:Get("battlegrounds.preview.blacksmith.191a40"), left = 23, total = 30, est = true }, "THEIRS"),
+    Row({ team = me, color = Timers.TeamColor(me), text = ns.Locale:Get("battlegrounds.preview.stables.4f2cd9"), waveSource = "countdown", left = 12, total = 30 }, "YOU"),
+    Row({ team = me, color = Timers.TeamColor(me), text = ns.Locale:Get("battlegrounds.preview.farm.c3215b"), waveSource = "clock", left = 12, total = 30 }, "OURS"),
+    Row({ team = them, color = Timers.TeamColor(them), text = ns.Locale:Get("battlegrounds.preview.blacksmith.191a40"), waveSource = "shared", left = 23, total = 30, est = true }, "THEIRS"),
   }
 end
 

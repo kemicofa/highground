@@ -8,8 +8,7 @@ local Timers = ns.Timers
 local Util, Guard = ns.Util, ns.Util.Guard
 local Call = ns.PvPEvents.Call -- guarded steps without per-call tables
 
--- A preview (Timers.previewing: sample rows, see Highground Battlegrounds'
--- /hgbg test) keeps its windows until a battleground starts.
+-- A preview (/hg bg test) keeps its windows until a battleground starts.
 local slowT, sendT = 0, 0
 local function Idle()
   if Timers.currentMap then
@@ -51,6 +50,7 @@ local function NodeChat(event, msg)
   if Live() then Guard("timers node announcement", Timers.OnNodeChat, event, msg) end
 end
 local handlers = {
+  GROUP_ROSTER_UPDATE = function() Timers.groupChanged = true end,
   AREA_POIS_UPDATED = function()
     if Live() then Call("timers nodes", Timers.ScanNodes) end
   end,
@@ -97,6 +97,6 @@ function ns.TimersStatus()
   local clock = ns.Locale:Format("battlegrounds.driver.res_every_value1_s_value2.6afa22", { value1 = string.format("%s", tostring(Timers.WavePeriod() or "?") .. (Timers.Downtime() > 0 and string.format("+%.1f", Timers.Downtime()) or "")), value2 = string.format("%s", shared == true and ns.Locale:Get("battlegrounds.driver.one_battleground_clock.d2d911") or shared == false and ns.Locale:Get("battlegrounds.driver.clock_per_graveyard.cb1e8e") or ns.Locale:Get("battlegrounds.driver.clock_sharing_unknown.864bbf")) })
   return ns.Locale:Format("battlegrounds.driver.timers_bases_n_captures_timers_stats_caps.159810", { n = string.format("%d", n), Timers_stats_caps = string.format("%d", Timers.stats.caps), value3 = string.format("%s", tostring(Timers.CapTime() or "?")), clock = string.format("%s", clock), nA = string.format("%d", nA), nH = string.format("%d", nH), known = string.format("%d", known), Timers_stats_waves = string.format("%d", Timers.stats.waves), Timers_stats_guide = string.format("%d", Timers.stats.guide), Timers_stats_votes = string.format("%d", Timers.stats.votes), Timers_stats_sent = string.format("%d", Timers.stats.sent), Timers_stats_recv = string.format("%d", Timers.stats.recv), value13 = string.format("%s", (function()
       local l = Timers.GameGraveyards(Timers.MapID())
-      return l and (#l .. " (" .. (l[1].name or tostring(l[1].id or "unnamed")) .. ", ...)") or "none"
+      return l and (#l .. " (" .. (l[1].name or tostring(l[1].id or ns.Locale:Get("shared.exchange.unknown.bc7819"))) .. ", ...)") or ns.Locale:Get("shared.copy.none.71f8e7")
     end)()), value14 = string.format("%s", ErrorText()) }) .. ns.Comms.RefusedNote(Timers.stats.unsent)
 end

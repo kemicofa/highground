@@ -297,3 +297,65 @@ do
   s:scan(39)
   equal(s.ns.Test.timers.nodes.Stables.assault, "H", "unknown assaulter keeps the icon's team")
 end
+
+do
+  local s = scenario()
+  s:pulse(0.25)
+  local T = s.ns.Timers
+  local function receive(msg)
+    s:event("CHAT_MSG_ADDON", "HighgroundT", "3:93:" .. msg, "INSTANCE_CHAT", "Friend")
+  end
+  local before = #T.gys
+  receive("W,H,10001,2000,53,Outside;W,H,1,1,34extra;W,H,0,0,-12,Early;W,H,1,2,99999,Huge")
+  equal(#T.gys, before, "invalid timing, separators or coordinates never create a graveyard")
+  receive("W,H,2000,3000,90,Stables")
+  local g = T.gys[#T.gys]
+  equal(g.wave, s.now + 9, "subsequent valid data works")
+  receive("V,2000,3000,80,74,Stables;V,2000,3000,7,0,Stables")
+  equal(g.votes, 1, "stale votes cannot reinforce a current observation")
+end
+
+do
+  local s = scenario()
+  s:pulse(0.25)
+  local T = s.ns.Timers
+  local g = { team = "A", x = 0.2, y = 0.3, label = "Stables", wave = s.now + 15 }
+  s.ns.ShareWave(g)
+  s.sendResult = 3
+  T.Flush()
+  equal(#T.outbox, 1, "first refusal is kept")
+  g.wave = s.now + 19
+  s.ns.ShareWave(g, true)
+  equal(#T.outbox, 1, "latest revival replaces the refused countdown")
+  s.sendResult = nil
+  T.Flush()
+  assert(s.sent[1]:find("W,A,2000,3000,190,Stables", 1, true))
+  s.ns.ShareWave(g, true)
+  T.ClearWave(g)
+  T.Flush()
+  equal(#s.sent, 1, "a lost graveyard cancels the queued wave")
+  s.ns.ShareVote(0.2, 0.3, s.now - 4, s.now, "Stables")
+  s.now = s.now + 31
+  T.Flush()
+  equal(#s.sent, 1, "a missed vote expires after a wave cycle")
+  g.wave = s.now + 8
+  g.label = string.rep("É", 200)
+  s.ns.ShareWave(g, true)
+  T.Flush()
+  equal(s.sent[2], "3:93:W,A,2000,3000,80,", "position replaces the whole oversized label")
+  s.ns.ShareWave(g, true)
+  s.sendResult = 7
+  T.Flush()
+  equal(#T.outbox, 0, "a permanent refusal does not block future attempts")
+  s.sendResult = nil
+  s.ns.ShareWave(g, true)
+  for i = 1, 40 do s.ns.ShareVote(0.2, 0.3, s.now - 4, s.now, "Vote" .. i) end
+  equal(#T.outbox, 10, "large groups stay within the buffer")
+  equal(T.outbox[1].g, g, "enemy votes cannot push out your own wave")
+  T.Flush()
+  equal(s.sent[3]:sub(1, 9), "3:93:W,A,", "own wave still sent first")
+  s.db.intelShare = false
+  s.ns.ShareVote(0.2, 0.3, s.now - 3, s.now, "Stables")
+  s.ns.ShareWave(g, true)
+  equal(#T.outbox, 0, "disabled sharing never queues observations")
+end

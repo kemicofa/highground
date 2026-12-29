@@ -287,7 +287,7 @@ function Kit.Segmented(parent, opts)
         Motion.Mark(b.line, on, silent)
       end
     end
-    if changed and not silent and opts.onChange then opts.onChange(self, key) end
+    if (changed or opts.reselect) and not silent and opts.onChange then opts.onChange(self, key) end
     return true
   end
   function s:GetValue() return self.value end

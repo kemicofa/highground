@@ -41,7 +41,7 @@ local function Entries(b)
   local function Offer(p)
     local guild = b.guild and b.guild.publicID == p.id and b.guild
     local audience = guild and (guild.state == "pending" and ns.Locale:Get("shared.details.shared_organization_approval_pending.0c5144") or (ns.Locale:Format("shared.details.value1_shared_approved.b4f3e1", { value1 = B.Organizations.Label(guild) })))
-      or ({ private = ns.Locale:Get("shared.details.private.237dfa"), guild = "Guild", community = B.Organizations.Label(p), global = ns.Locale:Get("shared.form.shared.50d0d8") })[B.Pot.Audience(p)]
+      or ({ private = ns.Locale:Get("shared.details.private.237dfa"), guild = ns.Locale:Get("bounty.audience.guild"), community = B.Organizations.Label(p), global = ns.Locale:Get("shared.form.shared.50d0d8") })[B.Pot.Audience(p)]
     local facts = {}
     Fact(facts, "bounty.fact.funds", ns.Locale:Get(FUNDS[P.Funds(p)]))
     Fact(facts, "bounty.fact.expires", Expiry(p.expiresAt))
@@ -86,8 +86,7 @@ local function Actions(b)
   end
   local report = B.Ledger.ForBounty(b)
   local own = B.Pot.Own(b.name)
-  local source = own or b.offer or b.guild or b.personal
-    or b.shared and b.shared.contributions[1]
+  local source = B.Exchange.ForRow(b)
   local canReport = false
   for _, reward in ipairs(b.pot and b.pot.contributions or {}) do
     if reward.by ~= B.Me() and (not reward.id or not P.Mine(reward)) and reward.state ~= "pending" then canReport = true end

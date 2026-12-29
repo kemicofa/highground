@@ -31,6 +31,9 @@ function E.Encode(b, audience)
   if audience == "global" then
     if not P.Valid(b) or not P.Active(b) then return nil, ns.Locale:Get("shared.exchangedata.only_active_global_contributions_can_be_exported.44d49a") end
     data = Offer(b)
+    -- An offline code cannot verify the wallet. A later balance check
+    -- must not invalidate an otherwise current link on another clock.
+    data.funds, data.checkedAt, data.fundsRevision = "unknown", 0, 0
   else
     data = B.Terms.Copy({ name = b.name, gold = b.gold, by = b.by, note = b.note or "" }, b)
     data.intel = B.Sightings.Pack(b)

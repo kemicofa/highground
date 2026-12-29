@@ -2,6 +2,34 @@ local _, ns = ...
 local C = ns.CommandCatalog
 if not C then return end
 local A, L = C.Action, C.Link
+local function AppendCommunities(choices, prefix)
+  for _, org in ipairs(ns.Organizations.List()) do
+    if org.kind == "community" then
+      choices[#choices + 1] = { key = prefix .. org.id, label = org.name .. " (" .. org.id .. ")" }
+    end
+  end
+  return choices
+end
+
+-- Keep the separator in the selected argument, so full names and a
+-- surname like "Post" remain ordinary player names.
+local export = C.PlayerFields()
+export[2] = ns.Localization.Define({ optional = true, choices = function()
+  return AppendCommunities({
+    { key = "", label = ns.Locale:Get("bounty.export.auto") },
+    { key = "; private", label = ns.Locale:Get("shared.boardmodel.only_me.7631b1") },
+    { key = "; global", label = ns.Locale:Get("shared.form.shared.50d0d8") },
+    { key = "; guild", label = ns.Locale:Get("bounty.audience.guild") },
+  }, "; ")
+end }, { label = "bounty.export.audience" })
+export[3] = ns.Localization.Define({ optional = true, choices = function()
+  return {
+    { key = "", label = ns.Locale:Get("bounty.export.link") },
+    { key = "; post", label = ns.Locale:Get("bounty.export.post") },
+    { key = "; code", label = ns.Locale:Get("bounty.export.code") },
+  }
+end }, { label = "bounty.export.format" })
+
 C.Register("bounties", "highground.modules.bounties.eba0bf", {
   C.Tool("bounty", "bounties.commands.open_or_close_the_bounty_board.4b3051", "bountyboard", "highground.modules.open_bounty_board.69b5a7", { aliases = { "bounty board" } }),
   A("bounty shared", "bounties.commands.open_shared_realm_faction_bounties.a77741", "bounties.commands.open_shared_bounties.dbb58f", { aliases = { "bounty shared board" } }),
@@ -11,7 +39,7 @@ C.Register("bounties", "highground.modules.bounties.eba0bf", {
   L("bounty shared publish", "bounties.commands.enable_or_disable_publishing_shared_bounties.94c901", "bounty", "bounties.commands.shared_bounty_publishing.2b1c5d", { usage = "on|off" }),
   L("bounty shared threshold", "bounties.commands.set_the_minimum_shared_bounty_gold_value.56080d", "bounty", "bounties.commands.shared_bounty_alert_threshold.915e6a", { usage = "GOLD" }),
   A("bounty share", "bounties.commands.prepare_a_bounty_chat_link_review_it.4ce1f0", "bounties.commands.prepare_bounty_share.7044fc", { usage = "NAME", fields = C.PlayerFields() }),
-  A("bounty export", "bounties.commands.prepare_a_bounty_code_and_post_to.30edc1", "bounties.commands.export_a_bounty.147381", { usage = "NAME", fields = C.PlayerFields() }),
+  A("bounty export", "bounties.commands.prepare_a_bounty_code_and_post_to.30edc1", "bounties.commands.export_a_bounty.147381", { usage = "NAME [; private|guild|club:ID|global] [; link|post|code]", fields = export }),
   A("bounty import", "bounties.commands.review_a_bounty_link_code_or_complete.768028", "bounties.commands.import_a_bounty.c82590", { usage = "[CODE]" }),
   A("bounty submit", "bounties.commands.submit_a_personal_bounty_to_your_guild.65c6e2", "bounties.commands.submit_bounty_to_guild.1c6e4f", { usage = "NAME", fields = C.PlayerFields() }),
   A("bounty remove", "bounties.commands.remove_a_bounty_you_can_manage.aa0252", "bounties.commands.remove_a_bounty.61532c", ns.Localization.Define({ usage = "NAME", fields = C.PlayerFields(), confirm = ns.Locale:Get("bounties.commands.remove_this_bounty.bf6bbc") }, { confirm = "bounties.commands.remove_this_bounty.bf6bbc" })),
@@ -38,12 +66,7 @@ C.Register("bounties", "highground.modules.bounties.eba0bf", {
     ns.Localization.Define({ label = ns.Locale:Get("shared.board.organization_board.e058cb"),
       current = function() return "guild" end, choices = function()
         local choices = { { key = "guild", label = ns.Locale:Get("bounty.audience.guild") } }
-        for _, org in ipairs(ns.Organizations.List()) do
-          if org.kind == "community" then
-            choices[#choices + 1] = { key = org.id, label = org.name .. " (" .. org.id .. ")" }
-          end
-        end
-        return choices
+        return AppendCommunities(choices, "")
       end }, { label = "shared.board.organization_board.e058cb" }) } }),
   A("bounty shared sync", "bounties.commands.request_shared_realm_faction_bounties.3ea9cd", "bounties.commands.request_shared_bounties.3b7f15"),
   L("bounty on", "bounties.commands.enable_or_disable_bounty_alerts.2ebb59", "bounty", "bounties.commands.bounty_alert_switch.e09f01", { aliases = { "bounty off" } }),

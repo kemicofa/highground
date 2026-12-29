@@ -163,6 +163,21 @@ t.test("community bounty broadcasts stop encoding when the transport is full", f
   s:assertHealthy()
 end)
 
+t.test("community sync addresses eligible members once each within the transport budget", function()
+  local s = LargeRoster("Highground", false, 300)
+  local B, reached = s.ns.Bounty, {}
+  s.native[42].members["Player0002-Realm"].presence = 3
+  assert(B.RequestSync("club:42"))
+  t.equal(#B.Public.outbox, 128, "the first request fills one transport window")
+  for _, item in ipairs(B.Public.outbox) do
+    local name = item.route.target
+    assert(name ~= B.Me() and name ~= "Player0002-Realm", "self and offline members are skipped")
+    assert(not reached[name], "only one request per eligible recipient")
+    reached[name] = true
+  end
+  s:assertHealthy()
+end)
+
 t.test("indexed identities never retain native permissions, presence or removed members", function()
   local s, counts = LargeRoster("Highground")
   local O, members, name = s.ns.Organizations, s.native[42].members, "Player0002-Realm"

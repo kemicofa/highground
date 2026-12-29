@@ -199,15 +199,15 @@ t.test("newer releases notify locally once per session and at most once per day"
   t.equal(#s.messages, before, "one character in the realm channel is not enough")
   s:receive("Other", "CHANNEL", newer)
   t.equal(#s.messages, before + 1, "a second character confirms: one local notification")
-  s:receive("Third", "CHANNEL", newest)
-  t.equal(P.latest, newest, "latest reported version still updates")
+  s:receive("Third", "CHANNEL", newest); s:receive("Fourth", "CHANNEL", newest)
+  t.equal(P.latest, newest, "latest independently confirmed version still updates")
   s:step(90000); s:receive("Later", "CHANNEL", newest)
   t.equal(#s.messages, before + 1, "no notification storm, still once per session")
   local nextSession = fixture(nil, { peerVersionNotice = s.ns.Core.db.peerVersionNotice })
   nextSession:step(30); before = #nextSession.messages
   nextSession:receive("Friend", "CHANNEL", newest); nextSession:receive("Other", "CHANNEL", newest)
   t.equal(#nextSession.messages, before, "daily cooldown persists")
-  nextSession:step(86401); nextSession:receive("Third", "CHANNEL", newest)
+  nextSession:step(86401); nextSession:receive("Third", "CHANNEL", newest); nextSession:receive("Fourth", "CHANNEL", newest)
   t.equal(#nextSession.messages, before + 1, "following day can notify")
 end)
 

@@ -126,7 +126,8 @@ function P.SetPreference(key, value)
   if key ~= "peerDiscovery" and key ~= "peerRealmDiscovery" and key ~= "peerVersionNotices" then return end
   Core.db[key] = value == true
   if not P.RealmEnabled() then Leave(); ns.Chat.LeaveOtherChannels("HighgroundUsers") end
-  if not P.Enabled() then P.Clear(); wipe(due) end
+  if not P.Enabled() then P.Clear(); wipe(due)
+  elseif key == "peerRealmDiscovery" and not P.RealmEnabled() then P.ForgetRealm() end
   dirty = true
   P.RefreshContexts()
 end

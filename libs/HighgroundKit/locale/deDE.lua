@@ -1106,7 +1106,7 @@ assert((ns.Locale or HighgroundLocale):Register("deDE", {
   ["highground.users.detect_and_announce_highground_users.2c9966"] = "Highground-Benutzer erkennen und ankündigen",
   ["highground.users.include_realm_faction_discovery.53025e"] = "Realm-/Fraktionsentdeckung einschließen",
   ["highground.users.notify_me_when_a_newer_release_is.98c128"] = "Mich benachrichtigen, wenn eine neuere Version erkannt wird",
-  ["highground.users.channel_membership_does_not_confirm_a_responding.ee5706"] = "Die Kanalmitgliedschaft bestätigt weder ein antwortendes Addon noch dessen Version. Mitglieder ohne Ankündigung werden separat gekennzeichnet. Nicht verfügbare oder unvollständige Mitgliederlisten greifen auf aktuelle Ankündigungen zurück. Dies ist eine Stichprobe, keine Serverzählung. Die Gruppen- und Gildenerkennung benötigt weiterhin kompatible Highground-Ankündigungen; eigenständige Versionen verwenden ihre eigene Erkennung.",
+  ["highground.users.channel_membership_does_not_confirm_a_responding.ee5706"] = "Mitglieder ohne Meldung werden separat gezählt. Fehlt eine vollständige Kanalliste, zählen die letzten Meldungen. Für einen Update-Hinweis reicht eine Meldung aus deiner Gruppe oder Gilde. Im Realmkanal müssen zwei Charaktere innerhalb von 15 Minuten dieselbe Version melden. Prüfe deinen Addon-Manager.",
   ["highground.users.count_characters_detected.5eea47.one"] = "{count} Charakter erkannt",
   ["highground.users.count_characters_detected.5eea47.other"] = "{count} Charaktere erkannt",
   ["highground.users.your_realmset.9ad79b"] = "Ihre Realmgruppe",

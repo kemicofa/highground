@@ -124,4 +124,20 @@ t.test("capture separates Reputation work and records hidden UI without changing
   s:assertHealthy()
 end)
 
+t.test("overlapping captures release both callbacks in either stop order", function()
+  for _, order in ipairs({ "pgpg", "gpgp", "pggp", "gppg" }) do
+    local s = Sim()
+    local U = s.ns.Util
+    local guard, guarded = U.Guard, U.RunGuarded
+    s:join()
+    for i = 1, 4 do
+      local prefix = order:sub(i, i) == "p" and "perf " or "bg profiler "
+      s:command(prefix .. (i <= 2 and "start" or "stop"))
+    end
+    t.equal(U.Guard, guard, order .. " restores event callbacks")
+    t.equal(U.RunGuarded, guarded, order .. " restores timer callbacks")
+    s:assertHealthy()
+  end
+end)
+
 t.finish("Live performance capture: " .. t.tests .. " scenarios, " .. t.failures .. " failures")

@@ -235,9 +235,9 @@ function Demo.Actions(key)
     pot = { { ns.Locale:Get("shared.previewflows.add_sample_gold.1e5d31"), function() B.Pot.Open(Demo.bounty.contributions[1], true) end }, { ns.Locale:Get("shared.previewflows.share_sample_pot.7be8b6"), share } },
     exchange = { { ns.Locale:Get("shared.previewflows.share_sample.16c412"), share }, { ns.Locale:Get("shared.previewflows.import_sample.119fcb"), function() B.Exchange.OpenImport(Demo.CODE, true) end },
       { ns.Locale:Get("shared.details.change_audience.c4df26"), function()
-        local nextAudience = { global = "guild", guild = "private", private = "global" }
+        local nextAudience = { global = "guild", guild = "community", community = "private", private = "global" }
         Demo.state.audience = nextAudience[Demo.state.audience or "global"]
-        Demo.Notice(ns.Locale:Format("shared.previewflows.sample_sharing_audience_demo_state_audience_open.a8841c", { Demo_state_audience = Demo.state.audience }))
+        Demo.Notice(ns.Locale:Format("shared.previewflows.sample_sharing_audience_demo_state_audience_open.a8841c", { Demo_state_audience = B.Pot.AudienceLabel(Demo.state.audience) }))
       end } },
     kill = { { ns.Locale:Get("shared.previewflows.another_kill.88fccc"), Demo.AnotherKill }, { ns.Locale:Get("shared.previewflows.approve_sample_kill.d94299"), function()
         if Demo.state.causeIndex == 2 then Demo.state.causeIndex = nil end

@@ -6,21 +6,27 @@ local function LayoutShare(w)
   local scale = math.max(1, ns.Core.FontScale())
   w:SetSize(math.min(720 + (scale - 1) * 240, UIParent:GetWidth() - 40), math.min(560 + (scale - 1) * 160, UIParent:GetHeight() - 40))
   w.hint:SetHeight(0); w.hint:SetHeight(math.ceil(w.hint:GetStringHeight()) + 2)
-  w.copyLabel:ClearAllPoints(); w.copyLabel:SetPoint("TOPLEFT", w.hint, "BOTTOMLEFT", 8, -22)
+  w.formats:SetPoint("TOPLEFT", w.hint, "BOTTOMLEFT", 8, -12)
+  w.formats:Layout(w:GetWidth() - 40)
+  w.copyLabel:ClearAllPoints(); w.copyLabel:SetPoint("TOPLEFT", w.formats, "BOTTOMLEFT", 0, -10)
   w.copyLabel:SetWidth(w:GetWidth() - 40); w.copyLabel:SetHeight(0); w.copyLabel:SetHeight(w.copyLabel:GetStringHeight() + 2)
-  w.instructions:ClearAllPoints(); w.instructions:SetPoint("BOTTOMLEFT", 20, 104 * scale)
+  -- Let the translated controls wrap before placing the text above them.
+  local width = w:GetWidth() - 40
+  local largest = 0
+  for _, button in ipairs(w.toolbar.items) do
+    if button:IsShown() then largest = math.max(largest, Kit.LabelWidth(button)) end
+  end
+  local link = math.min(math.max(width / 2, width - largest - 12), Kit.LabelWidth(w.actions.link, nil, 30))
+  local height = w.toolbar:Layout(width - link - 12)
+  Kit.Place(w.actions.link, "BOTTOMRIGHT", w, "BOTTOMRIGHT", -20, 18, link, math.ceil(Kit.Scale(30)))
+  w.status:ClearAllPoints(); w.status:SetPoint("BOTTOMLEFT", 20, 18 + height + 10)
+  w.status:SetPoint("RIGHT", -20, 0); w.status:SetHeight(40 * scale)
+  w.instructions:ClearAllPoints(); w.instructions:SetPoint("BOTTOMLEFT", w.status, "TOPLEFT", 0, 8)
   w.instructions:SetWidth(w:GetWidth() - 40); w.instructions:SetHeight(0); w.instructions:SetHeight(w.instructions:GetStringHeight() + 2)
   w.destination:ClearAllPoints(); w.destination:SetPoint("BOTTOMLEFT", w.instructions, "TOPLEFT", 0, 10)
   w.destination:SetWidth(w:GetWidth() - 40); w.destination:SetHeight(0); w.destination:SetHeight(w.destination:GetStringHeight() + 2)
   w.well:ClearAllPoints(); w.well:SetPoint("TOPLEFT", w.copyLabel, "BOTTOMLEFT", -2, -12)
-  w.well:SetPoint("BOTTOMRIGHT", -18, 104 * scale + w.instructions:GetHeight() + w.destination:GetHeight() + 34)
-  -- Done and the audience's sharing action on the left, the primary copy
-  -- action on the right; rows wrap at large text sizes.
-  local link = Kit.LabelWidth(w.actions.link, nil, 30)
-  local height = w.toolbar:Layout(w:GetWidth() - 52 - link)
-  Kit.Place(w.actions.link, "BOTTOMRIGHT", w, "BOTTOMRIGHT", -20, 18, link, math.ceil(Kit.Scale(30)))
-  w.status:ClearAllPoints(); w.status:SetPoint("BOTTOMLEFT", 20, 18 + height + 12 + 2 * scale)
-  w.status:SetPoint("RIGHT", -20, 0); w.status:SetHeight(44 * scale)
+  w.well:SetPoint("BOTTOMRIGHT", w.destination, "TOPRIGHT", 2, 10)
   w.box:SetWidth(w:GetWidth() - 84)
 end
 
@@ -51,7 +57,12 @@ local function Discord(w, invite)
   B.Widgets.ShowWindow(d)
 end
 
-local function Share(b, audience, code, preview)
+
+function E.URLForCode(code)
+  return E.LINK .. code:gsub("%+", "-"):gsub("/", "_")
+end
+
+local function Share(b, audience, code, preview, mode, summary, updating)
   local field = preview and "previewShareWin" or "shareWin"
   local w = E[field]
   if not w then
@@ -59,53 +70,86 @@ local function Share(b, audience, code, preview)
       title = ns.Locale:Get("shared.exchange.share_bounty.e671ea"), width = 720, height = 560, header = 64, alpha = 1,
       -- Defined labels let CopyBox bind each button to the player's language.
       buttons = {
-        ns.Localization.Define({ key = "link", tone = "gold", onClick = function(self) self:SelectPayload(self.payloadMode or "link") end },
+        ns.Localization.Define({ key = "link", tone = "gold", onClick = function(self) self:SelectPayload("link") end },
           { label = "shared.exchange.select_link_to_copy.381d80" }),
-        ns.Localization.Define({ key = "options", onClick = function(self) Discord(self) end },
+        ns.Localization.Define({ key = "options", onClick = function(self)
+          if self.preview or E.RefreshShare() then Discord(self) end
+        end },
           { label = "shared.exchange.discord_channel.119a51" }),
         ns.Localization.Define({ key = "chat", onClick = function(self)
           if self.preview then self:SetStatus(ns.Locale:Get("shared.exchange.sample_chat_link_prepared_nothing_is_sent.2d3e25")); return end
-          local ok, err = B.Share.Draft(B.Pot.Source(self.bountySource), self.chatPayload)
+          local ok, err = B.Share.Draft(E.CurrentShare(self), self.chatPayload)
           self:SetStatus(ok and ns.Locale:Get("shared.exchange.chat_draft_ready_choose_your_chat_channel.463633") or err, ok and "text" or "warning")
         end }, { label = "highground.profiles.share_in_chat.1d5c1d" }),
       } })
     E[field], w.preview = w, preview
     w.LayoutShare, w.bountyLink = LayoutShare, w.actions.link
-    w.toolbar = Kit.Toolbar(w, { items = { w.done, w.actions.options, w.actions.chat }, gap = 12, height = 30 })
+    w.toolbar = Kit.Toolbar(w, { items = { w.done, w.actions.options, w.actions.chat }, gap = 12, height = 30, fitHeight = true })
     w.toolbar:SetPoint("BOTTOMLEFT", 20, 18)
-    ns.Localization.Watch(w, function() if w:IsShown() then LayoutShare(w) end end) -- relabelled buttons refit
+    w.formats = Kit.Segmented(w, { reselect = true, choices = {
+      { key = "link", label = { key = "bounty.export.link" } },
+      { key = "post", label = { key = "bounty.export.post" } },
+      { key = "code", label = { key = "bounty.export.code" } },
+    }, onChange = function(_, key) w:SelectPayload(key) end })
+    if not preview then E.WatchShare(w) end
+    Kit.OnLocale(w, function()
+      if not w:IsVisible() then return end
+      if w.preview then Share(w.sample, w.audience, w.code, true, w.payloadMode, nil, true)
+      else E.RefreshShare() end
+      LayoutShare(w)
+    end)
     local T = ns.Theme
     w.copyLabel, w.destination = T.Text(w, "heading", "gold"), T.Text(w, "heading", "gold")
     w.instructions = T.Text(w, "body", "textMuted")
     for _, text in ipairs({ w.copyLabel, w.destination, w.instructions }) do text:SetJustifyH("LEFT"); text:SetJustifyV("TOP"); text:SetWordWrap(true) end
     w.status:SetJustifyV("TOP")
-    function w:SelectPayload(mode)
+    function w:SelectPayload(mode, fresh, quiet)
+      if not fresh and not self.preview and not E.RefreshShare() then return end
       mode = mode == true and "code" or mode == false and "post" or mode or "link"
+      self.formats:SetValue(mode, true)
       self.payloadMode = mode
       self.box:SetText(mode == "code" and self.code or mode == "post" and self.post or self.bountyURL)
       self.copyLabel:SetText(mode == "code" and ns.Locale:Get("shared.exchange.1_copy_the_raw_code_advanced.7a2336") or mode == "post" and ns.Locale:Get("shared.exchange.1_copy_the_bounty_and_description.a1e6f6") or ns.Locale:Get("shared.exchange.1_copy_your_bounty_link.ba0c9e"))
-      self.box:SetFocus(); self.box:HighlightText(); self.scroll:SetVerticalScroll(0)
-      self:SetStatus(ns.Locale:Get("shared.exchange.text_selected_press_ctrl_c_then_send.fcc8ea"))
+      if not quiet or self.box:HasFocus() then self.box:SetFocus(); self.box:HighlightText() end
+      self.scroll:SetVerticalScroll(0)
+      self:SetStatus(self.box:HasFocus() and ns.Locale:Get("shared.exchange.text_selected_press_ctrl_c_then_send.fcc8ea") or "")
       if self.preview then self:SetStatus(ns.Locale:Get("shared.exchange.press_ctrl_c_to_practice_this_sample.e705a9")) end
       LayoutShare(self)
     end
     ns.Core.OnFontScaleChange(function() if w:IsShown() then LayoutShare(w) end end)
   end
   w.code, w.audience, w.channelURL = code, audience, E.URL("board") or E.INVITE
-  w.chatPayload = audience ~= "global" and B.Share.Encode(b) or nil
+  w.sample = preview and b or nil
+  w.chatPayload = not preview and audience ~= "global" and B.Visible(b) and B.Share.Encode(b) or nil
   w.actions.chat:SetShown(audience ~= "global" and (preview or w.chatPayload ~= nil))
   w.actions.options:SetShown(audience == "global")
-  w.bountyURL = (E.LINK or "highground://bounty/") .. code:gsub("%+", "-"):gsub("/", "_")
+  w.language, w.bountyURL = ns.Locale:GetLocale(), E.URLForCode(code)
   w.post = ns.Locale:Format("shared.exchange.wanted_value2_value4_posted_by_value6_realmset.e24450", { value2 = ns.Core.DisplayName(b.name), value4 = B.Terms.Summary(b), value6 = ns.Core.DisplayName(b.by), value8 = B.Scope.Label(), value9 = (b.note and b.note ~= "" and (ns.Locale:Format("shared.exchange.note_b_note.c4cb9e", { b_note = b.note })) or ""), w_bountyURL = w.bountyURL })
   if preview then w.post = ns.Locale:Format("shared.exchange.sample_only_nothing_published_w_post.82f268", { w_post = w.post }) end
+  if summary then
+    w.post = ns.Locale:Format("shared.potexchange.live_pot_value2_per_approved_kill_value4.6e7642",
+      { value2 = ns.Util.Gold(summary.total), value4 = summary.count, w_post = w.post })
+    if b.contract then w.post = B.Pot.Explain(b) .. "\n\n" .. w.post end
+  end
   ns.Localization.Bind(w.destination, "shared.exchange.2_send_it_the_recipient_imports_it.ce0fdd")
   w.instructions:SetText(preview and ns.Locale:Get("shared.exchange.nothing_is_sent_or_published_return_to.1e883a")
     or ns.Locale:Get("shared.exchange.send_it_in_a_message_or_discord.8cd810"))
   w.hint:SetWordWrap(true)
-  w:Open(preview and ns.Locale:Get("shared.exchange.preview_share_bounty.05b14f") or ns.Locale:Get("shared.exchange.share_bounty.e671ea"), ns.Locale:Format("shared.exchange.value1_value3_per_approved_kill_value5.3623d1", { value1 = ns.Core.DisplayName(b.name), value3 = ns.Util.Gold(b.gold), value5 = (preview and ns.Locale:Get("shared.exchange.practice_sharing_this_sample_bounty.fca48a")
+  local title = preview and ns.Locale:Get("shared.exchange.preview_share_bounty.05b14f") or ns.Locale:Get("shared.exchange.share_bounty.e671ea")
+  local hint = ns.Locale:Format("shared.exchange.value1_value3_per_approved_kill_value5.3623d1", { value1 = ns.Core.DisplayName(b.name), value3 = ns.Util.Gold(summary and summary.total or b.gold), value5 = (preview and ns.Locale:Get("shared.exchange.practice_sharing_this_sample_bounty.fca48a")
       or audience == "global" and ns.Locale:Get("shared.exchange.already_published_in_game_sending_a_link.7204fe")
-      or audience == "community" and ns.Locale:Get("shared.exchange.share_with_your_community.e52c71") or audience == "guild" and ns.Locale:Get("shared.exchange.share_with_your_guild.d2bace") or ns.Locale:Get("shared.exchange.share_in_a_private_message.0ea33d")) }), w.bountyURL, true)
-  w:SelectPayload("link")
+      or audience == "community" and ns.Locale:Get("shared.exchange.share_with_your_community.e52c71") or audience == "guild" and ns.Locale:Get("shared.exchange.share_with_your_guild.d2bace") or ns.Locale:Get("shared.exchange.share_in_a_private_message.0ea33d")) })
+  local label = audience == "private" and ns.Locale:Get("shared.details.private.237dfa")
+    or audience == "community" and b.organization and B.Organizations.Label(b) or B.Pot.AudienceLabel(audience)
+  hint = label .. " · " .. hint
+  if updating then
+    w:SetTitle(title); w.hint:SetText(hint)
+  else
+    w.opening = true
+    w:Open(title, hint, w.bountyURL, true)
+    w.opening = nil
+  end
+  w:SelectPayload(mode, true, updating)
   if not preview then E.copyWin = w end
   return w
 end
@@ -114,10 +158,8 @@ function E.PreviewShare(b, audience)
   return Share(b, audience, B.Preview.CODE, true)
 end
 
-function E.Show(b, audience)
-  local code, err = E.Encode(b, audience)
-  if not code then B.Say(err); return end
-  return Share(b, audience, code)
+function E.OpenShare(b, audience, code, mode, summary, updating)
+  return Share(b, audience, code, false, mode, summary, updating)
 end
 
 function E.Proof(item)

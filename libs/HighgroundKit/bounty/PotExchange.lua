@@ -1,68 +1,26 @@
 local _, ns = ...
 local B, P, E, C = ns.Bounty, ns.Bounty.Public, ns.Bounty.Exchange, ns.Codec
 local M = B.Pot
-local encode, decode, import, show = E.Encode, E.Decode, E.Import, E.Show
+local decode, import = E.Decode, E.Import
 E.LINK = "highground://bounty/"
 E.POT_MAX = 32768
 local FIELDS = { "id", "contributor", "name", "guid", "gold", "by", "createdAt", "expiresAt", "revision", "state",
   "changedAt", "note", "funds", "checkedAt", "fundsRevision", "closedAt", "winner", "killsRequired", "killMethods",
   "killsAwarded", "killsPaid", "contract", "audience", "killsStarted", "intel", "organization" }
 
-local function Export(b)
+-- Export and review use the same allowlist. Wallet, owner and live
+-- membership fields are local to the posting account.
+function E.PotOffer(b)
   local out = {}
-  if b.id then
-    for _, key in ipairs(FIELDS) do out[key] = P.Copy(b[key]) end
-    -- Funding is deliberately unverified in an offline snapshot.
-    out.funds, out.checkedAt, out.fundsRevision = "unknown", 0, 0
-  else
-    b.potID, b.potAt, b.expiresAt = M.ID(b), b.potAt or b.at, M.Expires(b)
-    out = B.Terms.Copy({ name = b.name, by = b.by, gold = b.gold, note = b.note or "", at = b.at,
-      potID = b.potID, potAt = b.potAt, expiresAt = b.expiresAt, state = b.state,
-      killsAwarded = math.max(b.killsAwarded or 0, B.Ledger.Progress(b), M.DecisionProgress(b.potID)) }, b)
-  end
+  for _, key in ipairs(FIELDS) do out[key] = P.Copy(b[key]) end
   out.intel = B.Sightings.Pack(b)
   return out
-end
-
-function E.PotEntries(b, audience)
-  if audience == "community" then return { b } end -- Export a private draft; native approval stays in game.
-  local pot, out = M.Find(b.name), {}
-  for _, p in ipairs(pot and pot.contributions or {}) do
-    if M.Audience(p) == audience or audience == "guild" and p.id and P.GuildOffer(p) then out[#out + 1] = p end
-  end
-  return out
-end
-
-function E.Encode(b, audience)
-  if not b then return nil, ns.Locale:Get("shared.potexchange.bounty_unavailable.3d389d") end
-  local current = M.Source(M.ID(b)) or b
-  if audience == "community" then return encode(current, audience) end
-  local entries = E.PotEntries(current, audience)
-  if #entries <= 1 and current.id and not current.contract and not current.potID and current.revision <= 1 and (current.killsStarted or 0) == 0 then
-    return encode(b, audience)
-  end
-  if not M.Live(current) then return nil, ns.Locale:Get("shared.potexchange.only_live_bounties_can_be_shared.e71e97") end
-  if not ({ private = true, guild = true, community = true, global = true })[audience] then return nil, ns.Locale:Get("shared.exchangedata.choose_the_bounty_audience.b7e348") end
-  local values = {}
-  for _, p in ipairs(entries) do values[#values + 1] = Export(p) end
-  if #values == 0 or #values > 40 then return nil, ns.Locale:Get("shared.potexchange.this_pot_cannot_fit_in_one_bounty.51deb1") end
-  local packet = { version = 3, scope = P.Scope(), audience = audience, bounty = Export(current), contributions = values }
-  local code = "HGB3-" .. audience:upper() .. ":" .. C.Encode64(C.Pack(packet))
-  if #code > E.POT_MAX then return nil, ns.Locale:Get("shared.potexchange.this_pot_is_too_large_for_one.836203") end
-  return code
-end
-
-function E.Link(b, audience)
-  if not b.id then Export(b) end
-  local code, err = E.Encode(b, audience)
-  return code and (E.LINK .. code:gsub("%+", "-"):gsub("/", "_")) or nil, err
 end
 
 local function Validate(b, audience)
   if type(b) ~= "table" then return nil end
   if b.id then
-    local out = {}; for _, key in ipairs(FIELDS) do out[key] = P.Copy(b[key]) end
-    out.intel = B.Sightings.Pack(b)
+    local out = E.PotOffer(b)
     if not P.Valid(out) or not P.Active(out) or M.Audience(out) ~= audience
       and not (audience == "guild" and M.Audience(out) == "global") then return nil end
     return out
@@ -216,32 +174,3 @@ function E.Import(packet, replace)
   P.cache = nil; B.Emit("updated")
   return current.bounty, ns.Locale:Get("shared.potexchange.pot_imported_offline_offers_are_unverified_the.b5688a")
 end
-
-function E.Show(b, audience)
-  if b and not b.id then Export(b) end
-  local w = show(b, audience)
-  if not w then return end
-  w.bountySource, w.bountyAudience = M.ID(b), audience
-  w.bountyURL = E.Link(b, audience)
-  local entries, total = E.PotEntries(b, audience), 0
-  for _, p in ipairs(entries) do total = total + p.gold end
-  w.post = ns.Locale:Format("shared.potexchange.live_pot_value2_per_approved_kill_value4.6e7642", { value2 = ns.Util.Gold(total), value4 = #entries, w_post = w.post })
-  if b.contract then w.post = M.Explain(b) .. "\n\n" .. w.post end
-  w:SelectPayload("link")
-  if w.LayoutShare then w:LayoutShare() end
-  return w
-end
-
-function E.RefreshShare()
-  local w = E.shareWin
-  if not w or not w:IsShown() or not w.bountySource then return end
-  local b = M.Source(w.bountySource)
-  if not b or not M.Live(b) then w:Hide(); return end
-  local code = E.Encode(b, w.bountyAudience)
-  if code and code ~= w.code then
-    E.Show(b, w.bountyAudience)
-    w:SetStatus(ns.Locale:Get("shared.potexchange.pot_updated_press_ctrl_c_to_copy.9d49dd"))
-  end
-end
-B.Listen("updated", E.RefreshShare)
-ns.Util.Every(1, E.RefreshShare, "bounty share updates", "bounties")

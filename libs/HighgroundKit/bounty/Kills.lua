@@ -118,7 +118,7 @@ function K.Handle(name, evidence, guid, cause, killedAt)
   -- must not claim another Forever character's bounty.
   local shared = B.Public.Find(name)
   local groups, personal = {}, B.Personal()[key]
-  for _, entry in ipairs(B.Organizations.Entries()) do
+  for _, entry in ipairs(B.Organizations.Entries(key)) do
     local linked = B.LinkedOffer(entry)
     if B.Key(entry.name) == key and entry.state == "approved"
       and (not guid or not linked or linked.guid == "" or linked.guid == guid) then groups[#groups + 1] = entry end

@@ -108,7 +108,7 @@ local function Populated(buckets)
   return false
 end
 
-function A.Entries()
+function A.Entries(only)
   local out = {}
   -- Empty stores cannot produce a notification or board row. Inspect storage
   -- before asking the native API to rebuild every organization descriptor.
@@ -117,7 +117,12 @@ function A.Entries()
   if not Populated(B.Scope.Saved("bountyGuild"))
     and not Populated(B.Scope.Saved("bountyOrganizations")[ns.Scope.Social()]) then return out end
   for _, org in ipairs(O.List()) do
-    for _, b in ipairs(B.GuildEntries(org.kind == "guild" and "guild" or org.id)) do out[#out + 1] = b end
+    if only then
+      local b = Bucket(org)[only]
+      if b and B.Key(b.name) == only and B.GuildListed(b) then out[#out + 1] = b end
+    else
+      for _, b in ipairs(B.GuildEntries(org.kind == "guild" and "guild" or org.id)) do out[#out + 1] = b end
+    end
   end
   return out
 end

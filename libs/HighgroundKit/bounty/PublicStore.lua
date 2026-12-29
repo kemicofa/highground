@@ -37,6 +37,12 @@ function P.Name(name)
   return name
 end
 
+-- Missing fields compare equal to the nil returned by Name for invalid
+-- input. Require a real, fully qualified player name on incoming records.
+function P.ValidName(name)
+  return type(name) == "string" and not ns.Core.issecret(name) and P.Name(name) == name
+end
+
 function P.Scope()
   local faction = U.read(UnitFactionGroup, "player") or "Unknown"
   if ns.Caps.rulesetRealms then return B.Scope.Key() .. ":" .. faction end

@@ -141,15 +141,26 @@ function E.Proof(item)
   return Copy(item.preview and ns.Locale:Get("shared.exchange.preview_bounty_proof.b64f05") or item.global and ns.Locale:Get("shared.exchange.post_global_bounty_proof.0840b3") or ns.Locale:Get("shared.exchange.bounty_proof.50cee8"), text, nil, item.preview)
 end
 
+local function ReviewLabel(w, key)
+  ns.Localization.Bind(w.actions.review, key)
+  Kit.FitButton(w.actions.review, 200)
+end
+
+local function ResetReview(w)
+  w.reviewed, w.existing, w.baseline, w.reviewText = nil, nil, nil, nil
+end
+
 function E.OpenImport(text, preview)
   local field = preview and "previewImportWin" or "importWin"
   if not E[field] then
     E[field] = Kit.CopyBox((ns.FRAME_PREFIX or "Highground") .. "BountyCodeImport" .. (preview and "Preview" or ""), {
       title = ns.Locale:Get("shared.exchange.import_bounty.224c98"), width = 700, height = 550, strata = "FULLSCREEN_DIALOG", alpha = 1,
+      onClose = ResetReview,
       onText = function(w)
         if w.renderingReview then return end
-        w.reviewed, w.existing, w.reviewText = nil, nil, nil; w:SetStatus("")
-        if w.actions.review then ns.Localization.Bind(w.actions.review, "shared.exchange.review_import.9b66fe") end
+        ResetReview(w)
+        w:SetStatus("")
+        if w.actions.review then ReviewLabel(w, "shared.exchange.review_import.9b66fe") end
       end,
       buttons = { { key = "review", label = ns.Locale:Get("shared.exchange.review_import.9b66fe"), width = 200, onClick = function(w)
         local code = w.reviewed and w:GetText() == w.reviewText and w.reviewed or w:GetText()
@@ -157,9 +168,9 @@ function E.OpenImport(text, preview)
         if preview then value, err = B.Preview.DecodeSample(code) else value, err = E.Decode(code) end
         if not value then w:SetStatus(err, "warning"); return end
         local existing = not preview and value.audience ~= "global" and B.Personal()[B.Key(value.bounty.name)] or nil
-        if not w.reviewed or w.existing ~= existing then
-          w.reviewed, w.existing = code, existing
-          w.actions.review:SetText(existing and ns.Locale:Get("shared.exchange.replace_private_bounty.e323d1") or ns.Locale:Get("shared.exchange.confirm_import.4c63db"))
+        if w.reviewed ~= code or w.existing ~= existing or B.Form.ChangedEntry(w.baseline, existing) then
+          w.reviewed, w.existing, w.baseline = code, existing, B.Form.Baseline(existing)
+          ReviewLabel(w, existing and "shared.exchange.replace_private_bounty.e323d1" or "shared.exchange.confirm_import.4c63db")
           local notice = value.audience == "global" and ns.Locale:Get("shared.exchange.enable_receiving_import_an_unverified_global_offer.7e835b")
             or (value.audience == "guild" or value.audience == "community") and ns.Locale:Get("shared.exchange.save_as_a_private_draft_organization_approval.38282c") or ns.Locale:Get("shared.exchange.save_for_private_alerts.46a223")
           local b = value.bounty
@@ -187,14 +198,22 @@ function E.OpenImport(text, preview)
         w:Hide(); B.Board.Open(); B.Board.SetTab(value.audience == "global" and "public" or "mine"); B.Say(message)
       end } },
     })
-    E[field].box:SetMaxLetters((E.POT_MAX or E.MAX) + 8192)
-    E[field].status:SetHeight(70); E[field].status:SetJustifyV("BOTTOM")
-    E[field].well:ClearAllPoints(); E[field].well:SetPoint("TOPLEFT", 18, -90); E[field].well:SetPoint("BOTTOMRIGHT", -18, 140)
+    local w = E[field]
+    w.box:SetMaxLetters((E.POT_MAX or E.MAX) + 8192)
+    w.status:SetHeight(70); w.status:SetJustifyV("BOTTOM")
+    w.well:ClearAllPoints(); w.well:SetPoint("TOPLEFT", w.hint, "BOTTOMLEFT", 2, -12); w.well:SetPoint("BOTTOMRIGHT", -18, 140)
+    local function Layout()
+      Kit.FitButton(w.done, 90)
+      Kit.FitButton(w.actions.review, 200)
+    end
+    w:HookScript("OnShow", Layout)
+    ns.Core.OnFontScaleChange(Layout)
+    ns.Theme.OnChange(Layout)
   end
   local w = E[field]
-  w.reviewed = nil
+  ResetReview(w)
   w:Open(preview and ns.Locale:Get("shared.exchange.preview_import_bounty.7dd988") or ns.Locale:Get("shared.exchange.import_bounty.224c98"), ns.Locale:Get("shared.exchange.paste_the_bounty_link_you_received_then.683319"), text or "", false)
-  ns.Localization.Bind(w.actions.review, "shared.exchange.review_import.9b66fe"); B.Widgets.ShowWindow(w)
+  ReviewLabel(w, "shared.exchange.review_import.9b66fe"); B.Widgets.ShowWindow(w)
   return w
 end
 

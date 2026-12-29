@@ -14,15 +14,17 @@ function F.Baseline(source)
   return saved
 end
 
-function F.Changed(w, name)
-  local saved = w.baseline
+function F.ChangedEntry(saved, current, name)
   if not saved or saved.scope ~= P.Scope() or saved.owner ~= B.Me() then return true end
-  local current = P.Own(name) or B.GuildSource(name) or B.Personal()[B.Key(name)]
-  if not current then return saved.name ~= nil and B.Key(saved.name) == B.Key(name) end
+  if not current then return saved.name ~= nil and (not name or B.Key(saved.name) == B.Key(name)) end
   for _, key in ipairs(fields) do
     if saved[key] ~= current[key] then return true end
   end
   return false
+end
+
+function F.Changed(w, name)
+  return F.ChangedEntry(w.baseline, P.Own(name) or B.GuildSource(name) or B.Personal()[B.Key(name)], name)
 end
 
 -- Keep at most three candidates, including when a full journal contains

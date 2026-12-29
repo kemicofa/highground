@@ -138,9 +138,10 @@ for _, variant in ipairs({ { "cata", 40402 }, { "retail", 120100 }, { "retail", 
       lists = 0
       local loading = B.Organizations.Choices()
       t.equal(B.Organizations.Choices(), loading, "a list still loading is reused briefly")
-      t.equal(lists, 1, "refreshes while loading do not list organizations every frame")
+      t.equal(lists, 0, "board refreshes reuse the background event's loading result")
       s.now = s.now + B.Organizations.PENDING_CHOICES
       assert(B.Organizations.Choices() ~= loading, "a list still loading is listed again after two seconds")
+      t.equal(lists, 1, "the loading result triggers one fresh read at its deadline")
       loading = B.Organizations.Choices()
       s.clubsLoading = false; s:event("CLUB_UPDATED", 42)
       assert(B.Organizations.Choices() ~= loading, "an organization event replaces a loading list at once")

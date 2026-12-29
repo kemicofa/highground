@@ -158,8 +158,14 @@ t.test("community bounty broadcasts stop encoding when the transport is full", f
   collectgarbage("restart")
   t.equal(#P.outbox, 128, "existing transport capacity is unchanged")
   t.equal(encoded, 128, "only admissible recipients require encoding")
-  assert(counts() - reads < 2000, "recipient authorization stops once the queue is full")
-  assert(allocated < 2048, "large community broadcast stays below 2 MiB, got " .. allocated .. " KiB")
+  assert(counts() - reads < 400, "recipient authorization stops once the queue is full")
+  assert(allocated < 1024, "large community request stays below 1 MiB, got " .. allocated .. " KiB")
+  local before, lists = counts()
+  local ok, reason = B.RequestSync("club:42")
+  assert(not ok and reason == "busy", "a full transport does not pretend a sync has started")
+  local after, scans = counts()
+  t.equal(after, before, "no member reads at capacity")
+  t.equal(scans, lists, "no roster scans at capacity")
   s:assertHealthy()
 end)
 
@@ -175,6 +181,57 @@ t.test("community sync addresses eligible members once each within the transport
     assert(not reached[name], "only one request per eligible recipient")
     reached[name] = true
   end
+  s:assertHealthy()
+end)
+
+t.test("successive bounty syncs reach beyond the first transport window", function()
+  local s = LargeRoster("Highground", false, 300)
+  local B, reached, count = s.ns.Bounty, {}, 0
+  for _ = 1, 3 do
+    assert(B.RequestSync("club:42"))
+    assert(#B.Public.outbox <= 128, "the message budget stays bounded")
+    for _, item in ipairs(B.Public.outbox) do
+      local name = item.route.target
+      if not reached[name] then count, reached[name] = count + 1, true end
+    end
+    s.env.wipe(B.Public.outbox) -- the previous round drained
+  end
+  t.equal(count, 299, "every other online member gets a turn")
+  s:assertHealthy()
+end)
+
+t.test("due communities share capacity and a roster change only clears its own queue", function()
+  local s = LargeRoster("Highground")
+  local B, asked = s.ns.Bounty, {}
+  s.native[43] = { name = s.native[42].name, members = s.native[42].members }
+  B.Organizations.Sync()
+  for _, item in ipairs(B.Public.outbox) do
+    local id = item.context.organization
+    asked[id] = (asked[id] or 0) + 1
+  end
+  t.equal(asked["club:42"], 64, "first roster reserves space for the second")
+  t.equal(asked["club:43"], 64, "same-name communities are distinct")
+  s.native[42] = nil
+  s:event("CLUB_REMOVED", 42)
+  t.equal(#B.Public.outbox, 64, "unrelated requests survive a departure")
+  for _, item in ipairs(B.Public.outbox) do t.equal(item.context.organization, "club:43", "live community") end
+  s:assertHealthy()
+end)
+
+t.test("targeted community traffic checks a single known member and never reports an offline send", function()
+  local s, counts = LargeRoster("Highground")
+  local B, name = s.ns.Bounty, "Player0002-Realm"
+  s.ns.Organizations.Members("club:42")
+  local reads, lists = counts()
+  assert(B.Send("1:Q", "club:42", name))
+  local after, scans = counts()
+  assert(after - reads < 5 and scans == lists, "a known address needs no full scan")
+  t.equal(#B.Public.outbox, 1, "one named recipient")
+  s.native[42].members[name].presence = 3
+  assert(not B.Send("1:Q", "club:42", name), "offline send refused")
+  B.Public.Flush()
+  t.equal(#B.Public.outbox, 0, "offline recipient dropped before delivery")
+  for _, packet in ipairs(s.sent) do assert(packet.target ~= name, "no offline whisper") end
   s:assertHealthy()
 end)
 

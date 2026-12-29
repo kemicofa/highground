@@ -72,8 +72,14 @@ M.done = {
   claim = function(b) return ns.Locale:Format("shared.messages.claim_for_value2_sent_to_value4.92bfa8", { value2 = Name(b), value4 = Core.DisplayName(b.by or "?") }) end,
 }
 
-function M.Sync(sent)
-  return sent and ns.Locale:Get("shared.messages.requesting_bounties_from_your_organization.bc09b4") or ns.Locale:Get("shared.messages.join_a_guild_or_community_first.b91566")
+function M.Sync(sent, reason)
+  if sent then return ns.Locale:Get("shared.messages.requesting_bounties_from_your_organization.bc09b4") end
+  if reason == "busy" then return ns.Locale:Get("bounties.sync.busy") end
+  if reason == "loading" then return ns.Locale:Get("bounties.sync.loading") end
+  if reason == "offline" then return ns.Locale:Get("bounties.sync.offline") end
+  if reason == "paused" then return ns.Locale:Get("bounties.sync.paused") end
+  if reason then return ns.Locale:Get("bounties.sync.unknown") end
+  return ns.Locale:Get("shared.messages.join_a_guild_or_community_first.b91566")
 end
 
 -- /hg bounty add: points to the submit command when in a guild.

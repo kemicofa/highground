@@ -287,8 +287,9 @@ t.test("/hg profile lists, copies and deletes by name and reports missing names"
   out = run(sim, "profile delete Arena Night")
   assert(has(out, "Deleted Arena Night."), "kept profile deleted: " .. out)
   assert(has(run(sim, "profile"), "No other Battlegrounds profiles yet."), "and no longer listed")
-  out = run(sim, "profile share")
-  assert(has(out, "Press Enter to share"), "share prepares a chat link")
+  sim:command("profile share")
+  sim:advance(0.05)
+  assert(has(C.Plain(sim.messages[#sim.messages]), "Press Enter to share"), "share prepares a chat link after input cleanup")
 end)
 
 t.test("/hg config opens a named page or the Blizzard panel", function()

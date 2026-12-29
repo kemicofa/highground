@@ -3640,6 +3640,7 @@ assert((ns.Locale or HighgroundLocale):Register("ruRU", {
   ["shared.share.not_enough_room_in_the_chat_draft.7812ee"] = "в черновике чата недостаточно места; отправьте или очистите его, прежде чем делиться этой наградой",
   ["shared.share.chat_is_not_available.20aba3"] = "чат недоступен",
   ["shared.chat.locked"] = "Во время матча нельзя делиться ссылками в чате. Поделитесь после матча.",
+  ["shared.chat.changed"] = "Чат изменился. Проверьте черновик и повторите попытку.",
   ["shared.share.no_bounty_on_value2.bce987"] = "нет награды за {value2}",
   ["shared.sightings.first_spotted_value2.8403c4"] = "Впервые замечен: {value2}",
   ["shared.sightings.in_your_zone.37159c"] = "В вашей зоне · ",

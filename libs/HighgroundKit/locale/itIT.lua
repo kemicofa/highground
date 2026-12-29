@@ -3632,6 +3632,7 @@ assert((ns.Locale or HighgroundLocale):Register("itIT", {
   ["shared.share.not_enough_room_in_the_chat_draft.7812ee"] = "non c'è abbastanza spazio nella bozza della chat; inviala o cancellala prima di condividere questa taglia",
   ["shared.share.chat_is_not_available.20aba3"] = "La chat non è disponibile",
   ["shared.chat.locked"] = "Non puoi condividere link in chat durante una partita. Condividilo dopo la partita.",
+  ["shared.chat.changed"] = "La chat è cambiata. Controlla la bozza e riprova.",
   ["shared.share.no_bounty_on_value2.bce987"] = "nessuna taglia su {value2}",
   ["shared.sightings.first_spotted_value2.8403c4"] = "Primo avvistamento: {value2}",
   ["shared.sightings.in_your_zone.37159c"] = "Nella tua zona · ",

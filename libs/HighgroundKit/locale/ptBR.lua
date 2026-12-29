@@ -3632,6 +3632,7 @@ assert((ns.Locale or HighgroundLocale):Register("ptBR", {
   ["shared.share.not_enough_room_in_the_chat_draft.7812ee"] = "não há espaço suficiente no rascunho do bate-papo; envie ou limpe-o antes de compartilhar essa recompensa",
   ["shared.share.chat_is_not_available.20aba3"] = "o chat não está disponível",
   ["shared.chat.locked"] = "Não é possível compartilhar links no chat durante uma partida. Compartilhe depois da partida.",
+  ["shared.chat.changed"] = "O bate-papo mudou. Confira seu rascunho e tente novamente.",
   ["shared.share.no_bounty_on_value2.bce987"] = "nenhuma recompensa por {value2}",
   ["shared.sightings.first_spotted_value2.8403c4"] = "Avistado pela primeira vez: {value2}",
   ["shared.sightings.in_your_zone.37159c"] = "Na sua zona · ",

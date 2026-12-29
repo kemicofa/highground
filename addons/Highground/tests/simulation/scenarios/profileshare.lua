@@ -160,6 +160,7 @@ test("chat sharing preserves a draft and rejects overflow or unknown addons", fu
   local sim = peer("retail", "Alice")
   sim.env.ChatFrame_OpenChat("Try this")
   sim:command("profile share")
+  sim:advance(0.05)
   assert(sim.chatDraft:find("Try this [HGP:", 1, true))
   equal(#sim.chat, 0)
   sim.env.ChatFrame_OpenChat(string.rep("a", 250))

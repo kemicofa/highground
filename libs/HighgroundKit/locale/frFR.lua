@@ -3632,6 +3632,7 @@ assert((ns.Locale or HighgroundLocale):Register("frFR", {
   ["shared.share.not_enough_room_in_the_chat_draft.7812ee"] = "pas assez de place dans le brouillon de discussion ; envoyez-le ou effacez-le avant de partager cette prime",
   ["shared.share.chat_is_not_available.20aba3"] = "Le chat n'est pas disponible",
   ["shared.chat.locked"] = "Impossible de partager des liens dans le chat pendant un match. Partagez-le après le match.",
+  ["shared.chat.changed"] = "Le chat a changé. Vérifiez votre brouillon et réessayez.",
   ["shared.share.no_bounty_on_value2.bce987"] = "Aucune prime sur {value2}",
   ["shared.sightings.first_spotted_value2.8403c4"] = "Premier repérage : {value2}",
   ["shared.sightings.in_your_zone.37159c"] = "Dans votre zone · ",

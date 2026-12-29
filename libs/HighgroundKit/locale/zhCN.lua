@@ -3632,6 +3632,7 @@ assert((ns.Locale or HighgroundLocale):Register("zhCN", {
   ["shared.share.not_enough_room_in_the_chat_draft.7812ee"] = "聊天草稿中没有足够的空间；在分享此悬赏之前发送或清除草稿",
   ["shared.share.chat_is_not_available.20aba3"] = "聊天是不可用的",
   ["shared.chat.locked"] = "比赛中无法在聊天中分享链接。请在比赛结束后分享。",
+  ["shared.chat.changed"] = "聊天内容已更改。请检查草稿后重试。",
   ["shared.share.no_bounty_on_value2.bce987"] = "没有悬赏上{value2}",
   ["shared.sightings.first_spotted_value2.8403c4"] = "首次发现：{value2}",
   ["shared.sightings.in_your_zone.37159c"] = "在你的区域 · ",

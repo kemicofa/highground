@@ -32,6 +32,7 @@ end
 local function draft(sim, addon)
   sim.env.ChatFrame_OpenChat("")
   sim:command("profile share " .. (addon or ""))
+  sim:advance(0.05)
   return "addon:HighgroundP:" .. assert(sim.chatDraft:match("%[HGP:([^%]]+)%]"))
 end
 
@@ -332,6 +333,7 @@ t.test("rejected cache and busy alarms fall through to a single native timer", f
     sender.Receive(request, "WHISPER", who .. "-Realm")
   end
   a.env.C_Timer.After, a.env.C_Timer.NewTimer = after, original
+  t.equal(table.remove(delayed, 1), 0.01, "the slash command first waits for chat cleanup")
   t.equal(#delayed, 3, "one cache, upload and delayed status alarm")
   t.equal(#a.profilePackets, 3, "reply allowance enforced")
   a:advance(1.2)

@@ -4,11 +4,11 @@
 
 Highground uses Lua 5.1 (LuaJIT in tests) and the repository's shared HighgroundKit library. It has no external Lua dependencies. Each file gets the addon namespace through `local _, ns = ...`; there is no `require`.
 
-Highground loads its own code (kill order, settings, setup, the Highground window and `/hg`), HighgroundKit through `libs/`, and feature files through `features/<name>/` links to their owning addons. Bounties and nearby enemies live in the library; `features/bounties/` supplies the bounty sound. The [monorepo](../../../docs/monorepo.md) guide covers ownership and source installation.
+Highground owns its feature code and command catalogs in `features/<name>/`. The `libs/` link loads HighgroundKit, including the Bounties and Nearby implementations. `features/bounties/sounds/` holds the bounty cue. The [monorepo](../../../docs/monorepo.md) guide covers ownership and source installation.
 
 ## Repository layout
 
-Unless marked as repository-root paths, paths below are relative to `addons/Highground/`. Edit shared files at their source location; the `libs/` and `features/` links resolve there.
+Unless marked as repository-root paths, paths below are relative to `addons/Highground/`. Edit feature files here and shared files under `libs/HighgroundKit/` at the repository root.
 
 | Location | Responsibility |
 | --- | --- |
@@ -195,7 +195,7 @@ Arena and Nearby keep their own panel geometry in `style.scales`, `style.layouts
 | `Util.Ticker(seconds, fn[, name, module])` | Same handle, initially stopped. Use for a window or feature that starts later. Pass a stage name for profiling. Leave it out only for a composite tick that times its own stages. |
 | `PvPEvents.Listen(handlers, stage, live[, module])`, `PvPEvents.Every(seconds, fn, stage, live[, module, idle])` | Battleground and arena work: events register and tickers run only while `live()` passes; dispatch allocates nothing per event. Call `PvPEvents.Refresh()` after changing what `live()` reads; a one-second check runs in PvP instances |
 | `PvPEvents.Call(stage, fn, ...)` | `Util.Guard` for hot paths: up to six arguments, returns success and the first result without packing tables |
-| `Util.Delay(name[, cancellable])` | One pending callback per handle. `Start(seconds, fn)` replaces it and `Stop()` retires it. Prefer `NewTimer` for cancellable work, `After` otherwise. A rejected schedule tries the other API, then a reusable frame. |
+| `Util.Delay(name[, cancellable])` | One pending callback per handle. `Start(seconds, fn)` replaces it and `Stop()` retires it. Prefer `NewTimer` for cancellable work, `After` otherwise. A rejected or synchronous schedule tries the other API, then a reusable frame. In isolated hosts with neither a timer nor a frame, `Start` returns `false`. |
 | `Util.secret(v)`, `Util.plain(v)`, `Util.value(v)` | Secret values on Retail and Forever: test, readable boolean, value or nil |
 | `Util.call(fn, ...)`, `Util.read(fn, ...)` | `pcall` returning results; first result when readable |
 | `Util.Clean(s)` | Strip addon-message separators |
@@ -216,7 +216,7 @@ Never compare a secret value or use it as a table key: pass it to `Util.value` f
 
 ### Throttled requests
 
-`ns.Throttle` ([libs/core/Throttle.lua](../../../libs/HighgroundKit/core/Throttle.lua)) bounds work requested by bursty native events: nameplates appearing in a fight, enemies changing targets, roster updates. The first request runs at once; further requests inside the window share one trailing run. Requests allocate nothing.
+`ns.Throttle` ([libs/core/Throttle.lua](../../../libs/HighgroundKit/core/Throttle.lua)) bounds work requested by bursty native events: nameplates appearing in a fight, enemies changing targets, roster updates. The first request runs at once. Further requests inside the window share one trailing alarm without allocating per event.
 
 ```lua
 local refresh = ns.Throttle.New(0.1, Update, "pressure") -- gap, fn, guard stage
@@ -225,7 +225,7 @@ ticker = ns.Util.Every(0.25, function() refresh:Run() end) -- a direct run resta
 handlers.PLAYER_ENTERING_WORLD = function() refresh:Cancel() end
 ```
 
-`fn` runs through `Util.RunGuarded`. A timer left from an earlier window cannot run a later one early. Without `C_Timer` every request runs immediately. Enemy focus markers (`ui/Focus.lua`) use it; `tests/throttle_test.lua` covers the window rules. Prefer it over an independent per-frame poll when an event only invalidates state.
+`fn` runs through `Util.RunGuarded`. A direct run or cancellation retires the previous callback. Late callbacks cannot hold up the next window. A refused timer falls back through `Util.Delay`. Without `C_Timer` every request runs immediately. Nearby redraws and enemy focus markers (`ui/Focus.lua`) use this throttle. `tests/throttle_test.lua` covers the window rules. Prefer it over an independent per-frame poll when an event only invalidates state.
 
 The kit has two small helpers for any frame ([libs/ui/kit/Controls.lua](../../../libs/HighgroundKit/ui/kit/Controls.lua)): `Kit.Tooltip(frame, lines[, opts])` adds a hover tooltip (a list of lines or a function returning one; the first line is the title; calling it again replaces the content), and `Kit.ClassIcon(texture, class)` shows a class icon from the game's atlas and returns whether it has one. Reusable page blocks (cards, labelled values, badges, empty states, toolbars, segmented choices, confirmations and recycled lists) are listed under the design system's [building blocks](design-system.md#building-blocks).
 
@@ -253,16 +253,16 @@ The state audit covers these shared boundaries:
 
 | Boundary | Handling and regression coverage |
 | --- | --- |
-| Browser data and actions | Explicit loading/error/unavailable/disabled/filtered/empty states, stale selection checks, action eligibility, error-tone recovery; `tests/ui_states.lua` in every UI package |
+| Browser data and actions | Explicit loading/error/unavailable/disabled/filtered/empty states, stale selection checks, action eligibility, error-tone recovery; [shared browser cases](../../../tests/ui_states.lua) run by `tests/ui_states_test.lua` |
 | Claims storage | Unsupported saved-data versions show a storage error and disable actions instead of presenting an empty payment ledger; covered in all three bounty clients |
 | Selectors and toggles | Renamed/removed choices, disabled or hidden menu owners, native enabled state and theme repaint; the same shared UI suite |
-| Native organizations | `Organizations.List()` and `Members(id)` return a second readiness result; reputation distinguishes a pending roster from a failed search; Reputation's `states_test.lua` exercises the shared browser in both hosts |
+| Native organizations | `Organizations.List()` and `Members(id)` return a second readiness result; reputation distinguishes a pending roster from a failed search; `tests/reputation_states_test.lua` exercises the shared browser on all three clients |
 | Bounty board selection | Returning to a departed organization resolves a live selection consistently in the model and control; preview choices use the same contract |
-| Screenshot capture | Per-attempt deadlines, unsupported API, cancellation, failure and retry; `tests/bounty_hunts.lua` (run by Highground's `hunts_test.lua` on Cata, Retail and Forever) plus `tests/async_test.lua` |
+| Screenshot capture | Per-attempt deadlines, unsupported API, cancellation, failure and retry; [bounty hunt cases](../../../tests/bounty_hunts.lua) run by `tests/hunts_test.lua` on Cata, Retail and Forever plus `tests/async_test.lua` |
 | Profile transfers | `Profiles.Chat.receiving` and `.sending` use `Async` to retain success, failure and cancellation. The receiver releases partial chunks after 90 seconds. The sender also releases a stalled stream after 90 seconds so a new reader can start. Only the current attempt can time out. A repeated click shows progress or retries a stalled download with the same verified chunks. Separate import validation still precedes saving. One timer covers the export cache. See the `profileshare` simulations and `tests/profile_transfers_test.lua` |
 | Deferred spell ranks | `Macros.Ranks.upgrade` uses `Host.Async`; its request names the scope (`learned` or `all`) and blocker (`combat` or `cursor`). New observations merge queued moves before applying, and retired timers cannot flush a replacement. Covered by the `macroranks` simulations |
-| Claim reviews | `Public.CLAIM_NEXT` is the one lifecycle (`claimed` → `approved` → `paid`, or `claimed` → `rejected`) for shared and organization claims; remote receipts may skip approval. Covered by `tests/public_claims_test.lua` and the bounty network suites |
-| Nearby tracking | `Nearby.State()` is `off`, `paused` (instance) or `tracking`. Unit and combat-log events run only while tracking. The switch scans on enable. Unresolved arrivals share three short retries and the one-second poll catches missed events. See `tests/nearby_events.lua` and `tests/nearby_personal_test.lua` on all three clients |
+| Claim reviews | `Public.CLAIM_NEXT` is the one lifecycle (`claimed` → `approved` → `paid`, or `claimed` → `rejected`) for shared and organization claims; remote receipts may skip approval. Covered by [`tests/bounty_public_claims_test.lua`](../tests/bounty_public_claims_test.lua) and the bounty network suites |
+| Nearby tracking | `Nearby.State()` is `off`, `paused` (instance) or `tracking`. Unit and combat-log events run only while tracking. The switch scans on enable. Unresolved arrivals share three short retries and the one-second poll catches missed events. See [Nearby event cases](../../../tests/nearby_events.lua) and `tests/nearby_personal_test.lua` on all three clients |
 | Macro editor and preset cards | `Macros.BuildPanel.SaveStatus()` returns one save state (`combat`, `saved`, `failed`, `empty`, `invalid`, `unchanged`, `update`, `new`); a save result belongs to its exact name, destination and text, so game macro events cannot erase it. `Macros.Window.CardState()` distinguishes a preset's own saved text from another macro under the same name. Covered by the `macroedges` and `macroeditor` simulations |
 | Macro actions | One form edits the selected entry in `Macros.BuildPanel.actions`. Navigation captures plain data. `BuildRead.lua` accepts only actions that regenerate exactly. `Merge.lua` preserves handwritten edits. `tests/macro_actions_test.lua` exercises lists, sequences, draft navigation and live edit conflicts in the simulator. |
 
@@ -307,7 +307,7 @@ A file can use another module at load time only if it loads earlier. Otherwise l
 
 - No globals. `tests/validate.py` fails on global writes outside its allowlist (saved variables, slash commands, key bindings, names XML needs). Declare names `local` or put them on `ns`.
 - The validator also fails on unused locals, on global reads of a file-level local before its declaration (such as calling a `local function` defined further down) and on unknown lowercase globals. Pre-existing unused locals are listed in `tools/lint/baseline.txt`; remove an entry when fixing it. Entries that no longer occur only warn, so fixes on other branches do not fail yours; `--strict` turns them into errors for cleanup. From the repository root, `python3 tools/lint/lint.py` lints every runtime module and also prints report-only warnings: shadowed locals, allocations in `OnUpdate` handlers and literal UI text that bypasses localization. `python3 tools/lint/lint.py --dead` reports possibly unused functions, locals, locale keys, unloaded files and unreferenced assets, ranked by confidence; it matches names and module aliases, so review each finding before removing code.
-- Every runtime file must be in both TOCs (or only the client's own folder); the validator checks.
+- `tests/validate.py` checks each client’s Lua and XML files against its TOC, including XML dependencies and automatic bindings. Both manifests load shared code. Retail also loads Forever data. Non-English catalogs load through their own addons.
 - Colours are theme tokens ([design system](design-system.md)).
 - Chat output through `Util.Say`, errors through `Util.Guard`.
 - **400 lines** per maintained text file, aim for under 300. Split at functions and features. TOC manifests are exempt: they list one loaded file per line.

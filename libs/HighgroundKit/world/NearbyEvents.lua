@@ -83,9 +83,8 @@ Nearby.Refresh = Refresh
 -- A plate can arrive a few frames before its owner, name or visibility.
 -- One shared timer retries only those tokens at about 50, 150 and 350 ms.
 -- Never cache an identity across removal or infer it from another player.
-local waiting, scheduled = {}, false
+local waiting, retry = {}, U.Delay("nearby retries")
 local function Retry()
-  scheduled = false
   if not next(waiting) then return end
   if Nearby.State() ~= "tracking" then wipe(waiting); return end
   local found = false
@@ -100,19 +99,19 @@ local function Retry()
       end
     end
   end
-  if next(waiting) then scheduled = true; C_Timer.After(0.05, Retry) end
+  if next(waiting) and retry.Start(0.05, Retry) == false then wipe(waiting) end
   if found then Refresh() end
 end
 
 local function Inspect(unit, arrival)
   local ok, _, name = Guard("nearby", Nearby.NoteUnit, unit, true)
   if not ok or name then waiting[unit] = nil; return name end
-  if not (arrival and C_Timer and C_Timer.After) then return end
+  if not arrival then return end
   if Read(UnitExists, unit) then
     if not Read(UnitIsPlayer, unit) or Read(UnitIsFriend, "player", unit) then return end
   elseif not IsPlate(unit) then return end
   waiting[unit] = 0
-  if not scheduled then scheduled = true; C_Timer.After(0.05, Retry) end
+  if not retry.pending and retry.Start(0.05, Retry) == false then wipe(waiting) end
 end
 local function Observe(unit)
   waiting[unit] = nil
@@ -152,7 +151,7 @@ local function Plates()
   end
 end
 local function ScanUnits(arrival)
-  if arrival then wipe(waiting); Plates() end
+  if arrival then retry.Stop(); wipe(waiting); Plates() end
   for unit in pairs(units) do
     if Read(UnitExists, unit) then Inspect(unit, arrival) end
   end
@@ -242,6 +241,7 @@ function Nearby.SyncEvents()
     end
   end
   if want then ScanUnits(true); return true end
+  retry.Stop()
   wipe(waiting)
   wipe(present)
   if redraw then redraw:Cancel() end

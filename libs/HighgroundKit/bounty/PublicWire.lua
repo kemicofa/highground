@@ -26,6 +26,7 @@ local wire = ns.Network.New(P.PREFIX, {
   end,
 })
 P.outbox, P.incoming, P.rates = wire.outbox, wire.incoming, wire.rates
+function P.FreeSlots() return wire:FreeSlots() end
 
 local function Route(target)
   if target == "@guild" then return { channel = "GUILD" } end

@@ -315,11 +315,14 @@ function Util.Delay(name, cancellable)
   end
   local function Try(api, seconds, native)
     if type(api) ~= "function" then return end
+    -- An inline callback cannot represent a future deadline. It must not
+    -- leave this handle waiting for a notification that already happened.
+    local early = false
     local function Ready()
-      if handle.pending == Ready then Fire() end
+      if handle.pending == Ready then Fire() else early = true end
     end
     local ok, result = pcall(api, seconds, Ready)
-    if not ok or Util.secret(result) or result == false then return end
+    if not ok or early or Util.secret(result) or result == false then return end
     if native then
       local method = result and Util.read(CancelMethod, result)
       if type(method) ~= "function" then return end
@@ -337,6 +340,7 @@ function Util.Delay(name, cancellable)
     end
     -- Last resort when both client APIs are absent or refuse the request.
     -- Drop the handler as soon as the alarm fires or is cancelled.
+    if not frame and not CreateFrame then Clear(); return false end
     local function Update(_, elapsed)
       if handle.pending ~= Update then return end
       seconds = seconds - elapsed

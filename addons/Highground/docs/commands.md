@@ -215,7 +215,7 @@ Words in capitals are values; `a|b` means a choice. UI links open the relevant s
 | `/hg guide bounty_post` | Start or resume posting and claim review lessons. | Start posting guide |
 | `/hg guide bounty_hunt` | Start or resume hunting and claiming lessons. | Start hunting guide |
 | `/hg bounty list` | Print current bounties in chat. | Print bounty list |
-| `/hg bounty sync` | Request current guild bounties. | Request guild bounties |
+| `/hg bounty sync [BOARD]` | Request guild bounties by default, or use club:ID for a community. | Refresh bounties |
 | `/hg bounty shared sync` | Request shared realm/faction bounties. | Request shared bounties |
 | `/hg bounty on` · `/hg bounty off` | Enable or disable bounty alerts. | Bounty alert switch → `bounty` |
 

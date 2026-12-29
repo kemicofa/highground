@@ -76,6 +76,50 @@ test("Previews and Commands pages follow a language change in their titles and r
   sim:assertHealthy()
 end)
 
+test("a dialog reopening during hide cannot loop or take the hub's page", function()
+  local sim = new("retail")
+  local W, H = sim.ns.Kit.Windows, sim.ns.Hub
+  local hides = 0
+  local draft = sim.ns.Kit.Dialog(nil, { title = "Draft", onClose = function(w)
+    hides = hides + 1
+    if hides < 10 then w:Show() end
+  end })
+  W.Show(draft)
+  local ok, failure = H.Navigate("profiles")
+  equal(hides, 1, "no retry loop when an on-close handler reopens")
+  assert(not ok and failure.code == "blocked" and draft:IsVisible())
+  assert(not H.win:IsShown() and W.Active() == draft and not H.GetRouter():Current())
+  assert(sim.ns.Options.panel:GetParent() ~= H.content, "declined page was never borrowed")
+  hides = 10
+  assert(H.Navigate("profiles"))
+  assert(H.win:IsVisible() and not draft:IsVisible())
+  sim:assertHealthy()
+end)
+
+test("translated history actions and the selected heading update without another visit", function()
+  local sim = new("retail", {}, function(s) dofile("../../tools/wowsim/geometry.lua")(s) end)
+  local H, L, C = sim.ns.Hub, sim.ns.Localization, sim.ns.Core
+  assert(H.Open("general")); assert(H.Navigate("profiles")); assert(H.Back())
+  local w = H.win
+  C.SetFontScale(1.5)
+  for _, language in ipairs({ "ruRU", "itIT", "frFR", "enUS" }) do
+    assert(L.SetPreference(language))
+    local entries, index = H.GetRouter():History()
+    equal(#entries, 2, "locale switch preserves Forward")
+    equal(index, 1, "current visit did not change")
+    local label = sim.ns.Locale:Get(entries[index].meta.labelKey)
+    assert(w.sub:GetText():find(sim.ns.Text.Upper(label), 1, true), language .. " active heading")
+    for _, button in ipairs({ w.back, w.forward }) do
+      equal(button.wbTooltip.lines()[1], button.label:GetText(), language .. " tooltip title")
+      assert(button.label:GetUnboundedStringWidth() + 16 <= button:GetWidth() + 1, language .. " history width")
+    end
+  end
+  C.SetFontScale(1)
+  equal(w.back:GetWidth(), 80, "short labels return to the original width")
+  equal(w.forward:GetWidth(), 100, "forward returns to its original width")
+  sim:assertHealthy()
+end)
+
 test("sidebar scrollbar only appears when expanded navigation needs it", function()
   local sim = new("cata", {}, function(s) dofile("../../tools/wowsim/geometry.lua")(s) end)
   sim.ns.Hub.Open("profiles")

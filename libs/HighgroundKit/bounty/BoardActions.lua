@@ -127,7 +127,11 @@ function A.RequestRefresh(owner)
   local ok, message = true
   if not owner.provider then
     if owner.tab == "public" then ok, message = B.Public.Sync()
-    else ok = B.RequestSync(owner.organization); message = B.Messages.Sync(ok) end
+    else
+      local reason
+      ok, reason = B.RequestSync(owner.organization)
+      message = B.Messages.Sync(ok, reason)
+    end
     if message then B.Say(message) end
   end
   if not ok then return A.Notify(owner, message, "warning") end

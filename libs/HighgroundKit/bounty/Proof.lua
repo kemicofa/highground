@@ -2,6 +2,36 @@ local _, ns = ...
 local B, Kit, U = ns.Bounty, ns.Kit, ns.Util
 local P = { queue = {}, recent = {}, capture = ns.Async.New() }
 B.Proof = P
+local alarm = U.Delay("bounty screenshot", true)
+local DEADLINE = 8
+
+-- The game supplies no screenshot ID. Wait for any known capture to
+-- finish, and leave the result unconfirmed if two starts overlap. Older
+-- clients can still report results without sending a start event.
+local inFlight, expires, resume = 0, 0
+local function Outstanding()
+  if inFlight > 0 and GetTime() >= expires then inFlight = 0 end
+  return inFlight
+end
+local function Unconfirmed()
+  return ns.Locale:Get("shared.proof.screenshot_not_confirmed_retry_or_use_the.bfe99f")
+end
+local function Started()
+  inFlight, expires = Outstanding() + 1, GetTime() + DEADLINE
+  if inFlight > 1 and P.active and P.active.requested then P.active.overlap = true end
+end
+local function Completed(success)
+  if inFlight > 0 then inFlight = inFlight - 1 end
+  if inFlight > 0 then return end
+  if resume then
+    local ready = resume
+    resume = nil
+    alarm.Stop()
+    ready()
+  elseif P.active and P.active.requested then
+    if P.active.overlap then P.Result(false, Unconfirmed()) else P.Result(success) end
+  end
+end
 
 local function Description(item)
   local text = ns.Locale:Format("shared.proof.value1_value3_killing_blow_value5.5fdfc2", { value1 = B.Kills.EvidenceText(item.evidence, true), value3 = ns.Util.Exact(item.at), value5 = B.Kills.CauseText(item.cause) })
@@ -41,6 +71,14 @@ function P.Refresh(item)
   B.Wanted.Layout(w, B.Wanted.PopupWidth())
 end
 
+-- Hiding the UI before the poster renders pauses the request. Once
+-- Screenshot has run, keep waiting for the result even while hidden.
+local function Pause(item)
+  if not item or P.active ~= item or item.requested then return end
+  P.CancelCapture()
+  item.captureState, item.captureText = "waiting", nil
+end
+
 function P.Capture(item)
   if P.active or not item or item.screenshot then return end
   if not P.win or not P.win:IsVisible() or P.win.item ~= item then return end
@@ -52,24 +90,36 @@ function P.Capture(item)
   end
   P.active, item.capturing, item.captureText = item, true, ns.Locale:Get("shared.previewflows.taking_screenshot.4b1e7c")
   item.captureState = "pending"
-  item.requested = nil
+  item.requested, item.overlap = nil, nil
   P.Refresh(item)
   -- Let the wanted poster render before requesting the image.
-  C_Timer.After(0.25, function()
+  local function Timeout()
+    P.Result(false, Unconfirmed(), attempt)
+  end
+  local function Request()
     if not P.capture:IsCurrent(attempt) then return end
-    if not P.win:IsVisible() or P.win.item ~= item then P.Result(false, nil, attempt); return end
+    if P.win.item ~= item or not P.win:IsShown() then P.Result(false, nil, attempt); return end
+    if not P.win:IsVisible() then Pause(item); return end
+    if Outstanding() > 0 then
+      resume = Request
+      if alarm.Start(DEADLINE, Timeout) == false then Timeout() end
+      return
+    end
     item.requested = true
-    if not pcall(Screenshot) then P.Result(false, nil, attempt); return end
-    C_Timer.After(8, function()
-      P.Result(false, ns.Locale:Get("shared.proof.screenshot_not_confirmed_retry_or_use_the.bfe99f"), attempt)
-    end)
-  end)
+    local ok, result = pcall(Screenshot)
+    if not P.capture:IsCurrent(attempt) then return end
+    if not ok or U.secret(result) or result == false then P.Result(false, nil, attempt); return end
+    if alarm.Start(DEADLINE, Timeout) == false then Timeout() end
+  end
+  if alarm.Start(0.25, Request) == false then P.Result(false, nil, attempt) end
 end
 
 function P.Result(success, message, attempt)
   attempt = attempt or P.capture.current
   local state = success and "succeeded" or "failed"
   if not P.capture:Finish(attempt, state, message) then return end
+  resume = nil
+  alarm.Stop()
   local item = attempt.value
   P.active, item.capturing = nil, nil
   item.captureState, item.requested = state, nil
@@ -83,6 +133,8 @@ end
 
 function P.CancelCapture()
   local item = P.active
+  resume = nil
+  alarm.Stop()
   P.capture:Cancel()
   P.active = nil
   if item then item.captureState, item.capturing, item.requested = "cancelled", nil, nil end
@@ -115,9 +167,11 @@ function P.Build()
   w.retry = ns.Localization.Bind(Kit.Button(w, ns.Locale:Get("shared.proof.retry_screenshot.09452c"), 160, 24, { tone = "posterSecondary", onClick = function() P.Capture(w.item) end }), "shared.proof.retry_screenshot.09452c")
   Kit.BusyButton(w.retry, function() return w.item and w.item.capturing == true, ns.Locale:Get("shared.proof.capturing.d8f2a9") end)
   w.retry:SetPoint("TOPRIGHT", w, "BOTTOMRIGHT", 0, -6)
-  w:SetScript("OnShow", function(self) if self.item then P.Capture(self.item) end end)
+  w:SetScript("OnShow", function(self)
+    if self.item and self.item.captureState == "waiting" then P.Capture(self.item) end
+  end)
   w:SetScript("OnHide", function(self)
-    if self:IsShown() then return end -- Alt-Z does not discard the request.
+    if self:IsShown() then Pause(self.item); return end
     self:StopMovingOrSizing()
     if P.active == self.item then P.CancelCapture() end
     self.item = nil
@@ -137,7 +191,9 @@ function P.Next()
   B.Wanted.Fill(w, b, { status = status, title = title, compact = true,
     owner = "", location = item.zone, detail = Description(item), width = B.Wanted.PopupWidth(),
     unit = B.Portraits.FindUnit(b.name), resetScroll = true })
-  w:Show(); P.Refresh(item); P.Capture(item)
+  item.captureState = "waiting"
+  P.Refresh(item)
+  if w:IsShown() then P.Capture(item) else w:Show() end
 end
 
 function P.Show(b, evidence, at, cause, reportText)
@@ -152,7 +208,8 @@ function P.Show(b, evidence, at, cause, reportText)
     global = b.state == "public", ruleset = B.Scope.Ruleset(), scope = B.Scope.Key(), zone = U.ZoneName() }
   if item.global then item.bounty.gold = b.pledgedGold or b.gold end
   P.queue[#P.queue + 1] = item
-  if not P.active then P.Next() end
+  local current = P.win and P.win.item
+  if not P.active and not (current and current.captureState == "waiting") then P.Next() end
 end
 
 function P.Preview(b, item)
@@ -200,11 +257,14 @@ function P.Preview(b, item)
   return w
 end
 
-U.Events({ SCREENSHOT_SUCCEEDED = function() if P.active and P.active.requested then P.Result(true) end end,
-  SCREENSHOT_FAILED = function() if P.active and P.active.requested then P.Result(false) end end }, "bounty proof capture", "bounties")
+U.Events({
+  SCREENSHOT_STARTED = Started,
+  SCREENSHOT_SUCCEEDED = function() Completed(true) end,
+  SCREENSHOT_FAILED = function() Completed(false) end,
+}, "bounty proof capture", "bounties")
 B.Listen("scope", function()
   P.CancelCapture(); wipe(P.queue); wipe(P.recent)
-  if P.win then P.win:Hide() end
+  if P.win then P.win.item = nil; P.win:Hide() end
   if P.previewWin then P.previewWin:Hide() end
 end)
 B.Listen("updated", function() if P.win and P.win.item then P.Refresh(P.win.item) end end)

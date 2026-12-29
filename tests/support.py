@@ -40,4 +40,6 @@ class TempTestCase(unittest.TestCase):
         for folder in ("addons", "libs"):
             shutil.copytree(ROOT / folder, root / folder, symlinks=True,
                             ignore=shutil.ignore_patterns("tests", "__pycache__"))
+        # Internal addons link to this file outside both copied trees.
+        shutil.copy2(ROOT / "LICENSE", root / "LICENSE")
         return addons.load(root)

@@ -306,6 +306,37 @@ class BuildFailureTests(TempTestCase):
             toc.write_text(toc.read_text().replace("## X-Bundled-Addons: HighgroundBountyData", "## X-Bundled-Addons: ../outside"))
         self.assertBuildFails("Invalid bundled addon")
 
+    def test_build_checks_the_channel_and_both_clients_before_writing(self):
+        toc = self.addon.path / "Highground_Cata.toc"
+        original = toc.read_text()
+        toc.write_text(original + "\n## X-Release-Type: beta.0\n")
+        self.assertBuildFails("X-Release-Type")
+        toc.write_text(original.replace("## Interface: 40402", "## Interface: 4.4.2"))
+        self.assertBuildFails("Interface")
+        toc.write_text(original + "\n## X-Wago-ID: \n")
+        self.assertBuildFails("X-Wago-ID")
+
+    def test_required_folders_must_appear_once_and_cover_every_client(self):
+        data = "HighgroundBountyData"
+        originals = {toc: toc.read_text() for toc in addons.tocs(self.addon.path)}
+        for prefix, error in (("", "Missing required bundled addons: HighgroundBountyData"),
+                              (data + " " + data + " ", "duplicate X-Bundled-Addons")):
+            for toc, original in originals.items():
+                toc.write_text(original.replace("X-Bundled-Addons: HighgroundBountyData ", "X-Bundled-Addons: " + prefix))
+            self.assertBuildFails(error)
+        for toc, original in originals.items():
+            toc.write_text(original)
+        toc = self.addon.path.parent / data / f"{data}.toc"
+        toc.write_text(toc.read_text().replace(", 16001", ""))
+        self.assertBuildFails("HighgroundBountyData.*1.60.1")
+
+    def test_module_switches_cannot_become_load_on_demand(self):
+        toc = self.addon.path.parent / "HighgroundModuleNearby/HighgroundModuleNearby.toc"
+        original = toc.read_text()
+        for value in ("1", "maybe"):
+            toc.write_text(original + f"\n## LoadOnDemand: {value}\n")
+            self.assertBuildFails("HighgroundModuleNearby.*LoadOnDemand")
+
 
 if __name__ == "__main__":
     unittest.main()

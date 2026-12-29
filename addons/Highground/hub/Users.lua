@@ -159,8 +159,7 @@ function Hub.BuildUsers()
     self.toggles.peerVersionNotices:SetEnabled(sample == nil)
     scroll:Refresh()
   end
-  local ticker = U.Every(5, function() w:Refresh() end, "addon users view")
-  ticker.Stop()
+  local ticker = U.Ticker(5, function() w:Refresh() end, "addon users view")
   w:SetScript("OnShow", function()
     if not w.sample then P.Roster.Request(true) end
     w:Refresh(true); ticker.Start()

@@ -181,7 +181,7 @@ Arena and Nearby keep their own panel geometry in `style.scales`, `style.layouts
 
 ## Shared utilities
 
-`ns.Util` ([libs/core/Util.lua](../../../libs/HighgroundKit/core/Util.lua)) provides common helpers to the addon and feature modules. [libs/core/Events.lua](../../../libs/HighgroundKit/core/Events.lua) adds the guarded-call, error-record, event-frame and timer helpers (`Guard`, `RunGuarded`, `RecordError`, `ClearErrors`, `ModuleEnabled`, `Events`, `Every`) to the same table; every host loads it directly after `Util.lua`, and so must test fixtures that use those helpers.
+`ns.Util` ([libs/core/Util.lua](../../../libs/HighgroundKit/core/Util.lua)) provides common helpers to the addon and feature modules. [libs/core/Events.lua](../../../libs/HighgroundKit/core/Events.lua) adds the guarded-call, error-record, event-frame and timer helpers (`Guard`, `RunGuarded`, `RecordError`, `ClearErrors`, `ModuleEnabled`, `Events`, `Ticker`, `Every`) to the same table; every host loads it directly after `Util.lua`, and so must test fixtures that use those helpers.
 
 | Helper | Use |
 | --- | --- |
@@ -191,9 +191,11 @@ Arena and Nearby keep their own panel geometry in `style.scales`, `style.layouts
 | `Util.RecordError(stage, err)`, `Util.ClearErrors()` | Record a failure in `HighgroundDB.errors` (shown by `/hg err`); clear them |
 | `Util.ModuleEnabled(module)` | False for a disabled Highground module |
 | `Util.Events(handlers[, name, module])` | Event frame; each handler runs through `Util.Guard`. A handler can be `{ fn = f, unit = "player" }` for unit events. Unknown events are skipped; a disabled `module` registers nothing |
-| `Util.Every(seconds, fn[, name, module])` | Guarded native ticker; returns `:Stop()` / `:Start()`. OnUpdate fallback only for zero intervals or clients without tickers; a disabled `module` never schedules |
+| `Util.Every(seconds, fn[, name, module])` | Starts a guarded ticker immediately. Each `:Start()` begins a fresh interval. `:Stop()` retires queued callbacks. A disabled `module` never schedules. Zero intervals and unusable native timers use one reusable OnUpdate frame per handle. |
+| `Util.Ticker(seconds, fn[, name, module])` | Same handle, initially stopped. Use for a window or feature that starts later. Pass a stage name for profiling. Leave it out only for a composite tick that times its own stages. |
 | `PvPEvents.Listen(handlers, stage, live[, module])`, `PvPEvents.Every(seconds, fn, stage, live[, module, idle])` | Battleground and arena work: events register and tickers run only while `live()` passes; dispatch allocates nothing per event. Call `PvPEvents.Refresh()` after changing what `live()` reads; a one-second check runs in PvP instances |
 | `PvPEvents.Call(stage, fn, ...)` | `Util.Guard` for hot paths: up to six arguments, returns success and the first result without packing tables |
+| `Util.Delay(name[, cancellable])` | One pending callback per handle. `Start(seconds, fn)` replaces it and `Stop()` retires it. Prefer `NewTimer` for cancellable work, `After` otherwise. A rejected schedule tries the other API, then a reusable frame. |
 | `Util.secret(v)`, `Util.plain(v)`, `Util.value(v)` | Secret values on Retail and Forever: test, readable boolean, value or nil |
 | `Util.call(fn, ...)`, `Util.read(fn, ...)` | `pcall` returning results; first result when readable |
 | `Util.Clean(s)` | Strip addon-message separators |
@@ -257,7 +259,7 @@ The state audit covers these shared boundaries:
 | Native organizations | `Organizations.List()` and `Members(id)` return a second readiness result; reputation distinguishes a pending roster from a failed search; Reputation's `states_test.lua` exercises the shared browser in both hosts |
 | Bounty board selection | Returning to a departed organization resolves a live selection consistently in the model and control; preview choices use the same contract |
 | Screenshot capture | Per-attempt deadlines, unsupported API, cancellation, failure and retry; `tests/bounty_hunts.lua` (run by Highground's `hunts_test.lua` on Cata, Retail and Forever) plus `tests/async_test.lua` |
-| Profile transfers | `Profiles.Chat.receiving` and `.sending` use `Async` to retain success, failure and cancellation. Only the current request can time out. A repeated click shows progress or retries a stalled download with the same verified chunks. Separate import validation still precedes saving. One timer covers the export cache. See the `profileshare` simulations and `tests/profile_transfers_test.lua` |
+| Profile transfers | `Profiles.Chat.receiving` and `.sending` use `Async` to retain success, failure and cancellation. The receiver releases partial chunks after 90 seconds. The sender also releases a stalled stream after 90 seconds so a new reader can start. Only the current attempt can time out. A repeated click shows progress or retries a stalled download with the same verified chunks. Separate import validation still precedes saving. One timer covers the export cache. See the `profileshare` simulations and `tests/profile_transfers_test.lua` |
 | Deferred spell ranks | `Macros.Ranks.upgrade` uses `Host.Async`; its request names the scope (`learned` or `all`) and blocker (`combat` or `cursor`). New observations merge queued moves before applying, and retired timers cannot flush a replacement. Covered by the `macroranks` simulations |
 | Claim reviews | `Public.CLAIM_NEXT` is the one lifecycle (`claimed` → `approved` → `paid`, or `claimed` → `rejected`) for shared and organization claims; remote receipts may skip approval. Covered by `tests/public_claims_test.lua` and the bounty network suites |
 | Nearby tracking | `Nearby.State()` is `off`, `paused` (instance) or `tracking`. Unit and combat-log events run only while tracking. The switch scans on enable. Unresolved arrivals share three short retries and the one-second poll catches missed events. See `tests/nearby_events.lua` and `tests/nearby_personal_test.lua` on all three clients |

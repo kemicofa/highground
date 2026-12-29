@@ -11,7 +11,7 @@ The hook tests a temporary copy of the **Git index**, including partial staging,
 - No per-frame allocations (tables, closures, string concatenation) in OnUpdate or hot event handlers; reuse tables and buffers.
 - Coalesce event bursts with `ns.Throttle` and refresh UI only while it is effectively visible.
 - Disabled features cost nothing: pass the module key to `Util.Events` and `Util.Every` so a disabled module registers nothing, and unregister or stop work when a feature is switched off. Battleground and arena work uses `PvPEvents.Listen`/`Every`, which register only while `live()` passes.
-- Use `Util.Every` (native tickers) for periodic work and `Util.RunGuarded` for argument-free hot callbacks.
+- Use `Util.Every` for immediate periodic work and `Util.Ticker` for work that starts on demand. Reuse the same handle across activations so a client with no usable native ticker needs only one fallback frame. Use `Util.RunGuarded` for argument-free hot callbacks.
 - Never force garbage collection, skip live permission checks or cache authorization to save time.
 
 ## Profilers
@@ -298,6 +298,10 @@ When the live client still grows or stutters after a simulated fix, reload so th
 Keep WoW in the foreground: a background client runs far fewer callbacks and its FPS is not comparable. The capture is off by default, keeps one report (at most 64 callback rows and eight samples) and never changes garbage-collection settings. Callback allocations are lower bounds when collection runs inside a call, and they cover only guarded Highground callbacks.
 
 For a whole battleground, `/hg bg profiler start` keeps guarded stage times, memory and frame-rate samples with each recording; `python3 scripts/bg_profile.py` lists the slowest stages ([battleground recordings](../addons/Highground/docs/saved-data.md#battleground-recordings)).
+
+Both recorders can run at the same time. Stop them in either order. The remaining recorder keeps measuring, and the last one to stop restores the original callbacks. A failed performance timer leaves the previous report alone. If a memory or clock reading becomes unavailable, gameplay callbacks continue and the report marks its totals as partial. An interrupted recording remains readable after a reload.
+
+From `addons/Highground`, run `luajit tests/performance_capture_test.lua` to check overlapping recordings, unavailable measurements, interrupted reports and delivery of callback results.
 
 A rising addon memory counter is not by itself a leak: temporary allocations accumulate until Lua collects them. Simulator results are not FPS predictions; confirm frame times in WoW with the affected player's client, organizations, saved data and addon set before claiming a fix.
 

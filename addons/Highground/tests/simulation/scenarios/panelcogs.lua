@@ -23,6 +23,37 @@ local function cog(w, expected)
 end
 
 for _, client in ipairs({ "cata", "retail" }) do
+test(client .. " the cog watcher sleeps between matches with no visible panels", function()
+  local sim = new(client, { nearby = false, reducedMotion = true })
+  local U, C = sim.ns.Util, sim.ns.Core
+  local guarded, calls = U.RunGuarded, 0
+  U.RunGuarded = function(stage, fn)
+    if stage == "panel controls" then calls = calls + 1 end
+    return guarded(stage, fn)
+  end
+  sim:advance(1.2)
+  equal(calls, 0, "hidden panels need no polling")
+  for pass = 1, 2 do
+    sim:enemy("Fast")
+    sim:join()
+    calls = 0
+    sim:advance(1.05)
+    assert(calls >= 10 and calls <= 11, "one watcher per visible group")
+    local w = C.frame
+    w:SetAlpha(0)
+    sim:advance(0.2)
+    cog(w, false)
+    w:SetAlpha(1)
+    sim:advance(0.2)
+    cog(w, true)
+    sim:leave()
+    calls = 0
+    sim:advance(1)
+    equal(calls, 0, "last panel hiding stops polling")
+  end
+  sim:assertHealthy()
+end)
+
 test(client .. " transparent panels preserve content, combat actions and saved appearance", function()
   local sim = new(client, { nearby = true, reducedMotion = true, locked = true })
   sim:advance(1.2)

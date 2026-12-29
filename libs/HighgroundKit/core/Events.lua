@@ -215,49 +215,137 @@ function Util.Events(handlers, name, module)
   return frame
 end
 
--- Native timers sleep between calls instead of waking Lua every rendered
--- frame. Zero intervals and older clients retain the OnUpdate fallback.
--- Both paths guard errors, pass elapsed time and avoid catch-up bursts.
--- Returns a running :Stop() / :Start() handle. Standby never schedules work.
-function Util.Every(seconds, fn, name, module)
-  local native = seconds > 0 and C_Timer and C_Timer.NewTicker and GetTime
-  local frame = not native and CreateFrame("Frame") or nil
-  local handle = { frame = frame, elapsed = 0 }
-  local elapsed, last = 0, 0
+-- A timer can keep a queued callback even after cancellation. Its closure
+-- only retains the active tick, and is armed once we have a usable handle.
+local function CancelMethod(timer) return timer.Cancel end
+local function Schedule(seconds, tick)
+  local run
+  local timer = Util.read(C_Timer.NewTicker, seconds, function() if run then run() end end)
+  local cancel = timer and Util.read(CancelMethod, timer)
+  if type(cancel) ~= "function" then return end
+  run = tick
+  return timer, function()
+    run = nil
+    Util.call(cancel, timer)
+  end
+end
+
+-- Construct a stopped ticker for a panel or feature with its own lifetime.
+-- Start always begins a fresh interval. Standby never schedules work.
+function Util.Ticker(seconds, fn, name, module)
+  local handle = { running = false, elapsed = 0 }
+  local elapsed, last, stop
   local function Run() fn(elapsed) end
   local function Invoke(dt)
     elapsed = dt
-    Util.RunGuarded(name or "every", Run)
-  end
-  local function Update(_, dt)
-    handle.elapsed = handle.elapsed + (dt or 0)
-    if handle.elapsed >= seconds then dt, handle.elapsed = handle.elapsed, 0; Invoke(dt) end
+    -- Composite ticks leave timing to their own named stages.
+    if name then Util.RunGuarded(name, Run) else Finish("every", xpcall(Run, Trace)) end
   end
   local function Tick()
-    local now = GetTime()
+    local now = Util.Number(Util.read(GetTime))
+    if not now then return end
     local dt = now - last
+    if dt < 0 then last = now; return end
     if dt + 0.000001 < seconds then return end
     last = now
-    -- Subtracting two timestamps can undershoot the interval by a few
-    -- bits. Don't make downstream two-second accumulators wait a third tick.
+    -- Roundoff between timestamps must not delay downstream accumulators.
     Invoke(math.max(seconds, dt))
   end
   function handle.Stop()
-    if handle.timer then handle.timer:Cancel(); handle.timer = nil end
-    if frame then frame:SetScript("OnUpdate", nil) end
-    if frame and frame.Hide then frame:Hide() end
+    handle.running = false
+    if stop then stop(); stop, handle.timer = nil, nil end
+    if handle.update then
+      handle.update = nil
+      handle.frame:SetScript("OnUpdate", nil)
+      if handle.frame.Hide then handle.frame:Hide() end
+    end
   end
   function handle.Start()
     handle.Stop()
-    handle.elapsed = 0
-    if native then
-      last = GetTime()
-      handle.timer = C_Timer.NewTicker(seconds, Tick)
-    else
-      if frame.Show then frame:Show() end
-      frame:SetScript("OnUpdate", Update)
+    handle.running, handle.elapsed = true, 0
+    if seconds > 0 and C_Timer and C_Timer.NewTicker then
+      last = Util.Number(Util.read(GetTime))
+      if last then handle.timer, stop = Schedule(seconds, Tick) end
+      if stop then return end
     end
+    -- Zero intervals and clients without a working native ticker. Reuse
+    -- the frame across starts, even if a later native request succeeds.
+    local function Update(_, dt)
+      if handle.update ~= Update then return end
+      handle.elapsed = handle.elapsed + (dt or 0)
+      if handle.elapsed + 0.000001 >= seconds then
+        dt, handle.elapsed = handle.elapsed, 0
+        Invoke(math.max(seconds, dt))
+      end
+    end
+    local frame = handle.frame or CreateFrame("Frame")
+    handle.frame, handle.update = frame, Update
+    if frame.Show then frame:Show() end
+    frame:SetScript("OnUpdate", Update)
   end
-  if not Util.ModuleEnabled(module) then handle.Start = function() end else handle.Start() end
+  if not Util.ModuleEnabled(module) then handle.Start = function() end end
+  return handle
+end
+
+-- Like Ticker, but starts immediately and always has its own timing stage.
+function Util.Every(seconds, fn, name, module)
+  local handle = Util.Ticker(seconds, fn, name or "every", module)
+  handle.Start()
+  return handle
+end
+
+-- One reusable alarm per owner. Only a successful schedule arms its
+-- callback. Stop releases the work even on clients with only After.
+function Util.Delay(name, cancellable)
+  local handle, task, timer, cancel, frame = {}
+  local function Clear()
+    handle.pending, task, timer, cancel = nil, nil, nil, nil
+    if frame then frame:SetScript("OnUpdate", nil); frame:Hide() end
+  end
+  function handle.Stop()
+    if not handle.pending then return end
+    local stop, old = cancel, timer
+    Clear()
+    if stop then Util.call(stop, old) end
+  end
+  local function Fire()
+    local fn = task
+    Clear()
+    Util.RunGuarded(name, fn)
+  end
+  local function Try(api, seconds, native)
+    if type(api) ~= "function" then return end
+    local function Ready()
+      if handle.pending == Ready then Fire() end
+    end
+    local ok, result = pcall(api, seconds, Ready)
+    if not ok or Util.secret(result) or result == false then return end
+    if native then
+      local method = result and Util.read(CancelMethod, result)
+      if type(method) ~= "function" then return end
+      timer, cancel = result, method
+    end
+    handle.pending = Ready
+    return true
+  end
+  function handle.Start(seconds, fn)
+    handle.Stop()
+    task = fn
+    if C_Timer and (cancellable and Try(C_Timer.NewTimer, seconds, true)
+        or Try(C_Timer.After, seconds) or not cancellable and Try(C_Timer.NewTimer, seconds, true)) then
+      return timer
+    end
+    -- Last resort when both client APIs are absent or refuse the request.
+    -- Drop the handler as soon as the alarm fires or is cancelled.
+    local function Update(_, elapsed)
+      if handle.pending ~= Update then return end
+      seconds = seconds - elapsed
+      if seconds <= 0.000001 then Fire() end
+    end
+    frame = frame or CreateFrame("Frame")
+    handle.pending = Update
+    frame:SetScript("OnUpdate", Update)
+    frame:Show()
+  end
   return handle
 end

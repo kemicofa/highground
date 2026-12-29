@@ -188,12 +188,12 @@ function Timers.MakeWindow(name, title, key, def, secure, noDock)
   w.info = Theme.Text(w, "label", "textMuted")
   w.info:SetJustifyH("RIGHT")
   Core.Chrome(w.head, w.brand, w.title, w.info)
+  w:Hide() -- Register hidden so the cog watcher waits for the first show.
   ns.PanelControls.Register(w)
   Timers.windows[#Timers.windows + 1] = w
   if not secure then Timers.timerWindows[#Timers.timerWindows + 1] = w end
   Timers.LayoutWindow(w)
   Timers.PlaceWin(w)
-  w:Hide()
   return w
 end
 

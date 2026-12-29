@@ -36,8 +36,7 @@ end
 Core.burstTest = false
 local SAMPLE = { spell = 77801 } -- Demon Soul
 local EMPTY, SAMPLE_LIST = {}, { { key = "test", plateUnit = "target", test = true } }
-local testDriver = ns.Util.Every(0.1, function() Core.UpdateBurstMarks() end, "burstmarks", "battlegrounds")
-testDriver.Stop()
+local testDriver = ns.Util.Ticker(0.1, function() Core.UpdateBurstMarks() end, "burstmarks", "battlegrounds")
 
 function Core.SetBurstTest(on)
   Core.burstTest = on

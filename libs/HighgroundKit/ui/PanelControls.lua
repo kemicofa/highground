@@ -130,12 +130,15 @@ function Panels.RefreshOpacity()
   end
 end
 
+local watcher
 function Panels.RefreshGears()
+  local awake = false
   local head, groupHover = DockState()
   local menu = Kit.Dropdown.Frame()
   local menuOpen = menu and menu:IsShown()
   local groupOpen = menuOpen and menu.anchor and InDock(menu.anchor.panel)
   for _, w in ipairs(Panels.windows) do
+    awake = awake or w:IsVisible()
     local gear, docked = w.gear, InDock(w)
     local shown = Panels.Visible(w) and (not docked or w == head)
     local hover = docked and groupHover or w:IsMouseOver() or gear:IsMouseOver()
@@ -156,6 +159,12 @@ function Panels.RefreshGears()
       Motion.Alpha(gear, (not Panels.Locked() or hover or open) and 1 or Theme.Alpha("panelCog"))
     end
   end
+  -- A shown secure panel can return from alpha zero without an OnShow.
+  -- Poll for that and for child hover only while a panel is visible.
+  if awake then
+    watcher = watcher or ns.Util.Ticker(0.1, Panels.RefreshGears, "panel controls")
+    if not watcher.running then watcher.Start() end
+  elseif watcher and watcher.running then watcher.Stop() end
 end
 
 function Panels.Refresh()
@@ -175,7 +184,6 @@ function Panels.Layout(w, height, padding)
   icon:SetSize(math.min(20, size - 4), math.min(20, size - 4))
 end
 
-local watcher
 function Panels.Register(w, key)
   if w.gear then return w.gear end
   local gear = CreateFrame("Button", nil, w)
@@ -204,9 +212,6 @@ function Panels.Register(w, key)
   Panels.windows[#Panels.windows + 1] = w
   w:HookScript("OnShow", Panels.RefreshGears)
   w:HookScript("OnHide", Panels.RefreshGears)
-  -- One small reconciliation also catches alpha-only hides, direct saved
-  -- lock changes and hovering children (whose mouse events do not bubble).
-  if not watcher then watcher = ns.Util.Every(0.1, Panels.RefreshGears, "panel controls") end
   Panels.RefreshGears()
   return gear
 end

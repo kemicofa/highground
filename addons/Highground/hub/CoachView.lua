@@ -93,8 +93,7 @@ function C.Build()
   -- Targets move with their windows, so a shown coach follows them on a
   -- native ticker. Only the pointer cue needs per-frame updates, and only
   -- while it moves.
-  C.ticker = ns.Util.Every(0.08, C.Tick, "feature guide")
-  C.ticker.Stop()
+  C.ticker = ns.Util.Ticker(0.08, C.Tick, "feature guide")
   root:HookScript("OnShow", function() C.ticker.Start() end)
   root:HookScript("OnHide", function() C.ticker.Stop(); C.StopMotion() end)
   C.driver = CreateFrame("Frame", nil, root)

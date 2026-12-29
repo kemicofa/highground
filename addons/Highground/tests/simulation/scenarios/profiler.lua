@@ -47,7 +47,7 @@ test("battleground profiler waits outside, records a match and offers a reload o
   assert(rez and rez:find("healerErr=%-?0%.%d"), "resurrection against the countdown: " .. tostring(rez))
   sim:advance(31)
   assert(find(s, " summary tracked=true enemies="), "periodic summary")
-  assert(next(s.stages), "stage timings")
+  assert(s.stages.scan and s.stages.scan.calls >= 100, "the periodic match tick keeps individual stage timings")
   sim:leave()
   assert(s.ended and s.stop == "left", "leaving stops it")
   assert(find(s, " end left$"), "end row")

@@ -11,7 +11,7 @@ The hook tests a temporary copy of the **Git index**, including partial staging,
 - No per-frame allocations (tables, closures, string concatenation) in OnUpdate or hot event handlers; reuse tables and buffers.
 - Coalesce event bursts with `ns.Throttle` and refresh UI only while it is effectively visible.
 - Disabled features cost nothing: pass the module key to `Util.Events` and `Util.Every` so a disabled module registers nothing, and unregister or stop work when a feature is switched off. Battleground and arena work uses `PvPEvents.Listen`/`Every`, which register only while `live()` passes.
-- Use `Util.Every` (native tickers) for periodic work and `Util.RunGuarded` for argument-free hot callbacks.
+- Use `Util.Every` for immediate periodic work and `Util.Ticker` for work that starts on demand. Reuse the same handle across activations so a client with no usable native ticker needs only one fallback frame. Use `Util.RunGuarded` for argument-free hot callbacks.
 - Never force garbage collection, skip live permission checks or cache authorization to save time.
 
 ## Profilers

@@ -307,8 +307,7 @@ end
 -- Started/stopped by the command; disabled previews schedule no work.
 Core.sniperTest = { on = false, go = false }
 local sample = {}
-Core.sniperDriver = ns.Util.Every(0.1, function()
+Core.sniperDriver = ns.Util.Ticker(0.1, function()
   sample.plateUnit = Core.TargetPlateUnit()
   Core.UpdateSniper(sample.plateUnit and sample or nil, Core.sniperTest.go)
 end, "sniper", "battlegrounds")
-Core.sniperDriver:Stop()

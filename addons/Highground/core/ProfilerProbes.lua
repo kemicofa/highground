@@ -237,8 +237,7 @@ local function Poll()
   Flags(now)
   if now >= nextSummary then nextSummary = now + SUMMARY_EVERY; Summary(T) end
 end
-local ticker = U.Every(1, Poll, "bg profiler", "battlegrounds")
-ticker.Stop()
+local ticker = U.Ticker(1, Poll, "bg profiler", "battlegrounds")
 
 ---------------------------------------------------------------------------
 -- Hooks, installed while recording. A wrapper someone else replaced stays

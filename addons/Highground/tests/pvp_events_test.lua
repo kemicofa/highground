@@ -302,4 +302,53 @@ t.test("bounty kill tracking passes over non-lethal hits without allocating", fu
   sim:assertHealthy()
 end)
 
+for _, client in ipairs(CLIENTS) do
+  local name = tostring(client[2]) .. " "
+  t.test(name .. "live checks do not restart a pending context poll", function()
+    local sim = setup(client[1], client[2])
+    local E = sim.ns.PvPEvents
+    sim:join()
+    sim:advance(0.1)
+    local count, scheduled = 0, sim.env.C_Timer.NewTicker
+    sim.env.C_Timer.NewTicker = function(...)
+      count = count + 1
+      return scheduled(...)
+    end
+    for _ = 1, 100 do E.Refresh() end
+    t.equal(count, 0, "no replacement tickers on a repeated refresh")
+    local stages = Count(sim, 1)
+    t.equal(stages["pvp events"], 1, "one context poll")
+    sim:leave()
+    sim:assertHealthy()
+  end)
+
+  t.test(name .. "unavailable native timers fall back for both consecutive matches", function()
+    local sim = setup(client[1], client[2])
+    local C = sim.ns.Core
+    local callbacks = {}
+    sim.env.C_Timer.NewTicker = function(_, callback)
+      callbacks[#callbacks + 1] = callback
+      error("ticker refused")
+    end
+    for attempt = 1, 2 do
+      sim:enemy("Enemy")
+      sim:join()
+      local requests = sim.scoreRequests
+      local stages = Count(sim, 5.1)
+      assert(stages.scan and stages.scan >= 19, "guarded scans continue on the frame timer")
+      t.equal(sim.scoreRequests, requests + 1, "one periodic scoreboard request")
+      local last = C.tickAt
+      for _, callback in ipairs(callbacks) do callback() end
+      t.equal(C.tickAt, last, "a rejected schedule cannot also tick")
+      sim:leave()
+      requests = sim.scoreRequests
+      stages = Count(sim, 5.1)
+      t.equal(stages.scan, nil, "leaving stops the scans")
+      t.equal(sim.scoreRequests, requests, "leaving stops the requests")
+      assert(not C.active, "the owner is inactive")
+    end
+    sim:assertHealthy()
+  end)
+end
+
 t.finish("PvP events: " .. t.tests .. " tests")

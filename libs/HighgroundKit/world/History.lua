@@ -260,9 +260,12 @@ end
 local HOSTILE, PLAYER = 0x40, 0x400
 local function OnCombatLog()
   local _, sub, _, srcGUID, _, _, _, _, dstName, dstFlags = CombatLogGetCurrentEventInfo()
-  if sub ~= "PARTY_KILL" or srcGUID ~= UnitGUID("player") or srcGUID == nil then return end
+  if Util.secret(sub) or sub ~= "PARTY_KILL" then return end
+  srcGUID = Util.value(srcGUID)
+  if type(srcGUID) ~= "string" or srcGUID == "" or srcGUID ~= Util.read(UnitGUID, "player") then return end
+  dstFlags, dstName = Util.value(dstFlags), Util.value(dstName)
   if type(dstFlags) ~= "number" or bit.band(dstFlags, HOSTILE) == 0 or bit.band(dstFlags, PLAYER) == 0
-    or type(dstName) ~= "string" or not Nearby.InWorld() then return end
+    or type(dstName) ~= "string" or dstName == "" or not Nearby.InWorld() then return end
   RecordKill(dstName, "killedThem")
 end
 
@@ -312,28 +315,12 @@ end
 -- combat log's row. GUIDs are readable for players in the open world.
 -- Count your and your pet's killing blows on an enemy you have met: the
 -- victim is named from a unit that still shows it, else from its GUID.
-local KILL_UNITS = { "target", "focus", "mouseover", "softenemy" }
-for i = 1, 40 do KILL_UNITS[#KILL_UNITS + 1] = "nameplate" .. i end
-
-local function Victim(guid)
-  for _, unit in ipairs(KILL_UNITS) do
-    if Util.read(UnitGUID, unit) == guid then return KnownEnemy(Core.FullUnitName(unit) or "") end
-  end
-  local _, _, _, _, _, name, realm = Util.call(GetPlayerInfoByGUID, guid)
-  name, realm = Util.value(name), Util.value(realm)
-  if type(name) ~= "string" or name == "" then return end
-  local found = KnownEnemy(name)
-  if found or type(realm) ~= "string" or realm == "" then return found end
-  -- Forever's second name is a surname, not a realm (core/Names.lua).
-  return KnownEnemy(name .. (ns.Caps.hideRealmNames and " " or "-") .. realm)
-end
-
 local function OnPartyKill(_, attacker, target)
   if not History.Enabled() or not Nearby.InWorld() then return end
   attacker, target = Util.value(attacker), Util.value(target)
-  if type(target) ~= "string" or not target:find("^Player%-") or attacker == nil then return end
+  if type(target) ~= "string" or not target:find("^Player%-") or type(attacker) ~= "string" or attacker == "" then return end
   if attacker ~= Util.read(UnitGUID, "player") and attacker ~= Util.read(UnitGUID, "pet") then return end
-  local name = Victim(target)
+  local name = KnownEnemy(ns.PlayerDeaths.PlayerNameByGUID(target))
   if name and not Paired(name, "kill") then RecordKill(name, "killedThem") end
 end
 
@@ -341,7 +328,9 @@ end
 function History.Clear()
   local all = History.All()
   for name, h in pairs(all) do
-    if not Kept(name, h) then all[name] = nil end
+    if not Kept(name, h) then
+      all[name], reports[Core.Canon(name) or name] = nil, nil
+    end
   end
   mutedIn = nil
   if ns.Tracking then ns.Tracking.Changed() end
@@ -354,6 +343,7 @@ end
 
 ns.Scope.Listen(function()
   if ns.Modules and not ns.Modules.Active("nearby") then return end
+  wipe(reports)
   wipe(Nearby.seen)
   if ns.EnemyJournal then
     ns.Scope.Close(ns.EnemyJournal.noteWindow)
@@ -382,6 +372,7 @@ function History.SyncEvents()
   local want = History.Enabled() and Nearby.InWorld() and true or false
   if want == listening then return end
   listening = want
+  if not want then wipe(reports) end
   for event in pairs(handlers) do
     if frame.handlers[event] then
       if want then pcall(frame.RegisterEvent, frame, event) else pcall(frame.UnregisterEvent, frame, event) end

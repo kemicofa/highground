@@ -150,7 +150,7 @@ Other shared services worth knowing before adding a feature:
 | `Options` | `options/Controls.lua`, `options/Register.lua` | Settings building blocks (`Get`, `Set`, `Wire`, `Toggle`, `Stepper`, `Section`, `Row`, `RefreshPage`) and page registration by key in `ns.OptionsConfig.pages` (`Register`, `Open`, `OpenPage`) |
 | `ns.PanelControls` | [libs/ui/PanelControls.lua](../../../libs/HighgroundKit/ui/PanelControls.lua) | Lock/unlock, cogwheel menus and panel opacity for HUD windows (`Locked`, `Toggle`, `Refresh`); `Core.SetPanelsLocked` |
 | `ns.Stealth`, `ns.PvPStealth` | [libs/core/Stealth.lua](../../../libs/HighgroundKit/core/Stealth.lua), [libs/pvp/Stealth.lua](../../../libs/HighgroundKit/pvp/Stealth.lua) | Stealth entry/exit from readable auras and casts (Nearby, battlegrounds, arenas); Cata adds exact combat-log removals |
-| `ns.PlayerDeaths` | [libs/world/Deaths.lua](../../../libs/HighgroundKit/world/Deaths.lua) | `Listen(fn)`: your death, reported once and only when a hostile player caused it. Nearby history and bounty suggestions share it. |
+| `ns.PlayerDeaths` | [libs/world/Deaths.lua](../../../libs/HighgroundKit/world/Deaths.lua) | `Listen(fn)`: your death, reported once and only when a hostile player caused it. Nearby history and bounty suggestions share it. The recap gets one retry if late. Resurrection, world transitions, duels and character changes cancel pending work. `PlayerNameByGUID(guid)` resolves a unit, then the player’s GUID details. |
 | `ns.Scope` | [libs/core/Scope.lua](../../../libs/HighgroundKit/core/Scope.lua) | Character, faction, realm/ruleset and account boundaries and scoped stores; see [data scopes](data-scopes.md) |
 
 ### Bounty modules

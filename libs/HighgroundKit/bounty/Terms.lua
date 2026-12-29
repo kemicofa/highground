@@ -83,6 +83,14 @@ function T.Validate(count, methods)
   return { killsRequired = count, killMethods = methods }
 end
 
+-- Form fields and chat are strings. Decoded records must already hold
+-- numeric counts because progress compares them directly with numbers.
+function T.ValidRecord(b)
+  return (b.killsRequired == nil or type(b.killsRequired) == "number")
+    and (b.killMethods == nil or type(b.killMethods) == "string")
+    and T.Validate(b.killsRequired, b.killMethods) ~= nil
+end
+
 function T.Copy(to, from)
   to.killsRequired, to.killMethods = T.Count(from), from and from.killMethods or ""
   return to

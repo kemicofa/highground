@@ -93,15 +93,15 @@ end
 function P.ReceiveClaim(c, sender)
   local now = P.Now()
   if type(c) ~= "table" or not P.ID(c.id) or not P.ID(c.pledge) or not P.ID(c.contributor)
-    or P.Name(c.claimant) ~= c.claimant or P.Name(c.by) ~= c.by or P.Name(c.name) ~= c.name
+    or not P.ValidName(c.claimant) or not P.ValidName(c.by) or not P.ValidName(c.name)
     or not P.Integer(c.gold, 1, B.MAX_GOLD) or not P.Integer(c.offerRevision, 1, 1000000)
     or not P.Integer(c.killedAt, 1, now + 30) or not P.Integer(c.claimedAt, c.killedAt, c.killedAt + P.CLAIM_WINDOW)
     or not P.Integer(c.at, c.claimedAt, now + 30) or not P.Integer(c.revision, 1, 4)
     or not P.Integer(c.offerExpiresAt, c.killedAt + 1, c.killedAt + B.Pot.MAX_DURATION)
     or not ({ claimed = true, approved = true, paid = true, rejected = true })[c.state]
     or not B.Kills.Reportable(c.evidence, c.cause)
-    or not B.Terms.Validate(c.killsRequired, c.killMethods) then return false end
-  if c.decision ~= nil and not P.ID(c.decision) or c.reviewedBy ~= nil and P.Name(c.reviewedBy) ~= c.reviewedBy
+    or not B.Terms.ValidRecord(c) then return false end
+  if c.decision ~= nil and not P.ID(c.decision) or c.reviewedBy ~= nil and not P.ValidName(c.reviewedBy)
     or c.state == "claimed" and (c.decision ~= nil or c.reviewedBy ~= nil) then return false end
   if c.paidAt ~= nil and (c.state ~= "paid" or not P.Integer(c.paidAt, c.claimedAt, c.at)) then return false end
   if c.state == "paid" then c.paidAt = c.paidAt or c.at end -- Legacy receipts still carry the state-change time.

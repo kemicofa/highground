@@ -283,17 +283,19 @@ local function Check(name, gold)
 end
 
 -- Local changes. Each returns the entry, or nil and a reason.
-function Bounty.Add(name, gold, note, terms)
+local function Personal(name, gold, note, terms, audience)
   local canon, g = Check(name, gold)
   if not canon then return nil, g end
   if Bounty.IsMe(canon) then return nil, ns.Locale:Get("shared.formsteps.enter_another_player_s_name.669f81") end
   local validated, err = Bounty.Terms.Validate(terms and terms.killsRequired, terms and terms.killMethods)
   if not validated then return nil, err end
-  local own = Bounty.Public.Own(canon)
-  if own or Bounty.GuildSource(canon) then return nil, ns.Locale:Get("shared.state.you_already_have_a_live_bounty_on.8687d6") end
-  local allowed, warning = Bounty.Public.CheckReward(g * validated.killsRequired, own and own.id, Bounty.GuildSource(canon))
-  if not allowed then return nil, warning end
-  local b = { name = canon, gold = g, by = Bounty.Me() or "?", at = time(), state = "personal",
+  if Bounty.Public.Own(canon) or Bounty.GuildSource(canon) then return nil, ns.Locale:Get("shared.state.you_already_have_a_live_bounty_on.8687d6") end
+  local by = audience and terms.by or Bounty.Me() or "?"
+  if not audience or Bounty.IsMe(by) then
+    local allowed, warning = Bounty.Public.CheckReward(g * validated.killsRequired)
+    if not allowed then return nil, warning end
+  end
+  local b = { name = canon, gold = g, by = by, at = time(), state = "personal", importAudience = audience,
     note = ns.Text.ClipBytes(Bounty.Clean(note), Bounty.NOTE_MAX) }
   Bounty.Terms.Copy(b, validated)
   local previous = Bounty.Personal()[canon:lower()]
@@ -305,12 +307,21 @@ function Bounty.Add(name, gold, note, terms)
     b.potID, b.potAt, b.expiresAt = previous.potID, previous.potAt, previous.expiresAt
     b.at = math.max(time(), previous.at + 1)
   end
-  Bounty.KeepSighting(b, Bounty.Personal()[canon:lower()])
+  Bounty.KeepSighting(b, previous)
+  if audience then Bounty.Sightings.Merge(b, terms.intel) end
   if b.note == "" then b.note = nil end
   Bounty.Personal()[canon:lower()] = b
   Bounty.Emit("added", b)
-  Bounty.Emit("potOriginal", b)
+  if not audience then Bounty.Emit("potOriginal", b) end
   return b
+end
+
+function Bounty.Add(name, gold, note, terms) return Personal(name, gold, note, terms) end
+
+function Bounty.ImportPersonal(b, audience, replace)
+  if Bounty.Personal()[Bounty.Key(b.name)] ~= replace then return nil, ns.Locale:Get("shared.import.your_personal_bounty_changed_review_the_import.0c7897") end
+  if replace and replace.potID and Bounty.Pot.Live(replace) then return nil, ns.Locale:Get("shared.state.you_already_have_a_live_bounty_on.8687d6") end
+  return Personal(b.name, b.gold, b.note, b, audience)
 end
 
 local function Publish(b, state, approver)

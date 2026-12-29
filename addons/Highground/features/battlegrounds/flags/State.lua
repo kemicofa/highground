@@ -108,15 +108,20 @@ function Flags.OlderDrop(team, who)
   return who ~= short and not (ns.GAME == "forever" and Core.FirstName(short) == who)
 end
 
+-- A scoreboard change can reveal a capture even if chat was missed.
+function Flags.BackAtBase()
+  Retire()
+  wipe(Flags.carriers)
+  wipe(Flags.lastCarrier)
+end
+
 function Flags.OnChat(event, msg)
   if type(msg) ~= "string" or not Timers.plain(msg) then return end
   if ns.LocalizedChat then msg = ns.LocalizedChat(msg) end
   msg = Flags.Strip(msg)
   if msg:find("placed at their bases") or event == "CHAT_MSG_BG_SYSTEM_NEUTRAL" and msg:find("%f[%a]wins%f[%A]")
     or msg:find("captured the [Ff]lag") or msg:find("captured the %a+ [Ff]lag") or msg:find("flag has been reset") then
-    Retire()
-    wipe(Flags.carriers)
-    wipe(Flags.lastCarrier)
+    Flags.BackAtBase()
     return
   end
   local flag = msg:match("The (%a+) [Ff]lag")

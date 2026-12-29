@@ -831,6 +831,7 @@ assert((ns.Locale or HighgroundLocale):Register("koKR", {
   ["highground.coachsamples.find_the_enemy_flag_carrier.a2d424"] = "적의 깃발 운반자 찾기",
   ["highground.coachsamples.enable_flag_carrier_panel_in_game.91a521"] = "게임에서 플래그 캐리어 패널 활성화",
   ["highground.coachsamples.the_crest_on_each_carrier_s_class.0bc6ea"] = "Vexa의 문장은 적 팀을 나타냅니다. 해당 줄에 마우스를 올리세요. 경기 중 왼쪽 클릭으로 기수를 대상으로, 오른쪽 클릭으로 주시 대상으로 지정합니다. 전투 중에는 게임이 기수를 식별해야 합니다.",
+  ["highground.coachsamples.flag_return"] = "깃발을 쟁취한 뒤 깃발이 다시 나타날 때까지 남은 시간입니다. Highground가 대기 시간을 알고 있다면 알림을 놓쳐도 점수가 오를 때 타이머가 시작될 수 있습니다.",
   ["highground.coachsamples.meet_your_opponents.da736c"] = "상대를 만나보세요",
   ["highground.coachsamples.enable_arena_panel_in_game.25e1b6"] = "게임에서 투기장 패널 활성화",
   ["highground.coachsamples.these_sample_arena_opponents_show_the_panel.a3348a"] = "이 예시 투기장 상대는 경기에서 사용되는 패널을 보여줍니다. 슬롯 라벨은 각 상대를 식별합니다.",

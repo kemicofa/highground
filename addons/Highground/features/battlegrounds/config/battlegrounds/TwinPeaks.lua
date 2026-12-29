@@ -3,9 +3,9 @@ local T = ns.BattlegroundText
 ns.RegisterBattleground({
   id = "twin_peaks", gameName = "Twin Peaks", kind = "ctf", size = 10,
   games = {
-    retail = { ui = { 206 }, inst = { 726 } },
+    retail = { ui = { 206 }, inst = { 726 }, rules = { flags = { scoreWidgets = { 2 } } } },
     cata = { ui = { 206 }, inst = { 726 }, rules = {
-      flags = { firstStackSeconds = 180, stackInterval = 60, maxStacks = 10 },
+      flags = { firstStackSeconds = 180, stackInterval = 60, maxStacks = 10, scoreWidgets = { 5434, 5412 } },
       graveyards = {
         -- Actual match graveyards; 1726/1727 are the prematch flag-room spawns.
         -- Fallbacks come from Cata 4.3.0 WorldSafeLocs.dbc, projected using

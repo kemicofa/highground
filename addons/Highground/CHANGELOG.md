@@ -2,6 +2,42 @@
 
 Release versions match both addon TOC files. The latest version is listed first.
 
+## [3.8.0] - 2026-12-29
+
+- **Alpha install** — Allow alpha files on CurseForge or Wago. Close WoW, install every folder from the ZIP and restart the game. This update adds files.
+
+### Macros
+
+- Open **Macros → Create** with `/hg macros build`. Add spells and items in any order. Set a target and conditions for each line. Pin a spell rank where supported. Duplicate, move or remove any action. You can undo the last removal.
+- Edit **Sequence** and **Random** one spell at a time. The builder keeps your draft if it exceeds 255 bytes. Normal cooldowns still apply.
+- Compare the current and imported macro text before saving. Retry unfinished imports without overwriting successful ones. On WoW Forever, rank updates leave quoted chat and scripts alone.
+
+### Bounties and Nearby
+
+- Start from a player menu or pick a recent enemy. Choose **Save privately · 0g** for a free alert, or enter whole gold, check the cost per kill and review who can see your offer.
+- When the same enemy has several offers, choose which one to export as a link, full post or code. Sharing a guild offer keeps your private reward and note separate.
+- Large boards can reach more members. A kill with an uncertain target or attacker won’t automatically claim a reward.
+- **Nearby** picks up enemies as their names and hostility become available, including after a zone change. The list shows your own encounters. Shared sightings stay on the map.
+- Alt+right-click a zone map to place a mark. Practice marks stay local and disappear when you stop the preview.
+
+### Battlegrounds and Arena
+
+- **WoW Forever** — Out of combat, Ctrl-click a resurrection countdown, capture timer or win forecast to report to your group. It prefers instance chat (`/i`) and can use raid or party if the game reports no instance group in a battleground. Shift-click uses your chosen call channel.
+- Hover to check the destination. `/hg timers` shows the last channel prepared on WoW Forever. Ask a teammate to confirm receipt.
+- Capture timers follow observed assaults. Defended bases, returned flags and interrupted captures stop offering stale reports. Flag respawns can recover from score changes when a chat announcement is missed.
+- Teammate markers and match history keep players with similar names separate. Arena clears old trinket and crowd control timers when a new round starts.
+
+### Reputation and settings
+
+- **Reputation → Overview** shows how many records have arrived during an update. `/hg reputation sync selected` checks the selected group. `/hg reputation sync` checks all participating groups. Current decisions stay in effect until the update is verified.
+- Interrupted profile transfers retain received data for a retry. The guide and previews restore your previous windows when you leave.
+- Try **Help and commands** for the controls behind each command. `/hg config blizzard` opens Highground in the game settings when available.
+
+### What to test in this alpha
+
+- On WoW Forever, try a timer report with a teammate outside combat. In a match, check left-click targeting and right-click focus in combat, then try another match without reloading.
+- Please report missing characters or clipped labels with your client, language and text size.
+
 ## [3.7.0] - 2026-12-28
 
 - **WoW Forever beta.1** — Choose **Instance** with `/hg call i` or **Yell** with `/hg call y`. **Choose call channel** shows your saved choice when you reopen it. New Forever setups start on Instance. Existing players keep their saved channel.

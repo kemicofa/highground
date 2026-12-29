@@ -77,7 +77,7 @@ Shared bounty identity, contributions and claims stay in `HighgroundBountyData`;
 | Variable | File | Contents |
 | --- | --- | --- |
 | `HighgroundDB` | `WTF/Account/<account>/SavedVariables/Highground.lua` | Account settings, profiles, personal/guild/community bounties and histories |
-| `HighgroundCharDB` | `WTF/Account/<account>/<realm>/<character>/SavedVariables/Highground.lua` | This character's panel positions, automatic profiles and Discord invitation dismissal |
+| `HighgroundCharDB` | `WTF/Account/<account>/<realm>/<character>/SavedVariables/Highground.lua` | This character's panel positions, battleground size choices, last profile key and Discord invitation dismissal |
 | `HighgroundBountyNetworkDB` | `WTF/Account/<account>/SavedVariables/HighgroundBountyData.lua` | Shared bounty identity, contributions and claims |
 | `HighgroundReputationNetworkDB` | `WTF/Account/<account>/SavedVariables/HighgroundReputationData.lua` | Organization opt-ins, player reports and moderation history |
 | `HighgroundMatchArchiveDB` | `WTF/Account/<account>/SavedVariables/HighgroundMatchData.lua` | Match history timelines, read only when needed ([saved data](saved-data.md#match-history-archive)) |

@@ -24,15 +24,23 @@ local function Normalized(snap)
   return copy
 end
 
+-- A confirmation belongs to the record the player saw. Import indices
+-- can shift while waiting for a second click.
+local function Record(source)
+  if type(source) ~= "table" then return end
+  local record
+  if type(source.character) == "string" and not source.import then
+    record = CS.Entry(source.character)
+  elseif not source.character and type(source.import) == "number" and source.import > 0 and source.import % 1 == 0 then
+    record = Imports()[source.import]
+  end
+  if type(record) == "table" and (not source.record or record == source.record) then return record end
+end
+
 -- What a profile holds for addon: a snapshot, or for Battlegrounds one per size.
 local function Data(source, addon)
-  if source.character then
-    local entry = CS.Entry(source.character)
-    local part = entry and entry.addons[addon]
-    return type(part) == "table" and part or nil
-  end
-  local item = Imports()[source.import]
-  if type(item) ~= "table" then return end
+  local item = Record(source)
+  if not item then return end
   if type(item.addons) == "table" then
     local part = item.addons[addon]
     return type(part) == "table" and part or nil
@@ -47,24 +55,65 @@ local function Data(source, addon)
 end
 CS.ProfileData = Data
 
--- Profiles offering addon, this character first: { source, name, class, kind, received }.
-function CS.Profiles(addon)
-  local own, list = CS.Key(), {}
-  for key, entry in pairs(type(Core.db.characters) == "table" and Core.db.characters or {}) do
-    if key ~= own and type(entry) == "table" and type(entry.name) == "string" and Data({ character = key }, addon) then
-      list[#list + 1] = { source = { character = key }, record = entry, name = entry.name, class = entry.class, kind = "character" }
+-- Do not expand an old snapshot into four size copies just to list it.
+-- Without a filter (delete by name), look across all addons in one pass.
+local function Offers(record, addon)
+  if type(record) ~= "table" or type(record.name) ~= "string" or not record.name:find("%S") then return end
+  if type(record.addons) == "table" then
+    if addon then return type(record.addons[addon]) == "table" and addon end
+  elseif type(record.snap) ~= "table" or not P.Prepare(record.snap) then return
+  elseif addon then return addon end
+  local first
+  for _, key in ipairs(Parts.ADDONS) do
+    if type(record.addons) ~= "table" or type(record.addons[key]) == "table" then
+      if key == "shared" or ns.Modules.Active(key) then return key end
+      first = first or key
     end
   end
-  for i, item in ipairs(Imports()) do
-    if type(item) == "table" and type(item.name) == "string" and Data({ import = i }, addon) then
-      list[#list + 1] = { source = { import = i }, record = item, name = item.name, kind = "import", received = item.received }
+  return first
+end
+
+local function Qualified(entry)
+  local full = entry.identity
+  if type(entry.name) == "string" and type(full) == "string" and full:match("^([^-]+)%-.+$") == entry.name then return Core.DisplayName(full, true) end
+end
+
+-- Keep ordinary names short. Only namesakes need realm labels.
+function CS.Profiles(addon)
+  local own, list, seen = CS.Key(), {}, {}
+  local function add(item)
+    item.source.record = item.record
+    local name = item.name:lower()
+    seen[name] = (seen[name] or 0) + 1
+    list[#list + 1] = item
+  end
+  if own then
+    for key, entry in pairs(type(Core.db.characters) == "table" and Core.db.characters or {}) do
+      local offered = type(key) == "string" and key ~= "" and key ~= own and CS.Entry(key) and Offers(entry, addon)
+      if offered then
+        add({ source = { character = key }, record = entry, name = entry.name, full = Qualified(entry),
+          class = type(entry.class) == "string" and entry.class or nil, kind = "character", addon = offered })
+      end
     end
+    for i, item in ipairs(Imports()) do
+      local offered = Offers(item, addon)
+      if offered then
+        add({ source = { import = i }, record = item, name = item.name, kind = "import", received = item.received, addon = offered })
+      end
+    end
+  end
+  local name = CS.Name()
+  seen[name:lower()] = (seen[name:lower()] or 0) + 1
+  for _, item in ipairs(list) do
+    item.label = seen[item.name:lower()] > 1 and item.full or item.name
   end
   table.sort(list, function(a, b)
     if a.kind ~= b.kind then return a.kind == "character" end
-    return a.name < b.name
+    if a.label ~= b.label then return a.label < b.label end
+    if a.kind == "character" then return a.source.character < b.source.character end
+    return a.source.import < b.source.import
   end)
-  table.insert(list, 1, { source = { character = own }, name = CS.Name(), class = Core.me.class, kind = "self" })
+  table.insert(list, 1, { source = { character = own }, name = name, label = name, class = Core.me.class, kind = "self" })
   return list
 end
 
@@ -91,6 +140,7 @@ end
 function CS.Copy(source, addon)
   if not Valid(addon) then return Fail("profiles.list.unknown_addon") end
   if InCombatLockdown() then return Fail("profiles.list.after_combat") end
+  if not CS.loaded or type(source) ~= "table" then return Fail("profiles.list.missing") end
   if source.character == CS.Key() then return Fail("profiles.list.same") end
   local data = Data(source, addon)
   if type(data) ~= "table" then return Fail("profiles.list.missing") end
@@ -117,10 +167,8 @@ function CS.Copy(source, addon)
 end
 
 function CS.Delete(source)
-  if source.character then
-    if source.character == CS.Key() or not CS.Entry(source.character) then return false end
-    Core.db.characters[source.character] = nil
-  elseif not Imports()[source.import] then return false
+  if not CS.loaded or not Record(source) or source.character == CS.Key() then return false end
+  if source.character then Core.db.characters[source.character] = nil
   else table.remove(Imports(), source.import) end
   CS.Changed()
   return true
@@ -131,7 +179,7 @@ end
 -- x=<base64 of Codec.Pack(data)>". Older "WB1" profile codes still import.
 ---------------------------------------------------------------------------
 function CS.Export(addon)
-  if not Valid(addon) then return nil end
+  if not CS.loaded or not Valid(addon) then return nil end
   CS.Save()
   local data = CS.Entry(nil, true).addons[addon]
   if not ValidData(addon, data) then return nil end
@@ -143,11 +191,16 @@ function CS.Export(addon)
 end
 
 function CS.Parse(text)
-  text = (text or ""):gsub("%s+", "")
+  if type(text) ~= "string" or ns.Util.secret(text) then return nil, L:Get("profiles.list.invalid") end
+  text = text:gsub("%s+", "")
   local plain = Codec.Decode64(text) or ""
   if plain:match("^WB2;") then
     local fields = {}
-    for key, value in plain:gmatch("(%a)=([^;]*)") do fields[key] = value end
+    for token in plain:sub(5):gmatch("[^;]+") do
+      local key, value = token:match("^([nfax])=(.*)$")
+      if not key or fields[key] then return nil, L:Get("profiles.list.invalid") end
+      fields[key] = value
+    end
     local raw = fields.x and Codec.Decode64(fields.x)
     local data = raw and Codec.Unpack(raw)
     local addon, flavor = fields.a, fields.f
@@ -163,13 +216,18 @@ function CS.Parse(text)
 end
 
 local function Unique(name)
-  local taken = {}
-  for _, item in ipairs(Imports()) do
-    if type(item) == "table" and type(item.name) == "string" then taken[item.name] = true end
+  local taken, own = {}, CS.Key()
+  local function reserve(value)
+    if type(value) == "string" then taken[value:lower()] = true end
   end
-  if not taken[name] then return name end
+  for key, entry in pairs(type(Core.db.characters) == "table" and Core.db.characters or {}) do
+    if key ~= own and type(entry) == "table" then reserve(entry.name); reserve(Qualified(entry)) end
+  end
+  for _, item in ipairs(Imports()) do if type(item) == "table" then reserve(item.name) end end
+  local lower = name:lower()
+  if not taken[lower] then return name end
   local n = 2
-  while taken[name .. " (" .. n .. ")"] do n = n + 1 end
+  while taken[lower .. " (" .. n .. ")"] do n = n + 1 end
   return name .. " (" .. n .. ")"
 end
 

@@ -122,9 +122,17 @@ function Options.ScopeBar(page)
   return bar
 end
 
+local copy
+local function SameSource()
+  return CS().Key() == copy.character and CS().Editing() == copy.from
+end
+
 -- Hidden bars refresh too: a page shown again with its window may not get
 -- its own OnShow.
 function Options.RefreshScopeBars()
+  if copy and copy:IsShown() then
+    if SameSource() then copy:Refresh() else copy:Hide() end
+  end
   for _, item in ipairs(bars) do
     item.bar:Refresh()
     if item.bar:IsVisible() then item.page.LayoutHeader() end
@@ -134,7 +142,6 @@ ns.Util.Events({ PLAYER_REGEN_DISABLED = Options.RefreshScopeBars, PLAYER_REGEN_
   "size bars", "battlegrounds")
 
 -- Copy to other sizes: tick the sizes the edited one should overwrite.
-local copy
 function Options.OpenScopeCopy()
   local cs = CS()
   if not copy then
@@ -149,6 +156,7 @@ function Options.OpenScopeCopy()
     copy.warning = Kit.Paragraph(c, "body", "warning")
     copy.warning:SetPoint("TOPLEFT", 0, -S("sm") - #TABS * (Theme.Size("toggle") + S("md")) - S("sm")); copy.warning:SetPoint("RIGHT")
     copy.apply = Kit.Button(c, L:Get("sizes.copy.apply"), 140, 32, { tone = "accent", onClick = function()
+      if not copy:IsShown() or not SameSource() or InCombatLockdown() then return end
       local targets = {}
       for _, box in ipairs(copy.boxes) do if box:IsShown() and box:GetChecked() then targets[box.scope] = true end end
       local count = CS().CopyScope(targets)
@@ -174,7 +182,7 @@ function Options.OpenScopeCopy()
     end
     Kit.OnLocale(copy, function(self) if self:IsShown() then self:Refresh() end end)
   end
-  copy.from = cs.Editing()
+  copy.from, copy.character = cs.Editing(), cs.Key()
   local row = 0
   for _, box in ipairs(copy.boxes) do
     box:SetChecked(false, true)

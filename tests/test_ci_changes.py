@@ -6,7 +6,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-ROOT = Path(__file__).resolve().parents[1]
+from support import ROOT, init_git
+
 spec = importlib.util.spec_from_file_location('ci_changes', ROOT / 'scripts/ci_changes.py')
 changes = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(changes)
@@ -48,7 +49,7 @@ class ChangesTests(unittest.TestCase):
                 git('add', '-A')
                 git('-c', 'user.name=Test', '-c', 'user.email=test@example.test', 'commit', '-qm', 'fixture')
                 return git('rev-parse', 'HEAD')
-            git('init', '-q')
+            init_git(self, root)
             (root / 'code.lua').write_text('return true\n')
             guide = root / 'addons/Example/docs/guide.md'
             guide.parent.mkdir(parents=True)
@@ -63,21 +64,20 @@ class ChangesTests(unittest.TestCase):
                 (root / 'code.lua').rename(root / 'AGENTS.md')
                 renamed = commit()
                 self.assertTrue(changes.requires_tests(base, renamed))
-                git('reset', '--hard', docs)
-                (root / 'strange\n name.lua').write_text('return false\n')
-                code = commit()
+                unusual = root / 'strange\n name.lua'
+                unusual.write_text('return false\n')
+                commit()
                 (root / 'README.md').write_text('Later documentation edit\n')
                 latest = commit()
-                self.assertTrue(changes.requires_tests(base, latest))
-                git('reset', '--hard', docs)
-                (root / 'code.lua').unlink()
-                self.assertTrue(changes.requires_tests(base, commit()))
-                git('reset', '--hard', docs)
+                self.assertTrue(changes.requires_tests(renamed, latest))
+                unusual.unlink()
+                deleted = commit()
+                self.assertTrue(changes.requires_tests(latest, deleted))
                 guide.write_text('Edited guide\n')
                 edited = commit()
-                self.assertFalse(changes.requires_tests(base, edited))
+                self.assertFalse(changes.requires_tests(deleted, edited))
                 guide.unlink()
-                self.assertTrue(changes.requires_tests(base, commit()))
+                self.assertTrue(changes.requires_tests(edited, commit()))
 
     def test_git_errors_fail_instead_of_skipping(self):
         with patch.object(changes.subprocess, 'check_output', side_effect=subprocess.CalledProcessError(1, 'git')):

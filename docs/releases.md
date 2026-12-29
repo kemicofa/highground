@@ -4,7 +4,7 @@
 
 Highground is the only supported distribution. It has one version, changelog and release ZIP. The six former standalone addons are deprecated and receive no new releases. Their feature code and retained regression tests now live under Highground.
 
-[scripts/addons.py](../scripts/addons.py) reads TOC metadata. Its default manifest contains only Highground: `X-Deprecated: true` excludes legacy hosts; `X-Internal: true` excludes bundled data addons and module switches. Do not bump legacy versions when changing imported feature code.
+[scripts/addons.py](../scripts/addons.py) reads TOC metadata. Its default manifest contains only Highground. `X-Deprecated: true` excludes legacy hosts. `X-Internal: true` excludes bundled data, language and module addons. Do not bump legacy versions when changing imported feature code.
 
 | Distribution | GitHub release | CurseForge | Wago |
 | --- | --- | --- | --- |
@@ -41,6 +41,10 @@ The ZIP contains the TOCs, their Lua/XML dependencies and `X-Package-Files`. Lin
 Before publication, the ZIP must contain exactly the expected files and source bytes, without duplicate or substituted members. The CurseForge wrapper repeats this check for the matching known project. Recomputing a checksum cannot bypass the archive checks.
 
 `HighgroundBountyData` and `HighgroundReputationData` own shared storage and are required dependencies. The six `HighgroundModule*` folders provide native feature switches and depend on Highground. The ten `HighgroundLocale*` folders (`X-Highground-Locale`) each hold one non-English catalog and load on demand. `HighgroundMatchData` holds match timelines and loads on demand. Any bundled folder with `LoadOnDemand: 1` is optional, like a module: it depends only on Highground and is not one of Highground's dependencies. All are internal and included through `X-Bundled-Addons`; none is published separately. The builder rejects path escapes, nested bundles and invalid dependency relationships. It includes each folder's approved `IconTexture`. Never add CurseForge dependencies on deprecated standalone projects.
+
+Each release field must have a single nonempty value per TOC when present. Keep the release channel, publication flags and project IDs identical across Highground's client TOCs. Use `true` or `false` for `X-Internal`, `X-Deprecated` and `X-GitHub-Latest`. Omit `X-Release-Type` for the default stable channel. The release check prints the full version, including any alpha or beta suffix.
+
+Each TOC needs one `Interface` line with comma-separated build numbers, such as `120100, 120105, 16001`. List each bundled addon once. Both required data folders must cover every supported client. Optional modules can target fewer clients and must load at startup when enabled.
 
 The build fails when Highground's TOC versions differ, its first changelog section does not match or lacks bullet notes, or its `docs/curseforge.md` version marker is stale. The CurseForge summary must contain 1–200 characters.
 

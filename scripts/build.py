@@ -22,13 +22,14 @@ SUMMARY_MAX = 200  # CurseForge truncates the project summary past about this le
 
 def release_info(addon):
     """Check the addon is releasable; returns (version, release notes)."""
-    version = addon.version
+    metadata = addons.release_metadata(addon)
+    version = metadata["version"]
     changelog = (addon.path / "CHANGELOG.md").read_text(encoding="utf-8")
     headings = list(re.finditer(r"^## \[([^\]]+)\].*$", changelog, re.M))
     if not headings or headings[0][1] != version:
         raise ValueError(f"The first {addon.name}/CHANGELOG.md release must be [{version}]")
     # A CurseForge project's description must be refreshed for every release.
-    if addon.project:
+    if metadata["curseforge"]:
         description = addon.path / "docs" / "curseforge.md"
         text = description.read_text(encoding="utf-8") if description.exists() else ""
         marker = re.search(rf"<!-- {re.escape(addon.name)} ({addons.VERSION}) -->", text)
@@ -63,7 +64,7 @@ def package_files(addon):
             return
         files.add(relative)
         if path.suffix == ".toc":
-            for line in path.read_text().splitlines():
+            for line in path.read_text(encoding="utf-8-sig").splitlines():
                 line = line.strip()
                 if line and not line.startswith("#"):
                     add(relative.parent / line.replace("\\", "/"))
@@ -120,16 +121,23 @@ def build(addon, output):
 def package_sources(addon):
     """Archive paths mapped to source files, including explicit internal dependencies."""
     packages = [addon]
-    dependencies = (addons.field(addon.path, "Dependencies") or "").replace(",", " ").split()
-    for name in (addons.field(addon.path, "X-Bundled-Addons") or "").split():
+    versions = set(addon.game_versions)
+    dependencies = set((addons.field(addon.path, "Dependencies") or "").replace(",", " ").split())
+    bundled = (addons.field(addon.path, "X-Bundled-Addons") or "").split()
+    if len(set(bundled)) != len(bundled):
+        raise ValueError(f"{addon.name}: duplicate X-Bundled-Addons entry")
+    for name in bundled:
         if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", name):
             raise ValueError(f"Invalid bundled addon dependency: {name}")
         path = addon.path.parent / name
-        if not path.is_dir() or not addons.tocs(path) or addons.field(path, "X-Internal") != "true":
+        if not path.is_dir() or not addons.tocs(path) or not addons.flag(path, "X-Internal"):
             raise ValueError(f"Missing internal bundled addon: {name}")
         module = addons.field(path, "X-Highground-Module")
         # Load-on-demand addons (such as languages) load when Highground asks for them.
-        on_demand = addons.field(path, "LoadOnDemand") == "1"
+        load_mode = addons.field(path, "LoadOnDemand")
+        if load_mode not in (None, "0", "1") or (module and load_mode == "1"):
+            raise ValueError(f"{name}: invalid LoadOnDemand for bundled addon")
+        on_demand = load_mode == "1"
         if addons.field(path, "X-Highground-Locale") and (module or not on_demand):
             raise ValueError(f"Invalid optional bundled language: {name}")
         if module or on_demand:
@@ -139,7 +147,13 @@ def package_sources(addon):
             raise ValueError(f"Invalid bundled addon dependency: {name}")
         if addons.field(path, "X-Bundled-Addons"):
             raise ValueError("Nested bundled addons are not supported")
-        packages.append(addons.Addon(name, path))
+        package = addons.Addon(name, path)
+        missing = versions.difference(package.game_versions)
+        if name in dependencies and missing:
+            raise ValueError(f"{name}: required dependency lacks Interface support for {', '.join(sorted(missing))}")
+        packages.append(package)
+    if addon.name == "Highground" and (missing := dependencies.difference(bundled)):
+        raise ValueError(f"Missing required bundled addons: {', '.join(sorted(missing))}")
     return {f"{package.name}/{relative.as_posix()}": package.path / relative
             for package in packages for relative in package_files(package)}
 

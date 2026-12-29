@@ -6,10 +6,18 @@ local ADDONS = { battlegrounds = "battlegrounds", arena = "arena", nearby = "nea
   macros = "macros", general = "shared" }
 local function Addon(word) return ADDONS[word or ""] end
 
+-- Match the choices on the Profiles page, including a disabled module's
+-- settings link and Forever's lack of Arena.
+local function Require(addon, say)
+  if addon == "shared" then return true end
+  if not ns.Modules.byKey[addon] then say(ns.Locale:Get("profiles.commands.usage")); return false end
+  return ns.Modules.Require(addon)
+end
+
 -- /hg export [ADDON]: this character's settings for an addon as a code.
 function Commands.export(arg, msg, say)
   local addon = arg == "" and "battlegrounds" or Addon(arg)
-  if not addon then return say(ns.Locale:Get("profiles.commands.usage")) end
+  if not Require(addon, say) then return end
   Options.Profiles.ShowExport(addon)
 end
 
@@ -22,11 +30,25 @@ function Commands.import(arg, msg, say)
   say(message)
 end
 
--- A profile offering addon by name, not this character.
-local function Find(addon, name)
+-- Copy is scoped to one addon. Delete removes a whole profile, so
+-- include all addons when checking the name for collisions.
+local function Find(addon, name, say)
+  if not name then say(ns.Locale:Get("profiles.commands.usage")); return end
+  local found, lower = nil, name:lower()
   for _, item in ipairs(ns.CharacterSettings.Profiles(addon)) do
-    if item.kind ~= "self" and item.name:lower() == name:lower() then return item end
+    if item.kind ~= "self" and (item.name:lower() == lower or item.full and item.full:lower() == lower) then
+      if found then
+        local choice = addon or found.addon
+        if not (choice == "shared" or ns.Modules.Active(choice)) then choice = item.addon end
+        Options.ShowProfiles(choice)
+        say(ns.Locale:Get("profiles.list.ambiguous"))
+        return
+      end
+      found = item
+    end
   end
+  if not found then say(ns.Locale:Get("profiles.list.missing")) end
+  return found
 end
 
 -- /hg profile [ADDON] | copy ADDON NAME | delete NAME | share [ADDON]
@@ -35,29 +57,30 @@ function Commands.profile(arg, msg, say)
   local sub, rest = arg:match("^(%S*)%s*(.-)$")
   if sub == "copy" then
     local addon, name = Addon(rest:match("^%S+")), (msg or ""):match("^%S+%s+%S+%s+%S+%s+(.+)$") -- keep the name's case
-    local item = addon and name and Find(addon, name)
-    if not item then return say(ns.Locale:Get(addon and name and "profiles.list.missing" or "profiles.commands.usage")) end
+    if not Require(addon, say) then return end
+    local item = Find(addon, name, say)
+    if not item then return end
     local ok, problem = CS.Copy(item.source, addon)
-    return say(ok and ns.Locale:Format("profiles.list.copied", { name = item.name, addon = Options.Profiles.AddonLabel(addon) }) or problem)
+    return say(ok and ns.Locale:Format("profiles.list.copied", { name = item.label, addon = Options.Profiles.AddonLabel(addon) }) or problem)
   elseif sub == "delete" then
     local name = (msg or ""):match("^%S+%s+%S+%s+(.+)$")
-    for _, addon in ipairs(ns.SettingsParts.ADDONS) do
-      local item = name and Find(addon, name)
-      if item and CS.Delete(item.source) then return say(ns.Locale:Format("profiles.list.deleted", { name = item.name })) end
-    end
-    return say(ns.Locale:Get(name and "profiles.list.missing" or "profiles.commands.usage"))
+    local item = Find(nil, name, say)
+    if not item then return end
+    if not Require(item.addon, say) then return end
+    if CS.Delete(item.source) then return say(ns.Locale:Format("profiles.list.deleted", { name = item.label })) end
+    return say(ns.Locale:Get("profiles.list.missing"))
   elseif sub == "share" then
     local addon = rest == "" and "battlegrounds" or Addon(rest)
-    if not addon then return say(ns.Locale:Get("profiles.commands.usage")) end
+    if not Require(addon, say) then return end
     local _, message = Options.Profiles.Chat.ToChat(addon)
     return say(message)
   end
   if rest ~= "" then return say(ns.Locale:Get("profiles.commands.usage")) end
-  local addon = sub == "" and "battlegrounds" or Addon(sub)
-  if not addon then return say(ns.Locale:Get("profiles.commands.usage")) end
+  local addon = sub == "" and (ns.Modules.Active("battlegrounds") and "battlegrounds" or "shared") or Addon(sub)
+  if not Require(addon, say) then return end
   local names = {}
   for _, item in ipairs(CS.Profiles(addon)) do
-    if item.kind ~= "self" then names[#names + 1] = item.name end
+    if item.kind ~= "self" then names[#names + 1] = item.label end
   end
   say(#names > 0 and ns.Locale:Format("profiles.commands.list", { addon = Options.Profiles.AddonLabel(addon), names = table.concat(names, ", ") })
     or ns.Locale:Format("profiles.commands.none", { addon = Options.Profiles.AddonLabel(addon) }))

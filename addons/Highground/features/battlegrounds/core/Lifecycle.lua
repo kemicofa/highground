@@ -103,8 +103,8 @@ local function ShowPanel(on)
 end
 
 local ticker, scoreTicker
-function Core.SetActive(on)
-  if on == Core.active then
+function Core.SetActive(on, restart)
+  if on == Core.active and not (on and restart) then
     return
   end
   Core.active = on
@@ -114,6 +114,7 @@ function Core.SetActive(on)
     Core.UpdateMe()
     local bg = not Core.testMode and Core.context ~= "world"
     if bg then
+      if Core.MatchOver() then Core.matchEnded = true end
       Core.ObjectiveStart()
     end
     if InCombatLockdown() then
@@ -129,9 +130,10 @@ function Core.SetActive(on)
       scoreTicker.Start()
       Core.RequestScores()
       if Core.RequestSpecTags then Core.RequestSpecTags() end
-    end
+    elseif scoreTicker then scoreTicker.Stop() end
     Core.Tick()
   else
+    Core.ResetMatchCallbacks()
     if ticker then ticker.Stop() end
     if scoreTicker then scoreTicker.Stop() end
     if Core.sniper then
@@ -238,6 +240,7 @@ end
 -- to it. A new match can contain the same name with different observations.
 function Core.ClearRoster()
   local hadTargets = Core.callEntry or Core.boundKey or next(Core.enemies)
+  if Core.specPicker and Core.specPicker:IsShown() then Core.HideSpecPicker() end
   wipe(Core.enemies)
   wipe(Core.order)
   wipe(Core.displayOrder)
@@ -248,13 +251,19 @@ function Core.ClearRoster()
   Core.RefreshBoundTargets()
 end
 
+function Core.ResetMatchCallbacks()
+  if Core.DiscardReports then Core.DiscardReports() end
+  if Core.ResetTargetTick then Core.ResetTargetTick() end
+end
+
 function Core.ClearMatch()
+  Core.matchEnded = nil
+  Core.ResetMatchCallbacks()
   Core.ClearRoster()
   wipe(Core.recentCasts)
   wipe(Core.ownCast)
   wipe(Core.logCaps)
   wipe(Core.allyCaps)
-  if Core.ResetCaptureShare then Core.ResetCaptureShare() end
   if Core.ClearCapProbe then Core.ClearCapProbe() end
   if Core.ReleaseDruidModel then Core.ReleaseDruidModel() end
   Core.allyFaction, Core.currentBG, Core.currentProfile, Core.mapKey = nil, nil, nil, nil
@@ -262,19 +271,19 @@ function Core.ClearMatch()
   ns.flagRespawnAt = nil
 end
 
-function Core.CheckZone()
+function Core.CheckZone(entering)
   if Core.testMode then
     return
   end
   local on = Core.InRatedBG()
   local world = not on and Core.WorldFight and Core.WorldFight()
-  if not on and not world then
-    Core.ClearMatch()
-  elseif Core.context == "world" and not world then
-    Core.ClearRoster()
-  end
-  Core.context = on and "bg" or world and "world" or nil
-  Core.SetActive(on or world or false)
+  -- An open-world fight and two consecutive battlegrounds can all keep
+  -- the engine active. Each new destination needs its own panel and timers.
+  local context = on and "bg" or world and "world" or nil
+  local restart = entering == true or context ~= Core.context
+  if not context or entering == true or Core.context and restart then Core.ClearMatch() end
+  Core.context = context
+  Core.SetActive(context ~= nil, restart)
   -- A world fight edits and shows the Open world size's settings.
   if ns.CharacterSettings then ns.CharacterSettings.Update() end
 end

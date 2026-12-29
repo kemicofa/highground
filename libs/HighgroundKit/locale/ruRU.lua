@@ -1115,7 +1115,7 @@ assert((ns.Locale or HighgroundLocale):Register("ruRU", {
   ["highground.users.detect_and_announce_highground_users.2c9966"] = "Обнаруживать пользователей Highground и объявлять о себе",
   ["highground.users.include_realm_faction_discovery.53025e"] = "Включать обнаружение по миру/фракции",
   ["highground.users.notify_me_when_a_newer_release_is.98c128"] = "Уведомлять меня при обнаружении новой версии",
-  ["highground.users.channel_membership_does_not_confirm_a_responding.ee5706"] = "Участие в канале не подтверждает, что модификация отвечает, и не указывает ее версию. Участники без объявления отмечены отдельно. Если список участников недоступен или неполон, используются недавние объявления. Это выборка, а не перепись сервера. Для обнаружения в группе и гильдии по-прежнему нужны совместимые объявления Highground; отдельные выпуски используют собственное обнаружение.",
+  ["highground.users.channel_membership_does_not_confirm_a_responding.ee5706"] = "Участники без сообщений учитываются отдельно. Если полного списка канала нет, используются недавние сообщения. Для уведомления об обновлении достаточно сообщения из группы или гильдии. В канале игрового мира два персонажа должны сообщить об одной и той же версии в течение 15 минут. Проверьте менеджер аддонов.",
   ["highground.users.count_characters_detected.5eea47.one"] = "Обнаружен {count} персонаж",
   ["highground.users.count_characters_detected.5eea47.other"] = "Обнаружено {count} персонажа",
   ["highground.users.count_characters_detected.5eea47.few"] = "Обнаружено {count} персонажа",

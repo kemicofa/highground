@@ -1109,7 +1109,7 @@ assert((ns.Locale or HighgroundLocale):Register("koKR", {
   ["highground.users.detect_and_announce_highground_users.2c9966"] = "Highground명의 사용자를 감지하고 발표",
   ["highground.users.include_realm_faction_discovery.53025e"] = "레이얼/진영 발견 포함",
   ["highground.users.notify_me_when_a_newer_release_is.98c128"] = "새 릴리스가 발견되면 알려주기",
-  ["highground.users.channel_membership_does_not_confirm_a_responding.ee5706"] = "채널 멤버십은 응답하는 애드온 또는 그 버전을 확인하지 않습니다. 공지가 없는 회원은 별도로 표시됩니다. 사용할 수 없거나 불완전한 회원 목록은 최근 발표로 되돌아갑니다. 이것은 서버 인구 조사가 아닌 예시입니다. 그룹 및 길드 감지는 여전히 호환 가능한 Highground 발표가 필요합니다. 독립 실행형 릴리스는 자체 발견을 사용합니다.",
+  ["highground.users.channel_membership_does_not_confirm_a_responding.ee5706"] = "알림을 보내지 않은 회원은 따로 집계됩니다. 전체 채널 명단이 없으면 최근 알림으로 집계합니다. 파티, 공격대 또는 길드에서 새 버전을 한 번 알리면 업데이트 안내가 표시됩니다. 서버 채널에서는 15분 이내에 두 캐릭터가 같은 버전을 알려야 합니다. 애드온 관리자에서 확인하세요.",
   ["highground.users.count_characters_detected.5eea47.one"] = "캐릭터 {count}명 감지됨",
   ["highground.users.count_characters_detected.5eea47.other"] = "캐릭터 {count}명 감지됨",
   ["highground.users.your_realmset.9ad79b"] = "당신의 서버 그룹",

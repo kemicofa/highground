@@ -1109,7 +1109,7 @@ assert((ns.Locale or HighgroundLocale):Register("zhCN", {
   ["highground.users.detect_and_announce_highground_users.2c9966"] = "检测并公布 Highground 个用户",
   ["highground.users.include_realm_faction_discovery.53025e"] = "包括服务器/派系发现",
   ["highground.users.notify_me_when_a_newer_release_is.98c128"] = "当检测到更新版本时通知我",
-  ["highground.users.channel_membership_does_not_confirm_a_responding.ee5706"] = "频道成员资格不会确认响应的插件或其版本。没有公告的成员单独标记。无法获取或不完整的成员名单将返回最近的公告。这是一个示例，而不是服务器普查。群组和公会检测仍然需要兼容的 Highground 公告；独立版本使用自己的发现。",
+  ["highground.users.channel_membership_does_not_confirm_a_responding.ee5706"] = "未发送通报的成员会单独统计。没有完整的频道成员列表时，按近期通报统计。队伍、团队或公会中有一人通报新版本即可触发更新提示。在服务器频道中，需要两名角色在15分钟内通报同一版本。请在插件管理器中确认。",
   ["highground.users.count_characters_detected.5eea47.one"] = "检测到 {count} 个角色",
   ["highground.users.count_characters_detected.5eea47.other"] = "检测到 {count} 个角色",
   ["highground.users.your_realmset.9ad79b"] = "你的服务器组",

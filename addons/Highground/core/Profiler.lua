@@ -30,7 +30,7 @@ function P.Clean(text)
   if text == nil then return "?" end
   text = tostring(text):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", ""):gsub("|A.-|a", "")
     :gsub("|H.-|h(.-)|h", "%1"):gsub("[\r\n]+", " ")
-  return (text:sub(1, P.MAX_TEXT))
+  return ns.Text.ClipBytes(text, P.MAX_TEXT)
 end
 
 function P.Session() return session end
@@ -59,35 +59,6 @@ function P.Num(v, places)
   if type(v) ~= "number" or v ~= v or v == math.huge or v == -math.huge then return "-" end
   if places == 0 then return string.format("%d", math.floor(v + 0.5)) end
   return string.format("%.1f", math.abs(v) < 0.05 and 0 or v)
-end
-
--- Saved sessions can be damaged by an edit or another release: keep the
--- newest well-formed ones and their string rows only.
-function P.Repair(db)
-  if db.bgProfilerOn ~= true then db.bgProfilerOn = nil end
-  local list = db.bgProfiles
-  if type(list) ~= "table" then db.bgProfiles = nil; return end
-  local keep = {}
-  for _, s in ipairs(list) do
-    if type(s) == "table" and type(s.rows) == "table" and type(s.t0) == "number" and #keep < P.KEEP then
-      -- Compacted in place: thousands of rows, read at every login.
-      local rows, n = s.rows, 0
-      for _, row in ipairs(rows) do
-        if type(row) == "string" and n < P.MAX_ROWS then n = n + 1; rows[n] = row end
-      end
-      for key in pairs(rows) do
-        if type(key) ~= "number" or key < 1 or key > n or key % 1 ~= 0 then rows[key] = nil end
-      end
-      for _, key in ipairs({ "counts", "stages", "errors", "map" }) do
-        if type(s[key]) ~= "table" then s[key] = {} end
-      end
-      if type(s.dropped) ~= "number" then s.dropped = 0 end
-      if type(s.stageKeys) ~= "number" then s.stageKeys = 0 end
-      if type(s.started) ~= "number" then s.started = 0 end
-      keep[#keep + 1] = s
-    end
-  end
-  db.bgProfiles = #keep > 0 and keep or nil
 end
 
 ---------------------------------------------------------------------------
@@ -235,8 +206,7 @@ end
 local function Resume()
   local list, inst = Core.db.bgProfiles, select(2, Instance())
   local s = type(list) == "table" and list[1]
-  if not (s and not s.ended and s.map.inst == inst and time() - s.started < P.MAX_AGE) then return false end
-  if GetTime() < s.t0 then s.t0 = GetTime() - (time() - s.started) end -- the computer restarted
+  if not P.PrepareResume(s, inst) then return false end
   session = s
   wipe(death)
   P.Add("resume", "runtime=" .. Runtime())
@@ -249,7 +219,7 @@ local function CloseStale()
   local list = Core.db.bgProfiles
   local s = type(list) == "table" and list[1]
   if s and not s.ended then
-    s.ended, s.stop = time(), "lost"
+    s.ended, s.stop = time(), s.stop or "lost"
     return #s.rows, s.map.name
   end
 end
@@ -333,6 +303,9 @@ function P.Start(say)
   if P.Armed() or session then
     return say(ns.Locale:Get("highground.profiler.the_battleground_profiler_is_already_on_hg.ec2e72"))
   end
+  -- A previous offer should not interrupt a newly armed recording.
+  if pending then pending = nil; regen:UnregisterEvent("PLAYER_REGEN_ENABLED") end
+  if P.win and P.win:IsShown() then P.win:Hide() end
   Core.db.bgProfilerOn = true
   if InBattleground() then
     CloseStale()

@@ -134,6 +134,14 @@ Timer colors follow the factions, as on Blizzard's map: Alliance blue and Horde 
 
 Cata Twin Peaks and Gilneas require the game's explicit destination before marking **YOU** or giving death-timing advice, because their routing cannot be inferred reliably from the nearest location. Without that information, no friendly graveyard is marked **YOU**. A known destination can show **YOU** with `--` while its wave timer is still unknown.
 
+## Win forecast
+
+Highground reads both teams' scores and the finish line from visible text widgets or a double score bar. It checks updates immediately and refreshes the reading after a second. An unreadable score, conflicting limits, a tie for first place or a finished match leaves the panel hidden.
+
+Only owned, uncontested resource bases score. Each timed capture changes that team's income when its countdown ends. The defense estimate gives contested bases back to their previous owners immediately. A neutral base has no defender, so its timed capture still counts in both projections. The target for the trailing team assumes it can hold that many bases now and the other team holds the rest.
+
+Three consecutive score changes at a steady base count provide a rate for that battleground and mode. A score reset, missing reading, gap over a minute or jump over 60 points restarts the observation. Classic Arathi Basin also has starting rates. When a base count has no measured or configured rate, the estimate scales the nearest known one. Future flag turn-ins and other bonuses remain unpredictable.
+
 ## Retail Silvershard Mines
 
 Each faction has one graveyard, in its starting area. IDs 4062 (Alliance) and 4061 (Horde) and their positions come from the client data linked in [SilvershardMines.lua](../features/battlegrounds/config/battlegrounds/SilvershardMines.lua); live positions take precedence by ID. Both graveyards are pinned from the start. Retail gives no coordinates and Silvershard has no named areas, so your healer countdown times your graveyard, and the enemy's comes from spirit-guide casts, a confirmed shared clock, or enemies seen alive again after dying.

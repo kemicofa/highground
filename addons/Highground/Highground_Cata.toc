@@ -254,6 +254,7 @@ features/battlegrounds/timers/Labels.lua
 features/battlegrounds/timers/Advice.lua
 features/battlegrounds/timers/Rows.lua
 libs/ui/Windows.lua
+features/battlegrounds/timers/ScoreWidgets.lua
 features/battlegrounds/timers/Prediction.lua
 features/battlegrounds/timers/Overview.lua
 features/battlegrounds/timers/Mechanics.lua

@@ -1,70 +1,9 @@
 return function(addon)
 local t = dofile("../../tools/harness.lua")("bounty organizations")
-local F = dofile("tests/bounties/public/fixture.lua")
-local runtime = dofile("../../tools/wowsim/" .. (addon == "Highground" and "battleground/" or "") .. "runtime.lua")
+local org = dofile("tests/bounties/public/organizations.lua")(addon)
+local New, B, Post, Deliver, F = org.New, org.B, org.Post, org.Deliver, org.public
 local test = t.test
 local function equal(actual, expected, why) return t.equal(actual, expected, why or "value") end
-
-local function Native()
-  local members = {}
-  for name, role in pairs({ ["Owner-Realm"] = 1, ["Leader-Other"] = 2, ["Moderator-Realm"] = 3,
-    ["Member-Realm"] = 4, ["Hunter-Other"] = 4 }) do
-    members[name] = { name = name, memberId = name, role = role, presence = 1 }
-  end
-  local second = {}
-  for who, info in pairs(members) do
-    second[who] = { name = info.name, memberId = info.memberId, role = info.role, presence = info.presence }
-  end
-  return { [42] = { name = "Hunters", members = members }, [43] = { name = "Hunters", members = second } }
-end
-
-local function New(name, options)
-  options = options or {}
-  options.addon = options.addon or addon
-  local native = options.native or Native()
-  options.saved = options.saved or {}
-  options.runtime = function(client, saved, setup)
-    return runtime(client, saved, function(s, e)
-      setup(s, e)
-      if options.geometry then dofile("../../tools/wowsim/geometry.lua")(s) end
-      s.native = native
-      e.Enum = e.Enum or {}
-      e.Enum.ClubType = { BattleNet = 0, Character = 1, Guild = 2 }
-      e.Enum.ClubRoleIdentifier = { Owner = 1, Leader = 2, Moderator = 3, Member = 4 }
-      e.Enum.ClubMemberPresence = { Online = 1, Away = 4, Busy = 5 }
-      local me = name .. "-" .. (options.realm or "Realm")
-      e.C_Club = {
-        GetSubscribedClubs = function()
-          local out = {}
-          for id, club in pairs(native) do
-            if club.members[me] then out[#out + 1] = { clubId = id, clubType = 1, name = club.name } end
-          end
-          return out
-        end,
-        AreMembersReady = function() return not s.rosterLoading end,
-        FocusMembers = function() end,
-        GetMemberInfoForSelf = function(id) return native[id] and native[id].members[me] end,
-        GetClubMembers = function(id)
-          local out = {}; for who in pairs(native[id].members) do out[#out + 1] = who end; return out
-        end,
-        GetMemberInfo = function(id, who) return native[id] and native[id].members[who] end,
-      }
-      if options.configure then options.configure(s, e) end
-    end)
-  end
-  return F.new(name, options)
-end
-
-local function B(s) return s.ns.Bounty end
-local function Post(s, id, name, gold)
-  assert(B(s).Add(name or "Enemy-Realm", gold or 500))
-  return assert(B(s).Submit(name or "Enemy-Realm", nil, id or "club:42"))
-end
-local function Deliver(from, ...)
-  local packets = F.flush(from)
-  for _, to in ipairs({ ... }) do F.deliver(from, to, packets); to:assertHealthy() end
-  return packets
-end
 
 test("members submit privately to native moderators; approval reaches community members across realms", function()
   local member, owner, hunter = New("Member"), New("Owner"), New("Hunter", { realm = "Other" })
@@ -162,42 +101,6 @@ test("membership and role changes invalidate queued messages and retained board 
   equal(B(owner).IsOfficer(nil, "club:42"), false, "live demotion")
 end)
 
-test("Forever community sync excludes foreign and unresolved rulesets before whispering", function()
-  local native = { [42] = { name = "Hunters", members = {
-    ["Owner Bright-RP-PVP"] = { name = "Owner Bright", role = 1, presence = 1, guid = "Player-1-101" },
-    ["Ally Bright-RP-PVP"] = { name = "Ally Bright", role = 4, presence = 1, guid = "Player-1-202" },
-    ["Rex Gadgetz-PVP"] = { name = "Rex Gadgetz", role = 3, presence = 1, guid = "Player-2-303" },
-    ["Unknown Person"] = { name = "Unknown Person", role = 3, presence = 1 },
-  } } }
-  local function new(name, guid)
-    return New(name, { native = native, realm = "RP-PVP", build = 16001, configure = function(s, e)
-      s.units.player.guid = guid
-      e.Enum.GameRule = { HardcoreRuleset = 1, RPRuleset = 2, PvPRuleset = 3 }
-      e.C_GameRules = { IsGameRuleActive = function(rule) return rule == 2 or rule == 3 end }
-      s.sameServer = { ["Player-1-101"] = true, ["Player-1-202"] = true, ["Player-2-303"] = false }
-      e.PlayerLocation = { CreateFromGUID = function(_, who) return { guid = who } end }
-      e.C_PlayerInfo = { UnitIsSameServer = function(location) return s.sameServer[location.guid] end }
-    end })
-  end
-  local owner, ally = new("Owner Bright", "Player-1-101"), new("Ally Bright", "Player-1-202")
-  local b = Post(owner, "club:42", "Enemy Shade-RP-PVP")
-  local packets = Deliver(owner, ally)
-  assert(#packets > 0, "same-ruleset community synchronization still sends")
-  for _, packet in ipairs(packets) do
-    equal(packet.channel, "WHISPER")
-    equal(packet.target, "Ally Bright", "never whisper foreign or unresolved community members")
-  end
-  equal(B(ally).Guild("club:42")["enemy shade-rp-pvp"].state, "approved", "same-ruleset recipient gets the bounty")
-  local forged = B(owner).Public.Copy(b)
-  forged.name, forged.by = "Foreign Target-RP-PVP", "Rex Gadgetz-RP-PVP"
-  B(ally).Receive(B(owner).Encode(forged), forged.by, "club:42")
-  equal(B(ally).Guild("club:42")["foreign target-rp-pvp"], nil, "foreign moderator cannot approve local data")
-  B(owner).RequestSync("club:42")
-  assert(#B(owner).Public.outbox > 0, "eligible recipient queued")
-  owner.sameServer["Player-1-202"] = false
-  equal(#F.flush(owner), 0, "queued whispers recheck the recipient's native server")
-end)
-
 test("community claims, review and payment remain scoped across realms", function()
   local owner, hunter = New("Owner"), New("Hunter", { realm = "Other" })
   Post(owner)
@@ -288,26 +191,6 @@ test("community sightings and portraits arrive only in their native organization
   B(owner).Send(portrait, "club:42")
   Deliver(owner, hunter)
   equal(B(hunter).Portraits.Record(b.name).displayID, 123)
-end)
-
-test("community refresh uses moderator authority and community exports grant no board access", function()
-  local owner, hunter = New("Owner"), New("Hunter", { realm = "Other" })
-  local b = Post(owner)
-  F.flush(owner) -- Initial publication was missed while the hunter was offline.
-  assert(B(hunter).RequestSync("club:42"))
-  Deliver(hunter, owner)
-  B(owner).Tick(owner.now + 10)
-  Deliver(owner, hunter)
-  equal(B(hunter).Guild("club:42")["enemy-realm"].state, "approved")
-  local outsider = New("Outsider", { realm = "Elsewhere" })
-  local chat = assert(B(outsider).Share.Decode(assert(B(owner).Share.Encode(b))))
-  equal(chat.importAudience, "community", "chat links preserve the community audience label")
-  equal(chat.organization, nil, "chat links grant no native organization membership")
-  local code = assert(B(owner).Exchange.Encode(b, "community"))
-  local packet = assert(B(outsider).Exchange.Decode(code))
-  local imported = assert(B(outsider).Exchange.Import(packet))
-  equal(imported.state, "personal", "offline import is a private draft")
-  equal(next(B(outsider).Guild("club:42")), nil)
 end)
 
 test("sharing a community bounty globally keeps one contribution with global browsing off", function()

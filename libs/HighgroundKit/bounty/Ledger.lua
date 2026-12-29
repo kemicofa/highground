@@ -228,12 +228,12 @@ function L.Retry()
   end
 end
 
-function L.Replay(organization, sent)
+function L.Replay(organization, sent, target)
   sent = sent or {}
   for _, c in ipairs(L.All()) do
     if not c.personal and c.organization == organization and (organization ~= nil or c.guild == B.GuildKey()) and c.state ~= "claimed"
       and L.CanManage(c) and sent[c.id] ~= c.at then
-      if not B.Send(L.Encode(c), c.organization) then return false end
+      if not B.Send(L.Encode(c), c.organization, target) and (not target or B.Public.FreeSlots() == 0) then return false end
       sent[c.id] = c.at
     end
   end

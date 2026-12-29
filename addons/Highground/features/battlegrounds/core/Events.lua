@@ -40,6 +40,7 @@ local function FinishMatch()
   if Core.context == "bg" and not Core.matchEnded then
     Core.matchEnded = true
     Core.ResetMatchCallbacks()
+    ns.PvPEvents.Refresh()
     -- The winning capture respawns no flag.
     ns.flagRespawnAt, Core.flagCapturedAt = nil, nil
   end

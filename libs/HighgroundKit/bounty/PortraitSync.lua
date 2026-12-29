@@ -10,9 +10,9 @@ function R.GuildMessage(name)
   return #text <= 255 and text or nil
 end
 
-function R.SendGuild(name, organization)
+function R.SendGuild(name, organization, target)
   local text = R.GuildMessage(name)
-  if text then return B.Send(text, organization) end
+  if text then return B.Send(text, organization, target) end
   return true
 end
 

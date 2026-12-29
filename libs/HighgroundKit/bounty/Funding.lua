@@ -114,7 +114,7 @@ function P.CheckReward(gold, skip, skipGuild)
   return true, warning, available
 end
 
-function P.CheckFunds(heartbeat)
+function P.CheckFunds(heartbeat, replying)
   if not P.ready then return end
   local balance, list, now = P.Balance(), {}, P.Now()
   if balance then balance = math.max(0, balance - LegacyHold()) end
@@ -129,7 +129,7 @@ function P.CheckFunds(heartbeat)
     if a.claimed ~= b.claimed then return a.claimed end
     return a.offer.createdAt < b.offer.createdAt or a.offer.createdAt == b.offer.createdAt and a.offer.id < b.offer.id
   end)
-  local changed, short, active = false, false, P.Data()
+  local changed, short, active, refreshed = false, false, P.Data(), false
   for _, item in ipairs(list) do
     local p, hold = item.offer, item.hold
     local state = balance == nil and "unknown" or balance >= hold and "available" or "insufficient"
@@ -138,9 +138,12 @@ function P.CheckFunds(heartbeat)
       changed = changed or p.funds ~= state
       short = short or state == "insufficient" and p.funds ~= state
       p.funds, p.checkedAt, p.fundsRevision = state, now, (p.fundsRevision or 0) + 1
-      P.PublishChange(p)
+      -- A refresh must not also republish every stale balance to all
+      -- boards. The independent heartbeat still announces fresh funding.
+      if replying then refreshed = true else P.PublishChange(p) end
     end
   end
+  if refreshed then P.cache = nil; B.Emit("updated") end
   if short then B.Say(ns.Locale:Get("shared.funding.insufficient_funds_for_your_bounty_commitments_shared.4eb121"))
   elseif changed then B.Say(ns.Locale:Get("shared.funding.bounty_funding_status_updated_open_the_board.bbae92")) end
 end

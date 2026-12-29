@@ -135,6 +135,10 @@ do
   s.units.target = ally
   s:command("test")
   equal(s.env.HighgroundPressure1.anchor, s.plates.party1, "targeted group member receives preview")
+  s:event("NAME_PLATE_UNIT_REMOVED", s.env.HighgroundPressure1.plateUnit)
+  equal(s:visible(), 0, "sample stops following a recycled plate immediately")
+  s:pulse(0.25)
+  equal(s:visible(), 1, "sample can still follow a visible ally")
   s:command("off")
   equal(s:visible(), 0, "off command also exits preview")
 end

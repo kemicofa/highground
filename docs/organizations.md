@@ -16,6 +16,7 @@ Personal and realm-wide sharing are feature audiences, not organizations.
 | `Get(id)`, `Guild()` | One organization's current descriptor; the current guild's |
 | `Members(id[, moderatorsOnly])`, `Moderators(id)` | Live members, plus readiness as a second result |
 | `Member(id, who[, memo])`, `MemberByID(id, memberId)`, `IsMember(id, who)`, `Role(id, who)`, `CanModerate(id, who)` | Live membership and role checks. Unknown or unreadable permissions grant no moderator access and leave the role `nil`; features must not treat that as a demotion. A sweep over many guild members may pass one table as `memo` to read each rank's permission once; never keep it after the sweep. |
+| `VisitOnline(id, cursor, visit)` | Visit up to one lap of a community in native order. Pass `nil` to start at the beginning. Return `false` from `visit(name)` to pause after that player. Returns the next cursor and roster readiness. Always check membership and permissions again at delivery. |
 | `RequestRoster(id[, interval])` | Ask WoW for roster data; it arrives asynchronously |
 | `Listen(fn)` | Observe guild and club changes |
 | `Open(id)` | Open Blizzard's Guild & Communities UI from a user action. Creating, inviting, joining, leaving and role changes happen there. |

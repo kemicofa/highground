@@ -82,8 +82,13 @@ Bounty.Listen("publish", function(b)
   end
 end)
 
-function Bounty.RequestSync(organization)
-  return Bounty.Send("1:Q", organization)
+function Bounty.RequestSync(organization, limit)
+  if organization and organization ~= "guild" then return Bounty.Organizations.Request(organization, limit) end
+  if not Bounty.InGuild() then return false end
+  -- The guild transport can hold a queued request through chat lockdown.
+  if not Comms.CanSend() then return false, "paused" end
+  if not Bounty.Send("1:Q") then return false, "busy" end
+  return true
 end
 
 local replies = {}

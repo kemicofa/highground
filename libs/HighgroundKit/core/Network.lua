@@ -75,6 +75,9 @@ end
 
 function Transport:Enabled() return not self.options.enabled or self.options.enabled() end
 
+-- New destinations only. HasRoom(route, key) also admits replacements.
+function Transport:FreeSlots() return MAX_QUEUE - #self.outbox end
+
 -- A cheap admission check before a feature copies/encodes its payload. A
 -- matching key may still coalesce at capacity; Send remains authoritative.
 function Transport:HasRoom(route, key)

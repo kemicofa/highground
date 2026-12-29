@@ -70,10 +70,23 @@ local handlers = {
   CHAT_MSG_BG_SYSTEM_NEUTRAL = NodeChat,
 }
 Util.Events(handlers, "timers events", "battlegrounds")
--- Score widgets and the scoreboard: the win forecast reads them again.
-local function ScoresChanged(_, widget) Timers.ScoresChanged(widget) end
+-- Share the existing widget listener. On flag maps a score also retires
+-- carriers, so keep watching when the timer panel is off.
+local function FlagMatch()
+  return ns.Core.obj and ns.Core.obj.mode == "flag" and not ns.Core.matchEnded
+end
+local function WatchScores()
+  return Live() or FlagMatch() and ns.IsActive()
+end
+local function ScoresChanged(event, widget)
+  if event ~= "UPDATE_BATTLEFIELD_SCORE" and FlagMatch() then
+    ns.Core.ObserveFlagScores(event, widget)
+  else
+    Timers.ScoresChanged(widget)
+  end
+end
 ns.PvPEvents.Listen({ UPDATE_UI_WIDGET = ScoresChanged, UPDATE_ALL_UI_WIDGETS = ScoresChanged,
-  UPDATE_BATTLEFIELD_SCORE = ScoresChanged }, "timers scores", Live, "battlegrounds")
+  UPDATE_BATTLEFIELD_SCORE = ScoresChanged }, "timers scores", WatchScores, "battlegrounds")
 -- Only clients that deliver the combat log to addons (ns.Caps.combatLog).
 if ns.Caps.combatLog then
   ns.PvPEvents.Listen({ COMBAT_LOG_EVENT_UNFILTERED = function() Timers.OnCombatLog() end }, "timers combatlog",

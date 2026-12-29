@@ -11,7 +11,7 @@ local Core = ns.Core
 --     capture, both flags home, or match end resets it.
 --   Temple of Kotmogu: per-orb clock, 30% on pickup, +30% per 15s held.
 --   Eye of the Storm / Deephaul Ravine: carrier only, no stacking debuff.
--- Carrier identity: BG system chat (English client) + arena1-4 tokens, which
+-- Carrier identity: localized BG system chat + arena1-4 tokens, which
 -- Blizzard assigns to objective carriers in battlegrounds.
 ---------------------------------------------------------------------------
 -- Battleground identity. UI map IDs (C_Map.GetBestMapForUnit) are the ones
@@ -54,6 +54,7 @@ end
 -- A and H track the flag each team can carry. A drop is distinct from
 -- a return. A late join starts with both locations unknown.
 Core.obj = { trusted = false }
+local score = {}
 
 function Core.ObjectiveStart()
   Core.DetectMap()
@@ -67,6 +68,10 @@ function Core.ObjectiveStart()
   Core.obj.trusted = type(runtime) == "number" and runtime >= 0 and runtime < 90000
   Core.obj.A = Core.obj.trusted and "home" or nil
   Core.obj.H = Core.obj.A
+  wipe(score)
+  local flags = Core.obj.mode == "flag" and Core.currentBG.rules.flags
+  score.ids = flags and flags.scoreWidgets
+  if score.ids then Core.ObserveFlagScores() end
 end
 
 function Core.FlagStacks()
@@ -128,6 +133,55 @@ local function FlagState(team, state)
     Core.ResetAssault()
   elseif obj.trusted and obj.A == "held" and obj.H == "held" and not obj.assaultStart then
     obj.assaultStart = time()
+  end
+end
+
+-- Either source can arrive first. Only the first observation starts a
+-- countdown and a sample for learning the next capture-to-return gap.
+local function Capture(fromScore, captured)
+  Core.ClearCarriers()
+  Core.ResetAssault()
+  if fromScore and ns.Flags then ns.Flags.BackAtBase() end
+  if score.final or Core.MatchOver() then
+    Core.flagCapturedAt, ns.flagRespawnAt = nil, nil
+    return
+  end
+  local now = GetTime()
+  -- Five seconds is the shortest return the learner accepts. An unknown
+  -- duration still needs to absorb chat and widget events for one capture.
+  if Core.flagCapturedAt and (now - Core.flagCapturedAt < 5 or ns.flagRespawnAt and now < ns.flagRespawnAt) then
+    return
+  end
+  local seconds = ns.Timers and ns.Timers.FlagRespawnTime()
+  Core.flagCapturedAt, ns.flagRespawnAt = now, seconds and (now + seconds) or nil
+  if not fromScore and score.limit then
+    score.awaiting = captured == "Horde" and "A" or captured == "Alliance" and "H" or nil
+  end
+end
+
+-- Joining, recovering from a partial read and correcting the score are
+-- baselines. Only one new point with the same limit witnesses a capture.
+function Core.ObserveFlagScores(event, widget)
+  local ids = score.ids
+  if not ids or not (ns.Timers and ns.Timers.FlagScores) or Core.obj.mode ~= "flag" then return end
+  if event == "UPDATE_UI_WIDGET" then
+    if not (Core.plain(widget) and type(widget) == "table") then return end
+    local id = widget.widgetID
+    if not Core.plain(id) or id ~= ids[1] and id ~= ids[2] then return end
+  end
+  local a, h, limit = ns.Timers.FlagScores(ids)
+  local left, right, max = score.a, score.h, score.limit
+  if a == left and h == right and limit == max then return end
+  score.a, score.h, score.limit = a, h, limit
+  local awaiting = score.awaiting
+  score.awaiting = nil
+  if not limit then return end
+  score.final = a == limit or h == limit
+  if score.final then
+    Capture(true)
+  elseif limit == max then
+    local team = a == left + 1 and h == right and "A" or h == right + 1 and a == left and "H"
+    if team and team ~= awaiting then Capture(true) end
   end
 end
 
@@ -203,17 +257,10 @@ function Core.OnObjectiveChat(event, msg)
   elseif msg:find("returned to its base") then
     if team and team ~= ns.Util.MyTeam() then SetFlagEnemy(nil) end
     FlagState(team, "home")
-  elseif msg:find("captured the %a+ [Ff]lag") then
-    Core.ClearCarriers()
-    if Core.obj.mode == "flag" then
-      Core.ResetAssault()
-      -- Both flags return together, announced as "placed at their bases";
-      -- the winning capture returns none.
-      local now, Timers = GetTime(), ns.Timers
-      local over = Core.MatchOver()
-      local seconds = Timers and not over and Timers.FlagRespawnTime()
-      Core.flagCapturedAt, ns.flagRespawnAt = not over and now or nil, seconds and (now + seconds) or nil
-    end
+  else
+    local captured = msg:match("captured the (%a+) [Ff]lag")
+    if captured and Core.obj.mode == "flag" then Capture(false, captured)
+    elseif captured then Core.ClearCarriers() end
   end
 end
 

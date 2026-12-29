@@ -823,7 +823,7 @@ assert((ns.Locale or HighgroundLocale):Register("esES", {
   ["highground.coachsamples.share_it_with_your_team.e5f7e2"] = "Compártelo con tu equipo",
   ["highground.coachsamples.find_the_enemy_flag_carrier.a2d424"] = "Encuentra al portador de bandera enemigo",
   ["highground.coachsamples.enable_flag_carrier_panel_in_game.91a521"] = "Activar panel de portador de bandera en el juego",
-  ["highground.coachsamples.the_crest_on_each_carrier_s_class.0bc6ea"] = "El emblema sobre el icono de clase de cada portador muestra su bando: Vexa lleva la bandera del rival. En partida, el clic izquierdo selecciona a un portador conocido; el clic derecho lo pone como foco.",
+  ["highground.coachsamples.the_crest_on_each_carrier_s_class.0bc6ea"] = "El emblema de Vexa indica que es rival. Pasa el cursor por su fila. En partida, haz clic izquierdo para seleccionar al portador o derecho para fijarlo como foco. En combate, el juego debe identificarlo.",
   ["highground.coachsamples.meet_your_opponents.da736c"] = "Conoce a tus oponentes",
   ["highground.coachsamples.enable_arena_panel_in_game.25e1b6"] = "Activar panel de Arena en el juego",
   ["highground.coachsamples.these_sample_arena_opponents_show_the_panel.a3348a"] = "Estos rivales de arena de ejemplo muestran el panel que se usa en una partida. Las etiquetas de posición identifican a cada rival.",

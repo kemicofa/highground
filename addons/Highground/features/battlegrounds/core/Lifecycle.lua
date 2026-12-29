@@ -253,7 +253,7 @@ function Core.ClearMatch()
   wipe(Core.logCaps)
   if Core.ReleaseDruidModel then Core.ReleaseDruidModel() end
   Core.allyFaction, Core.currentBG, Core.currentProfile, Core.mapKey = nil, nil, nil, nil
-  Core.obj.mode, Core.obj.assaultStart = nil, nil
+  Core.obj.mode, Core.obj.assaultStart, Core.obj.flagEnemy, Core.playerObjective = nil, nil, nil, nil
   ns.flagRespawnAt = nil
 end
 

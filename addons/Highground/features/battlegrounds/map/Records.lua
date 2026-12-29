@@ -121,6 +121,7 @@ ns.AllyUnits = Intel.AllyUnits
 -- it is loading, resolve each name against what is available right now.
 local keyCache, hasRoster = {}, false
 function ns.MapRosterChanged()
+  if ns.Flags then ns.Flags.RosterChanged() end
   wipe(keyCache)
   hasRoster = ns.enemies and next(ns.enemies) ~= nil
   for key in pairs(Intel.intel) do
@@ -142,7 +143,7 @@ function Intel.EnemyKey(name)
   local found, first
   for key, v in pairs(e) do
     if v.display == name or key:match("^[^-]+") == name then
-      if found then return nil end
+      if found then return nil, true end
       found = key
     elseif ns.GAME == "forever" and ns.Core.FirstName(v.display) == name then
       first = first == nil and key or false
@@ -152,6 +153,11 @@ function Intel.EnemyKey(name)
     if hasRoster then keyCache[name] = found end
     return found
   end
-  if first and not Intel.allyUnit[name] then return first end
+  if first == false then return nil, true end
+  if first then
+    local member, ambiguous = ns.UnitTokens.Member(name)
+    if not member and not ambiguous then return first end
+    return nil, true
+  end
 end
 ns.EnemyKeyByName = Intel.EnemyKey

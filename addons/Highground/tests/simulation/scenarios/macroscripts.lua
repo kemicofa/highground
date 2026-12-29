@@ -18,8 +18,9 @@ test("script presets: exact bodies per game, hidden when switched off", function
     ["Turn In Quest"] = "/run if QuestFrameRewardPanel:IsShown() then local n=GetNumQuestChoices() "
       .. "if n<2 then GetQuestReward(n) end else CompleteQuest() end",
     ["Leave Battle"] = "/run LeaveBattlefield()",
-    ["Quiet Trinket 1"] = "#showtooltip 13\n/run local v=HGSFX or GetCVar(\"Sound_EnableSFX\") HGSFX=v SetCVar(\"Sound_EnableSFX\",0) "
-      .. "C_Timer.After(0,function() UIErrorsFrame:Clear() SetCVar(\"Sound_EnableSFX\",v) HGSFX=nil end)\n/use 13",
+    ["Quiet Trinket 1"] = "#showtooltip 13\n/run local t,k,v=C_Timer,\"Sound_EnableSFX\" local a,b=pcall(t and t.After,0,"
+      .. "function()if v then SetCVar(k,1)end v=0 pcall(function()UIErrorsFrame:Clear()end)end)"
+      .. "if a and b~=false and not v and GetCVar(k)==\"1\"then v=1 SetCVar(k,0)end\n/use 13",
   }
   local guild = "/run if CanMerchantRepair() and CanGuildBankRepair() then RepairAllItems(1) end"
   local mount = "/run C_MountJournal.SummonByID(0)"
@@ -71,6 +72,7 @@ test("quiet trinket: presses before the restore keep the player's sound setting"
   local function run(start)
     local cvars, timers, cleared = { Sound_EnableSFX = start }, {}, 0
     local env = {
+      pcall = pcall,
       GetCVar = function(k) return cvars[k] end,
       SetCVar = function(k, v) cvars[k] = tostring(v) end,
       C_Timer = { After = function(_, f) timers[#timers + 1] = f end },
@@ -90,6 +92,48 @@ test("quiet trinket: presses before the restore keep the player's sound setting"
     assert(cleared > 0, "error text cleared")
   end
   run("1"); run("0")
+end)
+
+test("quiet trinket leaves effects alone when the client refuses the restore", function()
+  local M = new("retail").ns.Macros
+  local body
+  for _, e in ipairs(M.catalog) do if e.name == "Quiet Trinket 1" then body = M.Build(e) end end
+  local press = assert(loadstring(body:match("\n/run ([^\n]+)")))
+  local sound = "1"
+  local env = {
+    GetCVar = function() return sound end,
+    SetCVar = function(_, v) sound = tostring(v) end,
+    UIErrorsFrame = { Clear = function() end },
+    pcall = pcall,
+  }
+  setfenv(press, env)
+  for _, mode in ipairs({ "declined", "error", "inline", "missing", "no timers" }) do
+    local stale
+    env.C_Timer = { After = function(_, callback)
+      stale = callback
+      if mode == "error" then error("timer denied") end
+      if mode == "inline" then callback(); return end
+      return false
+    end }
+    if mode == "missing" then env.C_Timer.After = nil end
+    if mode == "no timers" then env.C_Timer = nil end
+    press()
+    equal(sound, "1", mode .. " timer cannot leave sound off")
+    equal(env.HGSFX, nil, "no pending restore")
+    sound = "0"
+    if stale and mode ~= "inline" then stale() end
+    equal(sound, "0", mode .. " callback never muted and cannot restore")
+    sound = "1"
+  end
+  local ready
+  env.C_Timer = { After = function(_, callback) ready = callback end }
+  env.UIErrorsFrame.Clear = function() error("unavailable") end
+  press()
+  equal(sound, "0", "valid timer")
+  ready()
+  equal(sound, "1", "error text failure cannot block restoration")
+  equal(M.Explain(M.Analyze(body))[2], M.Host.Messages:Get("macros.scripts.quiet_trinket_description"),
+    "the generated script describes the mute and restore")
 end)
 
 -- Build tab script action (Macros.Scripts.ForForm through Macros.FromForm).

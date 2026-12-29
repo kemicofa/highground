@@ -228,6 +228,27 @@ t.test("Forever call channel stays selected across both command pages", function
   s:assertHealthy()
 end)
 
+t.test("reviewing an all-rank update requires confirmation on both command pages", function()
+  local s, calls = make("forever"), 0
+  local ns = s.ns
+  ns.Macros.Ranks.Command = function() calls = calls + 1 end
+  for _, owner in ipairs({ "macros", false }) do
+    local before = calls
+    click(control(s, "macros ranks", owner))
+    t.equal(calls, before, "review does not immediately replace downranks")
+    local form = ns.Options.commandForm
+    assert(form:IsVisible() and form.note:GetText():find(ns.Locale:Get("macros.commands.upgrade_confirm"), 1, true))
+    click(form.cancel)
+    t.equal(calls, before, "cancelling leaves the action bar alone")
+    click(control(s, "macros ranks", owner))
+    click(form.apply)
+    t.equal(calls, before + 1, "confirmed command runs once")
+  end
+  s:command("macros ranks")
+  t.equal(calls, 3, "the explicit slash command still requests the upgrade")
+  s:assertHealthy()
+end)
+
 t.test("real forms preserve validation, case and confirmation", function()
   local s = make("cata")
   local O, C, db = s.ns.Options, s.ns.CommandCatalog, s.ns.Core.db

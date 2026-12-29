@@ -196,12 +196,31 @@ end
 function Api.AddOnMetadata(addon, field) return Call(Api.Fn("C_AddOns", "GetAddOnMetadata"), addon, field) end
 function Api.IsAddOnLoaded(addon) return Call(Api.Fn("C_AddOns", "IsAddOnLoaded"), addon) end
 function Api.LoadAddOn(addon) return Call(Api.Fn("C_AddOns", "LoadAddOn"), addon) end
--- Modules takes its initial snapshot before core/Util.lua loads. Only
--- readable names and GUIDs identify a character. A missing character or
--- the string "0" selects all characters in the native AddOn List.
+-- Modules takes its initial snapshot before core/Util.lua loads.
 local function Public(v)
   if not G.issecretvalue or not G.issecretvalue(v) then return v end
 end
+
+-- Return the full build and its base version. A prerelease has a numeric
+-- Version in the TOC, with its suffix in a separate X-Release-Type field.
+-- Missing stages identify old stable releases. An unreadable or malformed
+-- stage cannot establish that this is a release.
+function Api.AddOnVersion(addon)
+  local version = Public(Api.AddOnMetadata(addon, "Version"))
+  if type(version) ~= "string" or #version > 64 or not version:match("^[%w%.%+_%-]+$") then return end
+  local ok, stage = pcall(Api.Fn("C_AddOns", "GetAddOnMetadata"), addon, "X-Release-Type")
+  if not ok or G.issecretvalue and G.issecretvalue(stage) then return end
+  if stage == nil then return version, version end
+  if type(stage) ~= "string" or #stage > 32 then return end
+  stage = stage:lower()
+  if stage == "release" then return version, version end
+  if stage == "beta" or stage == "alpha" or stage:match("^beta%.[1-9]%d*$") or stage:match("^alpha%.[1-9]%d*$") then
+    return version .. "-" .. stage, version
+  end
+end
+
+-- Only readable names and GUIDs identify a character. A missing character
+-- or the string "0" selects all characters in the native AddOn List.
 local function Identifier(value)
   local v = Public(value)
   if type(v) == "string" and v ~= "0" and v ~= G.UNKNOWNOBJECT and v ~= G.UNKNOWNBEING

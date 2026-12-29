@@ -211,7 +211,7 @@ function P.Diagnostics()
 end
 
 local function Send(context)
-  local version = P.VersionParts(P.Version()) and P.Version() or "?"
+  local version = P.AnnouncementVersion()
   local text = "1|" .. P.scope .. "|" .. version
   if #text > 160 then return false end
   if context == "CHANNEL" and not ns.Caps.addonChannel then

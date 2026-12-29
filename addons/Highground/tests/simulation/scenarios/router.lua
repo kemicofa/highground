@@ -190,6 +190,48 @@ test(client .. " a dialog refusing to leave keeps the hub and both histories unc
   sim:assertHealthy()
 end)
 
+test(client .. " hub passes explicit snapshot restoration through to the page router", function()
+  local sim = setup()
+  local H = sim.ns.Hub
+  local draft = "initial"
+  H.RegisterRoute("notes", { frame = function(to)
+    draft = to.state.note
+    return H.home
+  end, capture = function() return { note = draft } end })
+  local saved = { name = "notes", state = { note = "initial" } }
+  assert(H.Navigate(saved))
+  draft = "edited"
+  assert(H.Navigate(saved, { restoreState = true }))
+  equal(draft, "initial", "explicit restoration wins over a fresh capture")
+  assert(H.Back())
+  equal(draft, "edited", "Back still restores the departing draft")
+  sim:assertHealthy()
+end)
+
+test(client .. " a blocked return preserves the old visit and a redirect leaves no pending page", function()
+  local sim = setup()
+  local H, K = sim.ns.Hub, sim.ns.Kit
+  assert(H.Open("general")); assert(H.Navigate("profiles"))
+  H.win:Hide()
+  local visit = H.visit
+  local edit = K.Dialog(nil, { title = "Draft" })
+  local other = K.Dialog(nil, { title = "Details" })
+  K.Windows.Show(edit)
+  local cancel = K.Windows.router:BeforeEach(function(to)
+    if to.name == K.Windows.entries[H.win].route then return K.Windows.entries[other].route end
+  end)
+  local ok, failure = H.Navigate("addons")
+  assert(not ok and failure.code == "blocked" and other:IsVisible())
+  equal(H.visit, visit, "return was not committed")
+  equal(H.current, "profiles", "selection did not change")
+  history(H.GetRouter(), "general,profiles", 2)
+  cancel()
+  assert(H.Navigate("tools"))
+  history(H.GetRouter(), "tools", 1)
+  equal(H.current, "tools", "a later request only mounts the new page")
+  sim:assertHealthy()
+end)
+
 test(client .. " registered components receive params and guards protect visible state", function()
   local sim = setup()
   local Hub, frame, dirty, builds = sim.ns.Hub, nil, false, 0

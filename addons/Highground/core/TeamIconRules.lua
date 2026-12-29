@@ -109,11 +109,11 @@ function Core.ResolveTeamIcons(out, marks, list)
   local n = 0
   for _, member in ipairs(list) do
     local m = marks[member.key]
-    if m then
+    if type(m) == "table" and Core.ValidTeamIcon(m.icon) then
       if m.icon ~= "none" then
         out[member.key] = m
         local taken = used[m.icon] or {}
-        used[m.icon], taken[m.color or 1] = taken, true
+        used[m.icon], taken[Core.TeamIconColorIndex(m.color)] = taken, true
         counts[m.icon] = (counts[m.icon] or 0) + 1
       end
     elseif member.auto and member.stranger then

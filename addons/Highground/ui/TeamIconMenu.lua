@@ -21,22 +21,22 @@ local function Label(icon)
   return string.format("|T%s:%d:%d:0:0:256:256:%d:%d:%d:%d|t %s", Core.TEAM_ICON_SHEET, SIZE, SIZE, x, x + 64, y, y + 64, name)
 end
 
-local function Set(unit, icon)
+local function Set(member, icon)
   return function()
-    local ok, why = Core.SetTeamIcon(unit, icon)
+    local ok, why = Core.SetTeamIconFor(member, icon)
     if not ok then ns.Util.Say(ns.TeamIcons.WhyText(why)) end
   end
 end
 
-local function Group(parent, key, icons, unit)
+local function Group(parent, key, icons, member)
   local sub = parent:CreateButton(ns.Locale:Get(key))
-  for _, icon in ipairs(icons) do sub:CreateButton(Label(icon), Set(unit, icon)) end
+  for _, icon in ipairs(icons) do sub:CreateButton(Label(icon), Set(member, icon)) end
 end
 
 -- The Team icon entry for a menu about unit; nothing when you can't use it.
 function Core.AddTeamIconMenu(root, unit)
   if not (Core.db and Core.On("teamIcons")) or ns.Util.Restricted() or Core.TeamIconLock() then return end
-  local _, member = Core.TeamIconMember(unit)
+  local member = Core.TeamIconMember(unit)
   if not member then return end
   root:CreateDivider()
   local menu = root:CreateButton(ns.Locale:Get("highground.teamicons.team_icon.55f17f"))

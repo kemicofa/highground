@@ -227,3 +227,172 @@ test("a refused delay cannot strand the leader's next icon update", function()
   equal(#sent(s), 1, "the current group gets the changed icon")
   s:assertHealthy()
 end)
+
+for _, build in ipairs({ 40402, 120100, 16001 }) do
+  local function group(leader)
+    local s = new(build == 40402 and "cata" or "retail", {}, function(_, e)
+      e.GetBuildInfo = function() return "x", "1", "Dec", build end
+    end)
+    party(s, leader)
+    s:advance(8.5)
+    s.env.wipe(s.sent)
+    return s, s.ns.Core
+  end
+
+  test(build .. " a lost member request retries once the game accepts it", function()
+    local s, C = group("party1")
+    s.sendResult = 3
+    s:event("GROUP_JOINED"); s:advance(2.1)
+    equal(#sent(s), 0, "throttled")
+    s.sendResult = nil; s:advance(C.TEAM_ICON_RETRY + 0.1)
+    equal(#sent(s), 1, "one request after recovery")
+    equal(sent(s)[1].message, "R", "asked the leader")
+    s:advance(10); equal(#sent(s), 1, "no polling")
+    s:assertHealthy()
+  end)
+
+  test(build .. " retries wait without native timers and stop after the latest edit", function()
+    local s, C = group()
+    s.env.C_Timer = nil
+    local attempts, send = 0, s.env.C_ChatInfo.SendAddonMessage
+    s.env.C_ChatInfo.SendAddonMessage = function(prefix, ...)
+      if prefix == PREFIX then
+        attempts = attempts + 1
+        if attempts < 3 then return 3 end
+      end
+      return send(prefix, ...)
+    end
+    assert(C.SetTeamIcon("party1", "flag"))
+    s:advance(0.5)
+    equal(attempts, 1, "no synchronous retry loop")
+    s:advance(5)
+    equal(attempts, 2, "one delayed retry")
+    assert(C.SetTeamIcon("party1", "scout")); s:advance(0.5)
+    equal(#sent(s), 1, "a new edit supersedes the older retry")
+    assert(sent(s)[1].message:find(",scout,", 1, true))
+    s:advance(6); equal(attempts, 3, "the older retry was retired")
+    s:assertHealthy()
+  end)
+
+  test(build .. " incomplete and superseded updates preserve the newest complete marks", function()
+    local s, C = group("party1")
+    local me = C.CanonUnit("player")
+    local function send(header, icon) from(s, "party1", header .. me .. "," .. icon .. ",1") end
+    send("1:4:1/1::", "flag")
+    send("1:6:2/2::", "scout")
+    send("1:5:1/1::", "caster")
+    equal(C.TeamIconMarks()[me].icon, "flag", "an older packet cannot undo newer partial work")
+    from(s, "party1", "1:6:1/2::" .. C.CanonUnit("party3") .. ",healer,3")
+    equal(C.TeamIconMarks()[me].icon, "scout", "a newer update can arrive in reverse order")
+    send("1:5:1/1::", "tank")
+    equal(C.TeamIconMarks()[me].icon, "scout", "an old revision cannot roll back a completed update")
+    from(s, "party1", "1:7:1/1::" .. me .. ",tank,0")
+    from(s, "party1", "1:7:1/1::" .. me .. ",tank,99999")
+    from(s, "party1", "1:7:1/1::garbage")
+    from(s, "party1", "1:7:1/1::" .. me .. ",tank,2;" .. me .. ",flag,1")
+    from(s, "party1", "1:99999999999999999999999999:1/1::")
+    equal(C.TeamIconMarks()[me].icon, "scout", "malformed updates leave existing marks intact")
+    from(s, "party1", "1:7:1/1::")
+    equal(next(C.TeamIconMarks()), nil, "valid empty snapshot clears marks")
+    s:assertHealthy()
+  end)
+
+  test(build .. " leadership and group changes invalidate partial updates and old requests", function()
+    local s, C = group("party1")
+    local me = C.CanonUnit("player")
+    from(s, "party1", "1:20:1/1::" .. me .. ",scout,1")
+    from(s, "party1", "1:21:1/2::" .. me .. ",healer,1")
+    s.env.UnitIsGroupLeader = function(unit) return unit == "party2" end
+    s:event("PARTY_LEADER_CHANGED")
+    from(s, "party1", "1:21:2/2::" .. C.CanonUnit("party3") .. ",tank,1")
+    equal(C.TeamIconMarks()[me].icon, "scout", "no stale changes")
+    from(s, "party2", "1:1:1/1::" .. me .. ",defense,2")
+    equal(C.TeamIconMarks()[me].icon, "defense", "new leader has their own revision counter")
+    s:advance(6)
+    equal(#sent(s), 0, "the new leader already sent the whole update")
+    s:event("GROUP_JOINED")
+    s.env.IsInGroup = function() return false end; s:event("GROUP_LEFT")
+    s:advance(6)
+    equal(#sent(s), 0, "no old request after leaving")
+    from(s, "party2", "1:2:1/1::" .. me .. ",defense,1")
+    equal(next(C.TeamIconMarks()), nil, "late group messages stay dropped")
+    s:assertHealthy()
+  end)
+
+  test(build .. " an edit can overtake a delayed resend and final refusals stop", function()
+    local s, C = group()
+    assert(C.SetTeamIcon("party2", "healer")); s:advance(0.5)
+    from(s, "party1", "R")
+    assert(C.SetTeamIcon("party1", "tank")); s:advance(0.5)
+    equal(#sent(s), 2, "a leader edit is not held for the five-second resend deadline")
+    s:advance(6)
+    equal(#sent(s), 2, "no redundant resend")
+    s.sendResult = 2
+    assert(C.SetTeamIcon("party1", "caller")); s:advance(0.5)
+    s.sendResult = nil; s:advance(6)
+    equal(#sent(s), 2, "permanent refusal does not cause a retry loop")
+    s:assertHealthy()
+  end)
+end
+
+test("a throttled raid resumes at the first unsent part", function()
+  local s, m = new("retail"), new("retail")
+  for _, sim in ipairs({ s, m }) do
+    sim.members, sim.raid = 40, true
+    sim.env.IsInGroup = function(kind) return kind ~= sim.env.LE_PARTY_CATEGORY_INSTANCE end
+    for i = 1, 40 do
+      sim.units["raid" .. i] = { name = "Teammate" .. i, guid = "Player-" .. i, classID = 5 }
+    end
+  end
+  s.units.raid1, m.units.raid1 = s.units.player, s.units.player
+  m.units.player, m.units.raid2 = m.units.raid2, s.units.raid2
+  s.env.UnitIsGroupLeader = function(unit) return unit == "player" or unit == "raid1" end
+  m.env.UnitIsGroupLeader = function(unit) return unit == "raid1" end
+  local send, nextSend = s.env.C_ChatInfo.SendAddonMessage, 0
+  s.env.C_ChatInfo.SendAddonMessage = function(prefix, text, channel, ...)
+    if prefix == PREFIX then
+      if s.now < nextSend then return 3 end
+      nextSend = s.now + 4.9
+      m:event("CHAT_MSG_ADDON", PREFIX, text, channel, s.ns.Core.CanonUnit("player"))
+    end
+    return send(prefix, text, channel, ...)
+  end
+  for i = 1, 40 do assert(s.ns.Core.SetTeamIcon("raid" .. i, "defense")) end
+  for _ = 1, 8 do s:advance(5); m:advance(5) end
+  local out = sent(s)
+  local total = tonumber(out[1].message:match("/(%d+):"))
+  equal(#out, total, "only unsent parts retried")
+  for i, message in ipairs(out) do
+    assert(#message.message <= 255 and message.message:find("^1:40:" .. i .. "/"))
+  end
+  local count = 0
+  for _ in pairs(m.ns.Core.TeamIconMarks()) do count = count + 1 end
+  equal(count, 40, "the entire raid arrives")
+  s:assertHealthy(); m:assertHealthy()
+end)
+
+test("a missing fragment asks for a full replacement only after a quiet interval", function()
+  local s = new("retail")
+  party(s, "party1")
+  s:advance(8); s.env.wipe(s.sent)
+  from(s, "party1", "1:6:2/2::Me-Realm,scout,1")
+  s:advance(10.2)
+  equal(#sent(s), 1, "one repair request")
+  from(s, "party1", "1:6:1/2::Brann-Realm,flag,2")
+  equal(next(s.ns.Core.TeamIconMarks()), nil, "the expired part cannot complete the new transfer")
+  from(s, "party1", "1:6:2/2::Me-Realm,healer,3"); s:advance(11)
+  equal(s.ns.Core.TeamIconMarks()["Me-Realm"].icon, "healer", "fresh snapshot accepted")
+  equal(#sent(s), 1, "complete update retires the retry")
+  s:assertHealthy()
+end)
+
+test("the leader's revision can wrap without an old packet rolling it back", function()
+  local s = new("retail")
+  party(s, "party1")
+  local C = s.ns.Core
+  from(s, "party1", "1:2147483647:1/1::Me-Realm,flag,1")
+  from(s, "party1", "1:1:1/1::Me-Realm,caller,1")
+  from(s, "party1", "1:2147483647:1/1::Me-Realm,flag,1")
+  equal(C.TeamIconMarks()["Me-Realm"].icon, "caller", "new cycle")
+  s:assertHealthy()
+end)

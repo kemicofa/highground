@@ -13,17 +13,19 @@ local Core, Comms = ns.Core, ns.Comms
 Core.CAP_PREFIX = "HighgroundC"
 Core.CAP_SHARE_RETRY = 1
 
-local sentStart, sentEnd, retry
+local sentStart, sentEnd
+local retry = ns.Util.Delay("capture share")
 local reading = {}
 
 function Core.ResetCaptureShare()
-  sentStart, sentEnd, retry = nil, nil, nil
+  retry.Stop()
+  sentStart, sentEnd = nil, nil
 end
 
 -- Retry only transient refusals, and only the cast this attempt observed.
 -- A stale callback must never end or announce a new cast in another match.
 local function Send(text)
-  local chan = ns.IsActive() and Core.db and Core.ShareOn() and Comms.CanSend() and Comms.GroupChannel()
+  local chan = not Core.matchEnded and ns.IsActive() and Core.db and Core.ShareOn() and Comms.CanSend() and Comms.GroupChannel()
   if not chan then return nil end
   if Comms.Blocked() then return false end
   local sent, result = Comms.Send(Core.CAP_PREFIX, text, chan)
@@ -32,19 +34,14 @@ local function Send(text)
 end
 
 local function Retry(start)
-  if not (C_Timer and C_Timer.After) then return end
-  local function Attempt()
-    if retry ~= Attempt then return end
-    retry = nil
+  retry.Start(Core.CAP_SHARE_RETRY, function()
     local c = Core.CaptureCastOf("player", reading)
     if start then
       if c and c.start == start then Core.ShareCaptureStart() end
     elseif not c and sentEnd and GetTime() < sentEnd then
       Core.ShareCaptureEnd()
     end
-  end
-  retry = Attempt
-  C_Timer.After(Core.CAP_SHARE_RETRY, Attempt)
+  end)
 end
 
 local function Place(s)
@@ -57,7 +54,7 @@ local function Place(s)
 end
 
 function Core.ShareCaptureStart()
-  if not (ns.IsActive() and Core.ShareOn()) then return end
+  if Core.matchEnded or not (ns.IsActive() and Core.ShareOn()) then return end
   local c = Core.CaptureCastOf("player", reading)
   if not c or (c.start == sentStart and c.finish == sentEnd) then return end
   local total = math.floor((c.finish - c.start) * 10 + 0.5)
@@ -66,7 +63,7 @@ function Core.ShareCaptureStart()
   local node = ns.NodeForArea and ns.MyArea and ns.NodeForArea(ns.MyArea()) or ""
   local header = string.format("1:S,%d,%d,", left, total)
   local sent = Send(header .. ns.Text.ClipBytes(Place(node), 250 - #header))
-  retry = nil
+  retry.Stop()
   if sent then
     sentStart, sentEnd = c.start, c.finish
   elseif sent == false and left > Core.CAP_SHARE_RETRY * 10 then
@@ -75,8 +72,8 @@ function Core.ShareCaptureStart()
 end
 
 function Core.ShareCaptureEnd()
-  if not (sentEnd or retry) or Core.CaptureCastOf("player", reading) then return end
-  retry = nil
+  if not (sentEnd or retry.pending) or Core.CaptureCastOf("player", reading) then return end
+  retry.Stop()
   if sentEnd and Send("1:E") == false and GetTime() + Core.CAP_SHARE_RETRY < sentEnd then
     Retry()
   else
@@ -85,7 +82,7 @@ function Core.ShareCaptureEnd()
 end
 
 function Core.ReceiveCapture(text, sender)
-  if not ns.IsActive() or not Core.plain(text) or type(text) ~= "string" or #text > 255 then return end
+  if Core.matchEnded or not ns.IsActive() or not Core.plain(text) or type(text) ~= "string" or #text > 255 then return end
   local key = Core.CaptureKey(sender)
   if not key or Core.IsMe(key) or Core.enemies[key] then return end
   if text == "1:E" then

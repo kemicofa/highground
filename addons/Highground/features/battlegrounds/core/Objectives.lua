@@ -151,7 +151,7 @@ function Core.OnObjectiveChat(event, msg)
       Core.ClearCarriers()
       local now, Timers = GetTime(), ns.Timers
       if msg:find("captured the [Ff]lag") then
-        local over = ns.Util.read(C_PvP and C_PvP.IsMatchComplete) == true
+        local over = Core.MatchOver()
         local seconds = Timers and not over and Timers.FlagRespawnTime()
         Core.flagCapturedAt, ns.flagRespawnAt = not over and now or nil, seconds and (now + seconds) or nil
       elseif msg:find("flag has been reset") and Core.flagCapturedAt then
@@ -210,7 +210,7 @@ function Core.OnObjectiveChat(event, msg)
       -- Both flags return together, announced as "placed at their bases";
       -- the winning capture returns none.
       local now, Timers = GetTime(), ns.Timers
-      local over = ns.Util.read(C_PvP and C_PvP.IsMatchComplete) == true
+      local over = Core.MatchOver()
       local seconds = Timers and not over and Timers.FlagRespawnTime()
       Core.flagCapturedAt, ns.flagRespawnAt = not over and now or nil, seconds and (now + seconds) or nil
     end

@@ -21,8 +21,9 @@ Core.SPEC_TAG_RETRY = 2 -- seconds between attempts while the game refuses
 Core.SPEC_TAG_STRONG = { live = true, cast = true, aura = true }
 
 local previewTags = {} -- sample tags while a preview or guide runs
-local pending = {} -- [key] = true: tags (or removals) teammates haven't heard
-local waiting = false
+local pending = {} -- [key] = current enemy owning a local tag or removal
+local retry, resend = ns.Util.Delay("spec tag retry"), ns.Util.Delay("spec tag reply")
+local resendAt, members = -math.huge, 0
 -- Teammates' tags for enemies the scoreboard hasn't listed yet (it can lag
 -- several seconds): [key] = { class, tree, by, match }. Memory only, for
 -- this match, and at most Core.EARLY_SPEC_TAGS_MAX.
@@ -42,6 +43,7 @@ function Core.ClearPreviewSpecTags() wipe(previewTags) end
 function Core.SpecTag(key, class)
   local t = key and Store()[key]
   if type(t) ~= "table" or t.class ~= class then return end
+  if t.by ~= nil and (type(t.by) ~= "string" or t.by == "" or t.by:find("[%c|]")) then return end
   local id = Core.classSpecs[class] and Core.classSpecs[class][tonumber(t.tree) or 0]
   if id then return id, t end
 end
@@ -78,48 +80,52 @@ function Core.ApplySpecTag(e)
 end
 
 local function Send(text)
-  local chan = ns.IsActive() and Core.db and Core.ShareOn() and Comms.GroupChannel()
+  local chan = not Core.matchEnded and ns.IsActive() and Core.db and Core.ShareOn() and Comms.CanSend() and Comms.GroupChannel()
   if not chan then return nil end
   if Comms.Blocked() then return false end
-  return Comms.Send(Core.SPEC_TAG_PREFIX, text, chan) and true or false
+  local sent, result = Comms.Send(Core.SPEC_TAG_PREFIX, text, chan)
+  if sent then return true end
+  if not Comms.Final(result) then return false end
+end
+
+local function Resume()
+  if Core.matchEnded or not ns.IsActive() or not Core.ShareOn() then wipe(pending); requesting = false; return end
+  if requesting then Core.RequestSpecTags() end
+  if next(pending) then Core.ShareSpecTags() end
 end
 
 local function Retry()
-  if waiting or not (C_Timer and C_Timer.After) then return end
-  waiting = true
-  C_Timer.After(Core.SPEC_TAG_RETRY, function()
-    waiting = false
-    if not ns.IsActive() then wipe(pending); requesting = false; return end
-    if requesting then Core.RequestSpecTags() end
-    if next(pending) then Core.ShareSpecTags() end
-  end)
+  if not requesting and not next(pending) then retry.Stop()
+  elseif not retry.pending then retry.Start(Core.SPEC_TAG_RETRY, Resume) end
 end
 
--- Send every pending tag that still names a current enemy; refused ones
--- wait and are tried again while the match lasts.
+-- Retry a transient refusal. Drop unsendable rows and messages the
+-- game rejected permanently, without dropping other batches.
 function Core.ShareSpecTags()
   local parts, keys, len = {}, {}, 2
   local function flush()
     if #parts == 0 then return true end
     local sent = Send("1:" .. table.concat(parts, ";"))
-    if sent then for _, key in ipairs(keys) do pending[key] = nil end end
+    if sent ~= false then for _, key in ipairs(keys) do pending[key] = nil end end
     parts, keys, len = {}, {}, 2
     return sent
   end
   for key in pairs(pending) do
     local e = Core.enemies[key]
-    if not e then
+    if not e or e ~= pending[key] then
       pending[key] = nil
     else
       local _, t = Core.SpecTag(key, e.class)
       local tok = string.format("%s,%s,%d", key, e.class, t and tonumber(t.tree) or 0)
-      if len + #tok + 1 > 250 and flush() == nil then break end
-      parts[#parts + 1], keys[#keys + 1], len = tok, key, len + #tok + 1
+      if t and t.by or #tok > 248 then pending[key] = nil
+      else
+        if len + #tok + 1 > 250 and flush() == false then Retry(); return end
+        parts[#parts + 1], keys[#keys + 1], len = tok, key, len + #tok + 1
+      end
     end
   end
-  local sent = flush()
-  if sent == nil then wipe(pending) end -- nobody to tell
-  if next(pending) then Retry() end
+  flush()
+  Retry()
 end
 
 -- Arriving in a match (or after /reload): ask teammates for their tags.
@@ -127,41 +133,36 @@ function Core.RequestSpecTags()
   if Core.testMode then return end
   local sent = Send("R")
   requesting = sent == false -- refused for now; nil: nobody to ask
-  if requesting then Retry() end
+  Retry()
 end
 
 -- Your own tags on this match's enemies again, for teammates who joined or
 -- reloaded: at most once per SPEC_TAG_RESEND seconds, the last request of
 -- a burst answered at the end of the wait. Teammates' tags are theirs to send.
 Core.SPEC_TAG_RESEND = 10
-local resendAt, resendDue = -math.huge, false
 function Core.ResendSpecTags()
-  if not ns.IsActive() then return end
+  if Core.matchEnded or not ns.IsActive() or not Core.ShareOn() then return end
   local wait = resendAt + Core.SPEC_TAG_RESEND - GetTime()
   if wait > 0 then
-    if not resendDue and C_Timer and C_Timer.After then
-      resendDue = true
-      C_Timer.After(wait, function()
-        resendDue = false
-        Core.ResendSpecTags()
-      end)
-    end
+    if not resend.pending then resend.Start(wait, Core.ResendSpecTags) end
     return
   end
+  resend.Stop()
   resendAt = GetTime()
   for key, e in pairs(Core.enemies) do
     local _, t = Core.SpecTag(key, e.class)
-    if t and t.by == nil then pending[key] = true end
+    if t and t.by == nil then pending[key] = e end
   end
   if next(pending) then Core.ShareSpecTags() end
 end
 
 -- The player tags (tree) or untags (nil, or the tree already tagged) an enemy.
 function Core.SetSpecTag(e, tree)
-  if not (e and e.key and Core.classSpecs[e.class]) then return false end
+  if not (e and e.key and Core.enemies[e.key] == e and Core.SpecTaggable(e)) then return false end
   local store = Store()
   local current = Core.SpecTag(e.key, e.class)
   local id = tree and Core.classSpecs[e.class][tree]
+  if tree ~= nil and not id then return false end
   if not id or id == current then
     store[e.key] = nil
   else
@@ -169,7 +170,7 @@ function Core.SetSpecTag(e, tree)
   end
   Core.ApplySpecTag(e)
   if not Core.testMode then
-    pending[e.key] = true
+    pending[e.key] = e
     Core.ShareSpecTags()
   end
   if Core.Render then Core.Render() end
@@ -198,25 +199,32 @@ function Core.TakeEarlySpecTag(e)
   Core.ApplySpecTag(e)
 end
 
-function Core.ClearEarlySpecTags()
+function Core.ResetSpecTagShare()
+  retry.Stop()
+  resend.Stop()
+  wipe(pending)
   wipe(early)
-  earlyCount = 0
+  earlyCount, members, resendAt, requesting = 0, 0, -math.huge, false
 end
 
 function Core.ReceiveSpecTags(text, sender)
-  if not ns.IsActive() or not Core.On("intelShare") then return end
-  local short = type(sender) == "string" and sender:match("^[^-]+")
+  if Core.matchEnded or not ns.IsActive() or not Core.On("intelShare") then return end
+  if type(text) ~= "string" or not Core.plain(text) or #text > 255 or text:find("[%c|]") then return end
+  if type(sender) ~= "string" or not Core.plain(sender) or sender:find("[%c|]") then return end
+  local short = sender:match("^[^-]+")
   if not short or Core.IsMe(sender) then return end
   if text == "R" then return Core.ResendSpecTags() end
   local body = text:match("^1:(.+)$")
   if not body then return end
   local store, changed = Store(), false
   for tok in body:gmatch("[^;]+") do
-    local key, class, tree = tok:match("^([^,]+),(%u+),(%d+)$")
+    local key, class, tree = tok:match("^([^,]+),(%u+),(%d)$")
+    if key and (key:find("^[%s%-]") or key:find(":") or Core.Canon(key) ~= key) then key = nil end
     tree = tonumber(tree)
     local e = key and Core.enemies[key]
     local specs = e and e.class == class and Core.classSpecs[class]
     if specs and (tree == 0 or specs[tree]) then
+      pending[key] = nil -- never relay a replacement as our own edit
       store[key] = tree > 0 and { class = class, tree = tree, t = time(), by = short } or nil
       Core.ApplySpecTag(e)
       changed = true
@@ -224,7 +232,10 @@ function Core.ReceiveSpecTags(text, sender)
       Hold(key, class, tree, short)
     end
   end
-  if changed and Core.Render then Core.Render() end
+  if changed then
+    Retry()
+    if Core.Render then Core.Render() end
+  end
 end
 
 Comms.Listen(Core.SPEC_TAG_PREFIX, function(text, channel, sender)
@@ -232,7 +243,6 @@ Comms.Listen(Core.SPEC_TAG_PREFIX, function(text, channel, sender)
 end, "spectags", "battlegrounds")
 
 -- A bigger group may hold players who never heard your tags.
-local members = 0
 ns.Util.Events({
   GROUP_ROSTER_UPDATE = function()
     local n = GetNumGroupMembers and GetNumGroupMembers() or 0

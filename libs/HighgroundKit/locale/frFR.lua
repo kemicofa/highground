@@ -1106,7 +1106,7 @@ assert((ns.Locale or HighgroundLocale):Register("frFR", {
   ["highground.users.detect_and_announce_highground_users.2c9966"] = "Détecter et annoncer les utilisateurs de Highground",
   ["highground.users.include_realm_faction_discovery.53025e"] = "Inclure la découverte de royaume/faction",
   ["highground.users.notify_me_when_a_newer_release_is.98c128"] = "Me prévenir lorsqu'une version plus récente est détectée",
-  ["highground.users.channel_membership_does_not_confirm_a_responding.ee5706"] = "L'appartenance à un canal ne confirme pas un addon répondant ou sa version. Les membres sans annonce sont étiquetés séparément. Les listes de membres indisponibles ou incomplètes reviennent aux annonces récentes. Il s'agit d'un échantillon, pas d'un recensement des serveurs. La détection de groupe et de guilde nécessite toujours des annonces Highground compatibles ; les versions autonomes utilisent leur propre découverte.",
+  ["highground.users.channel_membership_does_not_confirm_a_responding.ee5706"] = "Les membres sans annonce sont comptés à part. Sans liste complète du canal, le décompte utilise les annonces récentes. Une annonce du groupe ou de la guilde suffit pour signaler une mise à jour. Sur le canal du royaume, deux personnages doivent annoncer la même version en 15 minutes. Consultez votre gestionnaire d’addons.",
   ["highground.users.count_characters_detected.5eea47.one"] = "{count} personnage détecté",
   ["highground.users.count_characters_detected.5eea47.other"] = "{count} personnages détectés",
   ["highground.users.your_realmset.9ad79b"] = "Votre groupe de royaumes",

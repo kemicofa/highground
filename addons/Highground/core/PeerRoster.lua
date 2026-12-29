@@ -117,6 +117,7 @@ local function Read()
   members, scratch = scratch, members
   R.snapshot = { members = members, count = count, at = GetTime(),
     cutoff = R.pending and R.pending.started or GetTime() }
+  P.ReconcileReports(R.snapshot)
   R.status = "ready"
   Finish()
 end

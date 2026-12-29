@@ -1106,7 +1106,7 @@ assert((ns.Locale or HighgroundLocale):Register("itIT", {
   ["highground.users.detect_and_announce_highground_users.2c9966"] = "Rileva e annuncia gli utenti di Highground",
   ["highground.users.include_realm_faction_discovery.53025e"] = "Includi il rilevamento del reame/fazione",
   ["highground.users.notify_me_when_a_newer_release_is.98c128"] = "Avvisami quando viene rilevata una versione più recente",
-  ["highground.users.channel_membership_does_not_confirm_a_responding.ee5706"] = "L'appartenenza al canale non conferma un addon che risponde né la sua versione. I membri senza annuncio sono etichettati separatamente. Gli elenchi dei membri non disponibili o incompleti ripiegano sugli annunci recenti. Questo è un campione, non un censimento del server. Il rilevamento di gruppi e gilde richiede comunque annunci Highground compatibili; le versioni autonome usano il proprio rilevamento.",
+  ["highground.users.channel_membership_does_not_confirm_a_responding.ee5706"] = "I membri senza annunci vengono contati a parte. Se manca l’elenco completo del canale, si usano gli annunci recenti. Per un avviso di aggiornamento basta un annuncio dal gruppo o dalla gilda. Nel canale del reame due personaggi devono segnalare la stessa versione entro 15 minuti. Controlla il gestore di addon.",
   ["highground.users.count_characters_detected.5eea47.one"] = "{count} personaggio rilevato",
   ["highground.users.count_characters_detected.5eea47.other"] = "{count} personaggi rilevati",
   ["highground.users.your_realmset.9ad79b"] = "Il tuo gruppo di reami",

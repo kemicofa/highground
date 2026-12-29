@@ -1106,7 +1106,7 @@ assert((ns.Locale or HighgroundLocale):Register("zhTW", {
   ["highground.users.detect_and_announce_highground_users.2c9966"] = "檢測並公佈 Highground 個使用者",
   ["highground.users.include_realm_faction_discovery.53025e"] = "包括伺服器/派系發現",
   ["highground.users.notify_me_when_a_newer_release_is.98c128"] = "當檢測到更新版本時通知我",
-  ["highground.users.channel_membership_does_not_confirm_a_responding.ee5706"] = "頻道成員資格不會確認響應的插件或其版本。沒有公告的成員單獨標記。無法獲取或不完整的成員名單將返回最近的公告。這是一個範例，而不是伺服器普查。群組和公會檢測仍然需要相容的 Highground 公告；獨立版本使用自己的發現。",
+  ["highground.users.channel_membership_does_not_confirm_a_responding.ee5706"] = "未傳送通報的成員會另外統計。沒有完整的頻道成員名單時，依近期通報統計。隊伍、團隊或公會中有一人通報新版本即可觸發更新提示。在伺服器頻道中，需要兩名角色在15分鐘內通報同一版本。請在插件管理工具中確認。",
   ["highground.users.count_characters_detected.5eea47.one"] = "偵測到 {count} 個角色",
   ["highground.users.count_characters_detected.5eea47.other"] = "偵測到 {count} 個角色",
   ["highground.users.your_realmset.9ad79b"] = "你的伺服器組",

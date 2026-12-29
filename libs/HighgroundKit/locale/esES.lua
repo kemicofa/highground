@@ -1106,7 +1106,7 @@ assert((ns.Locale or HighgroundLocale):Register("esES", {
   ["highground.users.detect_and_announce_highground_users.2c9966"] = "Detectar y anunciar usuarios de Highground",
   ["highground.users.include_realm_faction_discovery.53025e"] = "Incluir descubrimiento de reino/facción",
   ["highground.users.notify_me_when_a_newer_release_is.98c128"] = "Notificarme cuando se detecte una versión más reciente",
-  ["highground.users.channel_membership_does_not_confirm_a_responding.ee5706"] = "Pertenecer al canal no confirma que el accesorio responda ni su versión. Los miembros sin anuncio se etiquetan aparte. Si las listas de miembros no están disponibles o están incompletas, se recurre a los anuncios recientes. Esto es una muestra, no un censo del servidor. La detección en grupos y hermandades sigue necesitando anuncios compatibles de Highground; las versiones independientes usan su propio descubrimiento.",
+  ["highground.users.channel_membership_does_not_confirm_a_responding.ee5706"] = "Los miembros sin anuncio se cuentan aparte. Si falta la lista completa del canal, se usan los anuncios recientes. Para recibir un aviso de actualización basta un anuncio de tu grupo o hermandad. En el canal del reino, dos personajes deben anunciar la misma versión en 15 minutos. Consulta tu gestor de addons.",
   ["highground.users.count_characters_detected.5eea47.one"] = "{count} personaje detectado",
   ["highground.users.count_characters_detected.5eea47.other"] = "{count} personajes detectados",
   ["highground.users.your_realmset.9ad79b"] = "Tu grupo de reinos",

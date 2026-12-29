@@ -1106,7 +1106,7 @@ assert(ns.Locale:Register("enUS", {
   ["highground.users.detect_and_announce_highground_users.2c9966"] = "Detect and announce Highground users",
   ["highground.users.include_realm_faction_discovery.53025e"] = "Include realm/faction discovery",
   ["highground.users.notify_me_when_a_newer_release_is.98c128"] = "Notify me when a newer release is detected",
-  ["highground.users.channel_membership_does_not_confirm_a_responding.ee5706"] = "Channel membership does not confirm a responding addon or its version. Members without an announcement are labelled separately. Unavailable or incomplete member lists fall back to recent announcements. This is a sample, not a server census. Group and guild detection still needs compatible Highground announcements; standalone releases use their own discovery.",
+  ["highground.users.channel_membership_does_not_confirm_a_responding.ee5706"] = "Members without an announcement are counted separately. Without a complete channel list, counts use recent announcements. An update notice needs a report from your group or guild, or two characters in the realm channel reporting the same release within 15 minutes. Check your addon manager.",
   ["highground.users.count_characters_detected.5eea47.one"] = "{count} character detected",
   ["highground.users.count_characters_detected.5eea47.other"] = "{count} characters detected",
   ["highground.users.your_realmset.9ad79b"] = "Your realmset",

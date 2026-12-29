@@ -13,6 +13,7 @@ local Core, Util = ns.Core, ns.Util
 
 Host.PREFIX = "Highground" -- frame names: HighgroundMacroFrame, HighgroundMacroShare
 function Host.Events(handlers, name) return Util.Events(handlers, name, "macros") end
+function Host.Ticker(seconds, fn, name) return Util.Ticker(seconds, fn, name, "macros") end
 function Host.Require() return not ns.Modules or ns.Modules.Require("macros") end
 
 function Host.Class()

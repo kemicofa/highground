@@ -386,7 +386,7 @@ A spell name without a rank, like `/cast Frostbolt`, casts your highest rank. Ev
 
 - **Highest spell rank** (Macros → Settings, on by default): when you learn a new rank, action buttons on the rank it replaces move up to it. Buttons on lower ranks, kept on purpose to save mana, stay. **Also in macros** does the same for `Name(Rank N)` in your macros. Changes wait until you leave combat.
 - **Spell ranks** (next to Players and World) lists a preset for every spell in your spellbook that has ranks. Each casts the spell by name, so it always uses your highest rank, also after you learn a new one. Heals and buffs go to the ally under your mouse, then your target, then you; other spells to your target, with focus and mouseover variants. `/hg macros presets` opens it.
-- `/hg macros ranks` upgrades buttons and macros on lower ranks. If the game refuses a change, check your action bars and macros, then retry with an empty cursor.
+- Under **Macros → Commands → Review spell rank upgrades**, confirm to upgrade every lower rank on your bars and in macros, including deliberate downranks. `/hg macros ranks` requests the same change directly. Upgrades wait for combat to end and the cursor to clear. If a change fails, check your bars and macros before retrying.
 - Create has a **Rank** field: empty casts your highest rank; a number pins that rank. The checker warns when a macro pins a rank lower than one you know.
 
 ### Checks and autocomplete

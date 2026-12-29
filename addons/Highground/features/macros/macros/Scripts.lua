@@ -130,6 +130,13 @@ function Scripts.ForForm(form, game)
   return a.line(form.scriptName, form.scriptCount, game or Host.Game())
 end
 
+-- Schedule the restore before muting. A private flag belongs to just
+-- this press. Only a press that actually muted sound may restore it.
+-- Zero is truthy in Lua, so even an inline callback prevents a mute.
+Scripts.QUIET_EFFECTS = "local t,k,v=C_Timer,\"Sound_EnableSFX\" local a,b=pcall(t and t.After,0,"
+  .. "function()if v then SetCVar(k,1)end v=0 pcall(function()UIErrorsFrame:Clear()end)end)"
+  .. "if a and b~=false and not v and GetCVar(k)==\"1\"then v=1 SetCVar(k,0)end"
+
 local SCRIPTS = {
   Localization.Define({ name = "Repair", desc = Locale:Get("macros.scripts.repair_all_your_gear_at_a_vendor.522cb6"),
     lines = REPAIR }, { desc = "macros.scripts.repair_all_your_gear_at_a_vendor.522cb6" }),
@@ -150,13 +157,8 @@ local SCRIPTS = {
     lines = "/run C_MountJournal.SummonByID(0)",
     games = { retail = true, forever = true, classic = false, tbc = false } }, { desc = "macros.scripts.summon_a_random_favourite_mount.eedc86" }),
   Localization.Define({ name = "Leave Battle", desc = Locale:Get("macros.scripts.leave_the_battleground_or_arena_you_are.b41047"), lines = "/run LeaveBattlefield()" }, { desc = "macros.scripts.leave_the_battleground_or_arena_you_are.b41047" }),
-  -- Template: put any cast after the /run line to hide its error sound and red
-  -- text; sound effects go back to the player's setting next frame. HGSFX
-  -- holds that setting until then, so a second press before the restore
-  -- does not save "off" as the setting.
   Localization.Define({ name = "Quiet Trinket 1",
-    lines = "#showtooltip 13\n/run local v=HGSFX or GetCVar(\"Sound_EnableSFX\") HGSFX=v SetCVar(\"Sound_EnableSFX\",0) "
-      .. "C_Timer.After(0,function() UIErrorsFrame:Clear() SetCVar(\"Sound_EnableSFX\",v) HGSFX=nil end)\n/use 13" },
+    lines = "#showtooltip 13\n/run " .. Scripts.QUIET_EFFECTS .. "\n/use 13" },
     { desc = "macros.scripts.quiet_trinket_description" }),
 }
 for _, entry in ipairs(SCRIPTS) do entry.script = true end

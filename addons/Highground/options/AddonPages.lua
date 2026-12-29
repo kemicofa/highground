@@ -163,17 +163,21 @@ function O.AddNameplateControls(page)
       cb:SetEnabled(not combat and on ~= nil)
     end
   end
+  local function Change(key, value)
+    local kept, problem = N.Set(key, value)
+    Refresh()
+    if kept == nil and problem then ns.Util.Say(problem, "error") end
+  end
   local function Step(dir)
     local yards = N.Get("range")
-    if yards then N.Set("range", yards + dir * (IsShiftKeyDown() and 5 or 1)) end
-    Refresh()
+    if yards then Change("range", yards + dir * (IsShiftKeyDown() and 5 or 1)) else Refresh() end
   end
   range.minus:SetScript("OnClick", function() Step(-1) end)
   range.plus:SetScript("OnClick", function() Step(1) end)
   range.box:SetScript("OnEnterPressed", function(self)
-    local yards = tonumber(self:GetText())
-    if yards then N.Set("range", yards) end
-    Refresh(); self:ClearFocus()
+    local yards = ns.Util.Number(self:GetText())
+    if yards then Change("range", yards) else Refresh() end
+    self:ClearFocus()
   end)
   range.box:SetScript("OnEscapePressed", function(self) Refresh(); self:ClearFocus() end)
   range.box:HookScript("OnEditFocusLost", Refresh)
@@ -183,7 +187,7 @@ function O.AddNameplateControls(page)
     { "friends", "highground.addonpages.friendly_player_nameplates.2232c9", "highground.addonpages.green_healer_marks_and_team_icons_need.e3098d" },
   }) do
     local key, text, desc = def[1], def[2], def[3]
-    local cb = O.Toggle(page.child, ns.Locale:Get(text), ns.Locale:Get(desc), function(_, on) N.Set(key, on); Refresh() end)
+    local cb = O.Toggle(page.child, ns.Locale:Get(text), ns.Locale:Get(desc), function(_, on) Change(key, on) end)
     ns.Localization.Bind(cb.label, text); ns.Localization.Bind(cb.note, desc)
     Kit.Tooltip(cb, function() return { ns.Locale:Get(text), ns.Locale:Get(desc) } end)
     cb:ClearAllPoints()

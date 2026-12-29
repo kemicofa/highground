@@ -26,6 +26,16 @@ function Util.value(v)
   return nil
 end
 
+-- Slash text and edit boxes both accept numeric input. LuaJIT also parses
+-- nan, inf and overflowing exponents, which cannot be used as settings.
+function Util.Number(value)
+  if Util.plain(value) then
+    local n = tonumber(value)
+    if n and n == n and math.abs(n) ~= math.huge then return n end
+  end
+  return nil
+end
+
 -- pcall that returns the results, or nothing when fn is missing or errors.
 function Util.call(fn, ...)
   if type(fn) ~= "function" then return end

@@ -35,6 +35,14 @@ function C.MatchHistory(owner)
       "history", "highground.toursteps.open_match_history.2cef7d")
   end
 end
+-- Stop looking for a command name as soon as the remaining words can
+-- only be arguments. A profile code or a player's full name stays intact.
+local prefixes = {}
+local function Index(path, row)
+  C.byCommand[path] = C.byCommand[path] or row
+  for at in path:gmatch("() ") do prefixes[path:sub(1, at - 1)] = true end
+end
+
 function C.Register(owner, label, rows, previews)
   local group = ns.Localization.Define({ owner = owner, commands = rows, previews = previews or {} }, { label = label })
   C.groups[#C.groups + 1] = group
@@ -44,7 +52,7 @@ function C.Register(owner, label, rows, previews)
     assert(not C.byId[row.id], "Duplicate command ID: " .. row.id)
     C.byId[row.id] = row
     row.owner = owner
-    C.byCommand[row.command] = C.byCommand[row.command] or row
+    Index(row.command, row)
     C.commands[#C.commands + 1] = row
     if owner ~= "shared" then
       C.owners[row.command] = owner
@@ -53,7 +61,7 @@ function C.Register(owner, label, rows, previews)
     end
     for _, alias in ipairs(row.aliases or {}) do
       assert(not C.byCommand[alias], "Duplicate alias: " .. alias)
-      C.byCommand[alias] = row
+      Index(alias, row)
       if owner ~= "shared" then C.owners[alias] = owner end
     end
   end
@@ -115,23 +123,31 @@ C.Register("shared", "Highground", {
   A("probe", "highground.commands.print_the_information_highground_can_read_from.4908eb", "highground.commands.inspect_target_in_chat.130eb8"),
 })
 
--- Resolve the most specific documented route, falling back to its parent.
--- This also covers invalid arguments without letting them bypass module guards.
-function C.Owner(message)
-  local path = (message or ""):lower():match("^%s*(.-)%s*$"):gsub("%s+", " ")
-  while path ~= "" do
-    if C.owners[path] or C.byCommand[path] then return C.owners[path] end
-    path = path:match("^(.*) %S+$") or ""
+-- Find the longest documented route and its owner in a single pass.
+-- A module can own a parent word without a row, even for invalid input.
+function C.Resolve(message)
+  local path, owner, row
+  for word in (message or ""):gmatch("%S+") do
+    path = path and (path .. " " .. word:lower()) or word:lower()
+    local nextRow = C.byCommand[path]
+    if nextRow or C.owners[path] then owner = C.owners[path] end
+    row = nextRow or row
+    if not prefixes[path] then break end
   end
+  return owner, row
 end
--- The catalog row a typed command runs (longest matching command).
+function C.Owner(message) return (C.Resolve(message)) end
 function C.Row(message)
-  local path = (message or ""):lower():match("^%s*(.-)%s*$"):gsub("%s+", " ")
-  while path ~= "" do
-    if C.byCommand[path] then return C.byCommand[path] end
-    path = path:match("^(.*) %S+$") or ""
-  end
+  local _, row = C.Resolve(message)
+  return row
 end
+
+-- Chat treats pipes in syntax such as "on|off" as escape codes.
+function C.Usage(id)
+  local row = C.byId[id]
+  return (row[1]:gsub("|", "||")) .. "  " .. C.Description(row)
+end
+
 function C.Choices(field)
   local source = type(field.choices) == "function" and field.choices() or field.choices
   if not source then return end
@@ -153,8 +169,8 @@ function C.Format(row, values)
       for _, choice in ipairs(choices) do if choice.key == value then found = true end end
       if not found then return nil, ns.Locale:Format("highground.commands.choose_field_label.106807", { field_label = field.label }) end
     elseif field.kind == "number" or field.kind == "number-or-reset" and value ~= "reset" then
-      local n = tonumber(value)
-      if not n or n ~= n or n == math.huge or n == -math.huge or field.min and n < field.min or field.max and n > field.max
+      local n = ns.Util.Number(value)
+      if not n or field.min and n < field.min or field.max and n > field.max
         or field.integer and n ~= math.floor(n) then return nil, ns.Locale:Format("highground.commands.enter_a_valid_field_label.8121fc", { field_label = field.label }) end
     end
     if value ~= "" then parts[#parts + 1] = value end

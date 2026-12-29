@@ -173,7 +173,7 @@ local CVARS = { range = { "nameplateMaxDistance" }, all = { "nameplateShowAll" }
 local function CVar(key)
   for _, name in ipairs(CVARS[key] or EMPTY) do
     local value = ns.Api.GetCVar(name)
-    if value ~= nil then return name, value end
+    if ns.Util.plain(value) then return name, value end
   end
 end
 
@@ -182,8 +182,9 @@ end
 function Nameplates.Get(key)
   local _, value = CVar(key)
   if value == nil then return end
-  if key == "range" then return tonumber(value) end
-  return value == "1"
+  if key == "range" then return ns.Util.Number(value) end
+  if value == "1" or value == 1 or value == true then return true end
+  if value == "0" or value == 0 or value == false then return false end
 end
 
 -- Writes one setting (range in yards, kept within RANGE) and returns the
@@ -194,13 +195,22 @@ function Nameplates.Set(key, value)
   if InCombatLockdown() then return nil, ns.Locale:Get("highground.healermarks.leave_combat_to_change_nameplate_settings.8ac511") end
   local R = Nameplates.RANGE
   if key == "range" then
+    value = ns.Util.Number(value)
+    if not value then return nil, ns.CommandCatalog.Usage("nameplates range") end
     value = math.max(R.min, math.min(R.max, math.floor(value + 0.5)))
-  else
-    value = value and 1 or 0
+  elseif type(value) ~= "boolean" then
+    return nil, ns.CommandCatalog.Usage("nameplates " .. key)
   end
-  ns.Api.SetCVar(name, tostring(value))
+  local text = key == "range" and tostring(value) or value and "1" or "0"
+  local accepted = ns.Util.value(ns.Api.SetCVar(name, text))
+  -- Some clients return nothing even on success. Always read back the
+  -- actual value, including any client-specific ceiling on range.
+  local kept = Nameplates.Get(key)
   if Nameplates.OnChange then Nameplates.OnChange() end
   -- The Team icons window and quick panel say when friendly ones are off.
   if Core.RefreshTeamIcons then Core.RefreshTeamIcons() end
-  return Nameplates.Get(key)
+  if accepted == false or kept == nil or key ~= "range" and kept ~= value then
+    return nil, ns.Locale:Get("highground.nameplates.refused")
+  end
+  return kept
 end

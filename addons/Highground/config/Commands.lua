@@ -86,6 +86,7 @@ C.Register("shared", "Highground", {
   A("config blizzard", "highground.commands.open_the_native_blizzard_addon_settings_panel.883cf3", "highground.commands.open_blizzard_settings.2c91f1"),
   L("setup", "highground.commands.choose_playstyle_presets_and_place_panels.7f827e", "setup", "highground.commands.open_playstyle_presets.c74b26"),
   L("guide", "highground.commands.browse_addons_or_start_and_resume_a.950156", "addons", "highground.commands.open_addons_and_guides.d3ec2d", { usage = "[FEATURE]", aliases = { "checklist" } }),
+  A("guide stop", "commands.guide.stop.description", "commands.guide.stop.action", { aliases = { "checklist stop" } }),
   L("alerts", "highground.commands.choose_alert_presets_and_text_sound_preferences.236bfa", "alerts", "highground.commands.open_alert_controls.6f3752"),
   A("alerts sound", "alerts.sound.command", "alerts.sound.command_label", { usage = "ALERT [SOUND]", fields = {
     ns.Localization.Define({ label = ns.Locale:Get("alerts.sound.field_alert"), choices = function()

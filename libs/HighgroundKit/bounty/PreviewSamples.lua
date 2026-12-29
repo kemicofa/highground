@@ -11,8 +11,15 @@ function Demo.Ensure()
   return Demo.state
 end
 
+-- Keep the separator and realm outside translated text. When the game
+-- has not provided either realm or ruleset, use a sample-only suffix.
+function Demo.Realm()
+  if ns.Core.myRealm and ns.Core.myRealm ~= "" then return ns.Core.myRealm end
+  return ns.Scope.Ruleset() or "Example"
+end
+
 function Demo.Sample(kind)
-  local realm, now = ns.Core.myRealm or "Realm", P.Now()
+  local realm, now = Demo.Realm(), P.Now()
   local U = ns.Util
   local unit = U.read(UnitIsPlayer, "target") and U.read(UnitIsVisible, "target")
     and ns.Core.CanonUnit("target") and "target" or "player"
@@ -56,7 +63,7 @@ function Demo.Sample(kind)
 end
 
 function Demo.BoardSamples()
-  local out, realm = {}, ns.Core.myRealm or "Realm"
+  local out, realm = {}, Demo.Realm()
   local examples = {
     { "nearby", "RoguePreview", "ROGUE", 250, "Southshore" },
     { "nearby", "MagePreview", "MAGE", 750, ns.Locale:Get("shared.previewsamples.arathi_highlands.bc8405") },
@@ -89,7 +96,7 @@ function Demo.BoardSamples()
 end
 
 function Demo.Claims()
-  local realm, now = ns.Core.myRealm or "Realm", P.Now()
+  local realm, now = Demo.Realm(), P.Now()
   local out = {}
   for i, state in ipairs({ "claimed", "claimed", "claimed", "approved", "paid", "rejected" }) do
     local mine = i > 2
@@ -108,7 +115,7 @@ function Demo.Claims()
 end
 
 function Demo.Wallet()
-  local state, realm, now = Demo.state or {}, ns.Core.myRealm or "Realm", P.Now()
+  local state, realm, now = Demo.state or {}, Demo.Realm(), P.Now()
   local rows = {
     { name = B.Me(), current = true, balance = 1253742, seenAt = now },
     { name = "BankerPreview-" .. realm, balance = 17506218, seenAt = now - 3600 },
@@ -122,7 +129,7 @@ function Demo.Wallet()
 end
 
 function Demo.Reports()
-  local name, now, realm = Demo.bounty.name, P.Now(), ns.Core.myRealm or "Realm"
+  local name, now, realm = Demo.bounty.name, P.Now(), Demo.Realm()
   return { name = name, total = 5, personal = 2, guildDeaths = 3, guildVictimCount = 2,
     status = ns.Locale:Get("shared.previewsamples.5_reported_deaths_tarren_mill.b6b173"), victims = { [B.Me()] = 2, ["ScoutPreview-" .. realm] = 3 },
     reports = { { at = now - 60, victim = ns.Core.DisplayName(B.Me()), zone = "Tarren Mill", source = "recap" },

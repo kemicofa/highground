@@ -277,16 +277,36 @@ function O.Open(embedded)
   return w
 end
 
-function O.TryOffer()
-  local state = O.State()
-  if not state.pending or state.offered or state.dismissed or state.completed then return end
-  if InCombatLockdown() or IsInInstance() then return end
+-- One startup offer at a time. Forever's per-character invitation precedes
+-- the account guide. Closing a tool or stopping a sample retries a pending
+-- offer without polling or taking over an active window.
+local offer
+local function CanOffer()
+  local state = Core.db and Core.db.onboarding
+  local pending = type(state) == "table" and state.pending and not (state.offered or state.dismissed or state.completed)
+  if not pending and not ns.Community.Pending() then return false end
+  if InCombatLockdown() or IsInInstance() or not UIParent:IsVisible() then return false end
   local active = Kit.Windows.Active()
-  if active and active:IsVisible() then return end
-  O.Open()
+  if active and active:IsVisible() then return false end
+  return not O.exploring and not ns.PreviewTests.AnyActive()
 end
 
-local function ScheduleOffer() C_Timer.After(2, O.TryOffer) end
+local function TryOffer()
+  if not CanOffer() then return end
+  if ns.Community.Pending() then ns.Community.Open() else O.Open() end
+end
+
+function O.ScheduleOffer()
+  if not CanOffer() then
+    if offer then offer.Stop() end
+    return
+  end
+  offer = offer or ns.Util.Delay("startup offers", true)
+  if not offer.pending then offer.Start(2, TryOffer) end
+end
+
+Kit.Windows.router:On("change", O.ScheduleOffer)
+UIParent:HookScript("OnShow", O.ScheduleOffer)
 
 -- The guide's own window. The hub's Addons page borrows the same frame and
 -- stays open in combat and across zones.
@@ -304,24 +324,38 @@ ns.Util.Events({
     if Core.firstInstall and not state.offered then
       ns.Util.Say(ns.Locale:Get("highground.onboarding.welcome_addons_has_switches_settings_shortcuts_and.d95fb2"))
     end
-    ScheduleOffer()
+    O.ScheduleOffer()
   end,
   PLAYER_ENTERING_WORLD = function()
-    if IsInInstance() and (O.exploring or GuideShown()) then O.Dismiss() end
-    ScheduleOffer()
+    if IsInInstance() then
+      ns.Community.HideOffer()
+      if O.exploring or GuideShown() then O.Dismiss() end
+    end
+    O.ScheduleOffer()
   end,
   PLAYER_REGEN_ENABLED = function()
     if O.win then O.win.refusal = nil end
     if O.win and O.win:IsVisible() then O.win:Refresh() end
-    ScheduleOffer()
+    O.ScheduleOffer()
   end,
   PLAYER_REGEN_DISABLED = function()
+    if offer then offer.Stop() end
+    ns.Community.HideOffer()
     -- Stop owned samples before live combat. Resuming is explicit.
     if O.SAMPLE_MODES[O.exploring] or GuideShown() then O.Dismiss() end
   end,
 }, "first installation guide")
 
+-- Close only the guide that owns the current samples. Restore the
+-- launcher when a hub page opened it, just as on a normal return.
+function O.StopGuide()
+  if O.exploring and (O.inHub or O.origin) then return O.Return() end
+  if O.exploring or GuideShown() then return O.Dismiss() end
+  ns.Util.Say(ns.Locale:Get("commands.guide.stop.none"))
+end
+
 ns.Commands.guide = function(arg)
+  if arg == "stop" then return O.StopGuide() end
   if arg and O.Find(arg) then return O.Start(arg) end
   O.Open()
 end

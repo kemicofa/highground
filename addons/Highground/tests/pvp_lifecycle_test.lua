@@ -140,7 +140,8 @@ local function rowWith(rows, tag, text)
 end
 
 t.test("timer windows rewrite their row models in place and follow structural changes", function()
-  jit.off()
+  local compiling = jit and jit.status()
+  if compiling then jit.off() end
   local sim = setup("cata", 40402)
   arathi(sim)
   local T = sim.ns.Timers
@@ -169,7 +170,7 @@ t.test("timer windows rewrite their row models in place and follow structural ch
   -- Before row reuse this minute of refreshes allocated about 1.8 MiB.
   assert(T.foreWin:IsShown(), "the forecast panel refreshed too")
   assert(allocated < 256, "a minute of timer and forecast refreshes: " .. allocated .. " KiB")
-  jit.on()
+  if compiling then jit.on() end
   sim:assertHealthy()
 end)
 

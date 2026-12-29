@@ -1,7 +1,6 @@
-local test, newClient, check = ...
+local test, newClient, equal = ...
 -- Exercise the existing full-feature setup; fresh installs are covered by onboarding.
 local function new(client, saved, configure) return newClient(client, saved or {}, configure) end
-local function equal(a, b, why) return check(a, b, why or "values match") end
 
 test("configuration links resolve tools to settings and preserve embedded setup pages", function()
   local sim = new("cata")

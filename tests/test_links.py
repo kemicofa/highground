@@ -5,9 +5,9 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
 
-ROOT = Path(__file__).resolve().parents[1]
+from support import ROOT, init_git
+
 spec = importlib.util.spec_from_file_location("check_links", ROOT / "scripts/check_links.py")
 links = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(links)
@@ -180,9 +180,8 @@ class LinkCheckTests(unittest.TestCase):
             "README.md:1: broken.md passes through symlink broken.md; link its source path",
         ])
 
-    @patch.dict(os.environ, {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, clear=True)
     def test_default_scan_reports_missing_tracked_files_and_ignores_untracked_files(self):
-        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        init_git(self, self.root)
         self.write("docs/one file.md", "[check](two.md#two)")
         self.write("docs/two.md", "# Two")
         subprocess.run(["git", "add", "docs"], cwd=self.root, check=True)

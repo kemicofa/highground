@@ -831,6 +831,7 @@ assert((ns.Locale or HighgroundLocale):Register("itIT", {
   ["highground.coachsamples.find_the_enemy_flag_carrier.a2d424"] = "Trova il portatore di bandiera nemico",
   ["highground.coachsamples.enable_flag_carrier_panel_in_game.91a521"] = "Abilita il pannello portatore di bandiera nel gioco",
   ["highground.coachsamples.the_crest_on_each_carrier_s_class.0bc6ea"] = "Lo stemma di Vexa indica la squadra avversaria. Passa il mouse sulla sua riga. In partita, fai clic sinistro per selezionare il portatore o destro per impostarlo come focus. In combattimento il gioco deve identificarlo.",
+  ["highground.coachsamples.flag_return"] = "Il timer indica quando torneranno le bandiere dopo una cattura. Se manca l’annuncio, un nuovo punto può avviare il timer quando Highground conosce già il tempo di attesa.",
   ["highground.coachsamples.meet_your_opponents.da736c"] = "Incontra i tuoi avversari",
   ["highground.coachsamples.enable_arena_panel_in_game.25e1b6"] = "Abilita il pannello Arena nel gioco",
   ["highground.coachsamples.these_sample_arena_opponents_show_the_panel.a3348a"] = "Questi avversari di arena di esempio mostrano il pannello utilizzato in una partita. Le etichette di slot identificano ogni avversario.",

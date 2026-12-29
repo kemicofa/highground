@@ -1,7 +1,7 @@
 return function(addon)
   local t = dofile("../../tools/harness.lua")(addon .. " arena specs")
   local new = dofile("../../tools/wowsim/battleground/runtime.lua")
-  local function equal(a, b, why) t.equal(a, b, why or "spec state") end
+  local equal = t.equal
   local function setup(build, configure)
     return new(build == 40402 and "cata" or "retail", {}, function(s, env)
       s.addon, s.manifest = addon, addon .. (build == 40402 and "_Cata" or "") .. ".toc"

@@ -36,6 +36,10 @@ A system announcement can use a full name, a short name or just a first name on 
 
 The shared assault clock starts when both flags are held. A flag on the ground keeps the clock running. Both flags returning home, a capture or the end of the match resets it. Joining late leaves the clock unknown until Highground observes a reset. A rogue's sap alert can match a carrier's death for ten seconds after a drop or return. Orb estimates start at pickup or first sight and end at death or after three seconds without the carrier unit.
 
+In Warsong Gulch and Twin Peaks, Highground also watches the two teams’ flag scores. The first complete reading establishes a baseline. A single new point can replace a missed capture announcement, clear the previous carriers and start the return countdown. A partial reading breaks the comparison. A changed score limit, correction or jump of several points establishes a new baseline. A winning score stops the countdown. Announcements and score updates for the same capture count once.
+
+Warsong Gulch starts with 11 seconds on WoW Forever and 23 on Cata. Highground switches to the median of recent capture-to-return times after three observations. On maps without a configured time, it waits for one observed return before showing a countdown.
+
 ## Enemy map positions
 
 Recognized battleground announcements for claiming, assaulting or defending a node place that enemy at the node with the announcement's timestamp, even when the enemy is out of view. The tooltip identifies the announcement and the pin ages, fades and expires normally. A later faction-only ownership announcement does not refresh the player's location. The actor must be identifiable on the enemy roster and the objective must match a known node; see [localized announcements](user-guide.md#localized-announcements).

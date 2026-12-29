@@ -1,7 +1,7 @@
 local t = dofile("../../tools/harness.lua")("mega bounty")
 local F = dofile("tests/bounties/public/fixture.lua")
 local test, P = t.test, F.P
-local function equal(a, b, why) return t.equal(a, b, why or "matching value") end
+local equal = t.equal
 local function B(s) return s.ns.Bounty end
 local function claimFor(s, id)
   for _, c in pairs(P(s).Data().claims) do if c.pledge == id then return c end end

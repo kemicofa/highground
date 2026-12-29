@@ -4,7 +4,7 @@
 local t = dofile("../../tools/harness.lua")("tracked enemies")
 local new = dofile("../../tools/wowsim/battleground/runtime.lua")
 local test = t.test
-local function equal(actual, expected, why) t.equal(actual, expected, why or "values match") end
+local equal = t.equal
 
 local HILLSBRAD, ARATHI = 1424, 1417
 local CHANNEL = 7

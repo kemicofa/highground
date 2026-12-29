@@ -3,7 +3,7 @@ return function(addon)
   local t = dofile("../../tools/harness.lua")(addon .. " nearby controls")
   local new = dofile("../../tools/wowsim/battleground/runtime.lua")
   local test = t.test
-  local function equal(actual, expected, why) t.equal(actual, expected, why or "values match") end
+  local equal = t.equal
   local cue = "Interface\\AddOns\\" .. addon .. "\\libs\\sounds\\nearby.ogg"
   local function setup(client, build, saved)
     return new(client, saved, function(s, env)

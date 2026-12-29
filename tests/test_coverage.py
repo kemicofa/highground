@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from support import ROOT
+from support import ROOT, init_git
 import lua_coverage as coverage
 import run_tests
 
@@ -116,7 +116,7 @@ class ReportTests(unittest.TestCase):
             (self.root / name).parent.mkdir(parents=True, exist_ok=True)
             (self.root / name).write_text(text)
         os.symlink("../../libs/Kit", self.root / "addons/Example/libs")
-        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        init_git(self, self.root)
         subprocess.run(["git", "add", "-A"], cwd=self.root, check=True)
 
     def test_report_merges_suites_through_links_and_counts_unloaded_files(self):

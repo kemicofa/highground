@@ -1,7 +1,6 @@
-local test, newClient, check = ...
+local test, newClient, equal = ...
 -- Exercise the existing full-feature setup; fresh installs are covered by onboarding.
 local function new(client, saved, configure) return newClient(client, saved or {}, configure) end
-local function equal(a, b, why) return check(a, b, why or "values match") end
 local function click(button) button.scripts.OnClick(button) end
 local function start(sim, role)
   sim:command("setup")

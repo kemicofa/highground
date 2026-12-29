@@ -1,7 +1,7 @@
 -- Exercise the real Create tab, its action list, saved macros and navigation.
 local t = dofile("../../tools/harness.lua")("macro actions")
 local new = dofile("../../tools/wowsim/battleground/runtime.lua")
-local function equal(actual, expected, why) t.equal(actual, expected, why or "builder") end
+local equal = t.equal
 
 local function setup(build)
   local s = new(build == 40402 and "cata" or "retail", nil, function(_, env)

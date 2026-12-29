@@ -837,6 +837,7 @@ assert((ns.Locale or HighgroundLocale):Register("ruRU", {
   ["highground.coachsamples.find_the_enemy_flag_carrier.a2d424"] = "Найдите вражеского флагоносца",
   ["highground.coachsamples.enable_flag_carrier_panel_in_game.91a521"] = "Включить панель флагоносцев в игре",
   ["highground.coachsamples.the_crest_on_each_carrier_s_class.0bc6ea"] = "Герб Вексы указывает на команду противника. Наведите курсор на её строку. В матче левый щелчок выбирает флагоносца целью, правый берёт его в фокус. В бою игра должна распознать флагоносца.",
+  ["highground.coachsamples.flag_return"] = "Таймер показывает, когда вернутся флаги после захвата. Если объявление пропущено, новое очко может запустить таймер, когда Highground уже знает время ожидания.",
   ["highground.coachsamples.meet_your_opponents.da736c"] = "Познакомьтесь с оппонентами",
   ["highground.coachsamples.enable_arena_panel_in_game.25e1b6"] = "Включить панель арены в игре",
   ["highground.coachsamples.these_sample_arena_opponents_show_the_panel.a3348a"] = "Эти примеры противников на арене показывают панель, используемую в матче. Подписи слотов обозначают каждого противника.",

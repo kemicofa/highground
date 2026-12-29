@@ -3,8 +3,6 @@
 -- login or when chosen; a missing or disabled one leaves English with a notice.
 -- Run from addons/Highground.
 local t = dofile("../../tools/harness.lua")("locale loading")
-local check = t.equal
-t.equal = function(a, b, why) return check(a, b, why or "values match") end
 local new = dofile("../../tools/wowsim/battleground/runtime.lua")
 local GERMAN = "HighgroundLocaleDeDE"
 

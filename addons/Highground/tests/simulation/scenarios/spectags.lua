@@ -1,5 +1,4 @@
-local test, new, check = ...
-local function equal(a, b, why) check(a, b, why or "value") end
+local test, new, equal = ...
 
 -- Spec tags (core/SpecTags.lua, ui/SpecPicker.lua): picking an enemy's spec
 -- by hand when the game hides it, sharing it with the team, and yielding to

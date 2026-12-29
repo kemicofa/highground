@@ -14,7 +14,7 @@ The sidebar has:
 - **Battlegrounds**, **Arena**, **Nearby**, **Bounties**, **Reputation** and **Macros**: each addon's own section, marked with its crest, with **Overview and enable**, **Settings**, **Previews and guide**, **Commands**, and **Appearance** for Battlegrounds, Arena, Nearby and Bounties. Each section owns its feature switches, alert categories and panel controls.
 - **Shared preferences**: **General**, **Shared appearance** and **Alerts**: minimap button, master scale and sound, language, theme, accessibility, shared HUD styling and the overall alert level. **Language** (`/hg config general`) defaults to English. Choose another WoW language or **Use game language**; the choice applies to every character and is not part of profiles. Text without a translation stays in English, and slash commands and game spell names are unchanged.
 - **Saved setups**: **Playstyle presets** and **Profiles** (settings per character and addon). Addon enable switches are not part of profiles.
-- **Help**: **Addon users** and **Help and commands**.
+- **Help** includes **Addon users** and **Help and commands**. Open a command here or on its addon's **Commands** page to fill in its fields. Changing language keeps what you typed. If a choice becomes unavailable, pick a replacement before applying.
 
 ### Guides
 

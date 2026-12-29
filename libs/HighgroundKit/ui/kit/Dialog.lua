@@ -56,6 +56,7 @@ end
 -- band, bar and border, "accent"; the border is borderAccent by default),
 -- borderAlpha, crest (brand image beside the title), headerPadding,
 -- stage (a release stage badge after the title, Kit.StageBadge),
+-- wrapTitle (grow a title-only header, call :LayoutHeader() before placing the body),
 -- noClose, onClose(self), child (temporarily replace the active tool),
 -- host (tools opened from it return to it when closed),
 -- onResume(self) (restore a host's page when returning from a child dialog).
@@ -108,7 +109,7 @@ function Kit.Dialog(name, opts)
     w.close = Kit.Button(w, "X", Z("close"), Z("close"), { onClick = function() w:Hide() end })
     Kit.Tooltip(w.close, function() return { ns.Locale:Get("highground.profilereview.close.bbfa77"), ns.Locale:Get("shared.dialog.escape_also_closes_this_window.876235") } end)
   end
-  w.header = Kit.Header(w, { title = opts.title, sub = opts.sub, titleRole = opts.titleRole,
+  w.header = Kit.Header(w, { title = opts.title, sub = opts.sub, titleRole = opts.titleRole, wrapTitle = opts.wrapTitle,
     height = header, padding = opts.headerPadding or (opts.crest and S("lg")), crest = opts.crest, close = w.close, stage = opts.stage })
   w.header:SetAllPoints(w.head)
   w.title, w.sub, w.crest = w.header.title, w.header.sub, w.header.crest
@@ -117,6 +118,19 @@ function Kit.Dialog(name, opts)
   w.content = CreateFrame("Frame", nil, w)
   w.content:SetPoint("TOPLEFT", S("lg"), -header - S("md"))
   w.content:SetPoint("BOTTOMRIGHT", -S("lg"), S("lg"))
+  if opts.wrapTitle then
+    w.rule:ClearAllPoints()
+    w.rule:SetPoint("TOPLEFT", w.head, "BOTTOMLEFT")
+    w.rule:SetPoint("TOPRIGHT", w.head, "BOTTOMRIGHT")
+    w.content:SetPoint("TOPLEFT", w.head, "BOTTOMLEFT", S("lg"), -S("md"))
+    function w:LayoutHeader()
+      self.header:Layout()
+      local height = math.max(header, self.title:GetHeight() + S("lg"))
+      if self.head:GetHeight() ~= height then self.head:SetHeight(height); self.header:Layout() end
+    end
+    w:LayoutHeader()
+    w:HookScript("OnShow", w.LayoutHeader)
+  end
   function w:SetTitle(text) self.header:SetTitle(text) end
   function w:SetSub(text) self.header:SetSub(text) end
   w:Hide()

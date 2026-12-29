@@ -178,6 +178,23 @@ return function(addon)
       sim:assertHealthy()
     end)
 
+    test(build .. ": fresh world scans can recover previously seen slots above forty", function()
+      local sim = setup(client, build)
+      local N = sim.ns.Nearby
+      sim:advance(1.12)
+      plate(sim, 59, "Before")
+      sim:event("NAME_PLATE_UNIT_REMOVED", "nameplate59")
+      sim.units.nameplate59 = { name = "After", classID = 5, enemy = true }
+      sim.env.C_NamePlate.GetNamePlates = function() error("unavailable") end
+      sim:event("ZONE_CHANGED_NEW_AREA")
+      sim:advance(1.1)
+      assert(not N.seen["After-Realm"], "a removed token stays out of normal scans")
+      sim:event("PLAYER_ENTERING_WORLD")
+      assert(N.seen["After-Realm"], "the new world supplies a fresh observation")
+      equal(N.Count(), 1, "only the current occupant counts")
+      sim:assertHealthy()
+    end)
+
     test(build .. ": 40 loading plates share bounded retries and never rescan the zone", function()
       local sim = setup(client, build)
       sim:advance(1.12)
@@ -278,6 +295,29 @@ return function(addon)
     fire(1)
     equal(N.seen["Sniper-Other"].hidden.spell, "Stealth", "stealth still applies during a burst")
     restoreSeen(); restoreSpot()
+    sim:assertHealthy()
+  end)
+
+  test("Cata fills in a combat-log encounter as soon as its plate appears", function()
+    local calls = 0
+    local sim = setup("cata", 40402, nil, function(_, env)
+      env.GetPlayerInfoByGUID = function() calls = calls + 1 end
+    end)
+    local N, H = sim.ns.Nearby, sim.ns.NearbyHistory
+    sim:advance(1.12)
+    sim.combatEvent = { sim.now, "SPELL_DAMAGE", false, "Player-1", "Scout", 0x548, 0,
+      "Creature-1", "Boar", 0xa48, 0, 133 }
+    for _ = 1, 100 do N.OnCombatLog() end
+    equal(calls, 1, "an unreadable class lookup is throttled too")
+    plate(sim, 1, "Scout", { guild = "The Watch", classID = 5 })
+    local e = assert(N.seen.Scout)
+    equal(e.class, "PRIEST", "the unit supplies class immediately")
+    equal(e.level, 60, "the unit supplies its level")
+    equal(H.Get("Scout-Realm").times, 1, "the plate completes the same encounter")
+    equal(#N.List(sim.now), 1, "one local row, whichever spelling arrived first")
+    sim.combatEvent[5], sim.combatEvent[2], sim.combatEvent[12] = "Scout-Realm", "SPELL_CAST_SUCCESS", 1784
+    N.OnCombatLog()
+    equal(e.hidden.spell, "Stealth", "qualified casts use the same local row")
     sim:assertHealthy()
   end)
 

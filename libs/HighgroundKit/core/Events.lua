@@ -293,3 +293,59 @@ function Util.Every(seconds, fn, name, module)
   handle.Start()
   return handle
 end
+
+-- One reusable alarm per owner. Only a successful schedule arms its
+-- callback. Stop releases the work even on clients with only After.
+function Util.Delay(name, cancellable)
+  local handle, task, timer, cancel, frame = {}
+  local function Clear()
+    handle.pending, task, timer, cancel = nil, nil, nil, nil
+    if frame then frame:SetScript("OnUpdate", nil); frame:Hide() end
+  end
+  function handle.Stop()
+    if not handle.pending then return end
+    local stop, old = cancel, timer
+    Clear()
+    if stop then Util.call(stop, old) end
+  end
+  local function Fire()
+    local fn = task
+    Clear()
+    Util.RunGuarded(name, fn)
+  end
+  local function Try(api, seconds, native)
+    if type(api) ~= "function" then return end
+    local function Ready()
+      if handle.pending == Ready then Fire() end
+    end
+    local ok, result = pcall(api, seconds, Ready)
+    if not ok or Util.secret(result) or result == false then return end
+    if native then
+      local method = result and Util.read(CancelMethod, result)
+      if type(method) ~= "function" then return end
+      timer, cancel = result, method
+    end
+    handle.pending = Ready
+    return true
+  end
+  function handle.Start(seconds, fn)
+    handle.Stop()
+    task = fn
+    if C_Timer and (cancellable and Try(C_Timer.NewTimer, seconds, true)
+        or Try(C_Timer.After, seconds) or not cancellable and Try(C_Timer.NewTimer, seconds, true)) then
+      return timer
+    end
+    -- Last resort when both client APIs are absent or refuse the request.
+    -- Drop the handler as soon as the alarm fires or is cancelled.
+    local function Update(_, elapsed)
+      if handle.pending ~= Update then return end
+      seconds = seconds - elapsed
+      if seconds <= 0.000001 then Fire() end
+    end
+    frame = frame or CreateFrame("Frame")
+    handle.pending = Update
+    frame:SetScript("OnUpdate", Update)
+    frame:Show()
+  end
+  return handle
+end

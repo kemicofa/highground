@@ -53,7 +53,7 @@ tools/                      WoW simulator, lint, previews and sound generators
 .github/                    coordinated CI/release workflow and reusable addon build
 ```
 
-Highground's TOCs define its version, supported interfaces, package files and publishing destinations. Builds copy linked library and feature files into its ZIP, together with the data addons, module switches and language addons. Only Highground is published.
+Highground's TOCs define its version, supported interfaces, package files and publishing destinations. The ZIP contains Highground’s own feature files, copies of the shared library files, the data addons, module switches and language addons. Only Highground is published.
 
 ## Build and test
 

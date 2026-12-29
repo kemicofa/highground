@@ -23,7 +23,7 @@ local ACTION_GAP = S("md")
 -- entry), match(entry, key, window), empty(key) (message when none match) }
 -- add a choice beside the search. It is part of the page state.
 function Kit.Browser(name, opts)
-  local w = Kit.Dialog(name, { title = opts.title, sub = opts.hint or "", width = opts.width or 760, height = opts.height or 610,
+  local w = Kit.Dialog(name, { title = opts.title, titleRole = "title", sub = opts.hint or "", width = opts.width or 760, height = opts.height or 610,
     savedKey = not opts.transient and name or nil, strata = opts.strata or "DIALOG", alpha = opts.alpha, child = opts.child })
   w.offset, w.items, w.actions = 0, {}, {}
   w.search = ns.Localization.BindWidget(Kit.Input(w, 330, ns.Locale:Get("highground.tracking.search.bce064")), { caption = "highground.tracking.search.bce064" })

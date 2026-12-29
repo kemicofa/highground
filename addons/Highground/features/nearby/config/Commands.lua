@@ -1,6 +1,5 @@
 local _, ns = ...
 local C = ns.CommandCatalog
--- Retained standalone hosts have their own slash entry points.
 if not C then return end
 C.Register("nearby", "highground.modules.nearby.f1536c", {
   C.Action("nearby", "nearby.commands.show_the_nearby_enemy_list_status_and.82e814", "nearby.commands.show_nearby_status.0fea08"),

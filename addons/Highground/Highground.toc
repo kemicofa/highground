@@ -16,8 +16,8 @@
 ## X-Package-Files: Bindings.xml README.md CHANGELOG.md LICENSE docs/*.md libs/media/*.ttf libs/media/*.tga libs/media/*.txt assets/logos/*.tga assets/sniper/*.tga assets/teamicons/*.tga sounds/*.ogg features/bounties/sounds/*.ogg libs/sounds/stealth-*.ogg libs/sounds/stealth.txt libs/sounds/alert-*.ogg libs/sounds/alerts.txt libs/sounds/nearby.ogg libs/sounds/nearby.txt
 ## OptionalDeps: BattleGroundEnemiesFixed
 
-# libs/ links to the HighgroundKit library; features/<name>/ to each standalone
-# addon's src/ (copied into the package by scripts/build.py).
+# Highground owns features/. The libs/ link points to HighgroundKit.
+# scripts/build.py copies both into the ZIP as ordinary files.
 features/battlegrounds/config/Shared.lua
 libs/locale/Library.lua
 libs/locale/Locales.lua

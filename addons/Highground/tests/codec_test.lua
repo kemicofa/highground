@@ -92,7 +92,8 @@ t.test("encoding reuses its buffers", function()
   for i = 1, 50 do list[i] = record end
   local text = string.rep("profile data ", 400)
   Codec.Pack(list); Codec.Encode64(text)
-  if jit then jit.off() end
+  local compiling = jit and jit.status()
+  if compiling then jit.off() end
   collectgarbage("collect"); collectgarbage("stop")
   local before = collectgarbage("count")
   for _ = 1, 20 do Codec.Pack(list) end
@@ -101,7 +102,7 @@ t.test("encoding reuses its buffers", function()
   for _ = 1, 20 do Codec.Decode64(Codec.Encode64(text)) end
   local base64 = collectgarbage("count") - before
   collectgarbage("restart")
-  if jit then jit.on() end
+  if compiling then jit.on() end
   -- Output strings and chunk lists remain; per-value tables do not.
   assert(packed < 160, "Pack allocated " .. packed .. " KiB")
   assert(base64 < 240, "base64 allocated " .. base64 .. " KiB")

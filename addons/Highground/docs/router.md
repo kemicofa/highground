@@ -61,7 +61,9 @@ Hub.Redirect("journal") -- replace the current entry
 
 The hub handles parenting, anchors, close buttons, dragging, transitions and returning the frame to its original parent. Register only ordinary UI pages here; secure gameplay frames keep their existing combat rules. Registration makes a page addressable from any shortcut; permanent sidebar placement remains in `hub/Hub.lua`'s `LAYOUT` and `Hub.Sections`.
 
-`Hub.GetRouter()` initializes and returns the hub router. `Hub.Navigate` uses exact route names. Existing `Hub.Open`, `Hub.Show` and `/hg config` also accept case-insensitive sidebar labels and settings page names, with Home as the fallback for an unknown page.
+`Hub.GetRouter()` initializes and returns the hub router. `Hub.Navigate` uses exact route names and forwards `replace`, `refresh` and `restoreState` to the page router. `Hub.Open`, `Hub.Show` and `/hg config` also accept translated sidebar labels and settings page names, with Home as the fallback for an unknown page. Changing language updates the current heading and history controls without adding a visit.
+
+Build a lazy dialog in the page factory, before the window coordinator starts navigation. The hub waits for the active dialog to accept the change before borrowing the page. A refusal, redirect to another dialog or a window that immediately reopens leaves the requested page out of hub history. Use a `beforeLeave` guard to protect an unsaved draft.
 
 Closing the hub (close button, Escape, `/hg`, the key binding, the minimap button or **Back to game**) ends its visit. The next open resets its history to Home or the requested page, collapses the sidebar groups and starts each settings page at the top. A page whose `beforeLeave` refuses (an unsaved draft) reopens with its history instead. The hub is only suspended when another window takes over through the coordinator, or a guide or panel placement calls `Hub.Suspend()`; finishing those returns to the same page and history. `Hub.Suspend()` keeps the hub down until the next `Hub.Open()`, even when a window above it closes. `Hub.Reload()` reloads through `ns.Modules.Reload()` and reopens the hub on its page once after login. `Hub.RegisterRoute(name, { redirect = target })` also supports aliases implemented as redirects.
 
@@ -96,7 +98,7 @@ Inputs, callback arguments, returned locations and history reads are independent
 
 ## API
 
-Instance methods use `:`. Navigation methods return `true, location` on success or `false, failure` on refusal. A failure has `code` and `message` fields.
+Instance methods use `:`. Navigation methods return `true, location` on success or `false, failure` on refusal. A failure has `code` and `message` fields. If the callback returns an error that cannot be printed, the message falls back to the failure code.
 
 | Method | Behavior |
 | --- | --- |

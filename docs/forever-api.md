@@ -35,6 +35,8 @@ There is no addon-readable channel between players in a match.
 - `CHAT_MSG_INSTANCE_CHAT` and `CHAT_MSG_PING` reach addons, but their text is secret. Ping text names the pinged unit ("Threatening alert: <name>"). No other ping event reached addons.
 - Players can raid-mark teammates but not enemy players.
 
+Highground's timer reports use a player click to run a single chat macro outside combat. [Capping's report button](https://github.com/BigWigsMods/Capping/blob/4e968a0806b0cbf02fb16a226693ef8633e7a97b/Core.lua#L878-L884) and [group selection](https://github.com/BigWigsMods/Capping/blob/4e968a0806b0cbf02fb16a226693ef8633e7a97b/Core.lua#L960-L1023) illustrate the approach that addressed [a Forever report failure](https://github.com/BigWigsMods/Capping/issues/189). The simulator checks the macro chosen on release. Confirm actual receipt with another player. The addon cannot read the message to verify delivery.
+
 What the game shares by itself still works: teammates' targets (`raidNtarget`) are unit tokens on your client while it can see the enemy.
 
 ## Enemy unit reads

@@ -1753,6 +1753,8 @@ assert((ns.Locale or HighgroundLocale):Register("ruRU", {
   ["battlegrounds.share.full"] = "Недостаточно места в сообщении чата. Сначала отправьте или очистите его.",
   ["battlegrounds.share.combat"] = "Таймеры можно отправить только вне боя. В бою игра это блокирует.",
   ["battlegrounds.share.channel_hint"] = "Щёлкните с Shift, чтобы отправить в {channel}. Для чата подземелья введите /hg call i, для крика — /hg call y.",
+  ["battlegrounds.share.timer_hint"] = "Вне боя нажмите Shift и щёлкните для отправки в {channel} или Ctrl и щёлкните для отправки в {group}.",
+  ["battlegrounds.share.last_report"] = "Последнее сообщение таймера подготовлено для {channel}. Игра не подтверждает доставку.",
   ["battlegrounds.quickcalls.sent_channel"] = "Отправлено в {channel}",
   ["battlegrounds.share.guide"] = "Щёлкните прогноз или таймер с Shift, чтобы отправить его в ваш канал оповещений. Отправка работает вне боя; в бою игра её блокирует. Здесь пример только выводится в вашем окне чата.",
   ["battlegrounds.calling.binding"] = "Объявить цель в чате",

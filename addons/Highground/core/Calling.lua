@@ -4,15 +4,20 @@ local Core = ns.Core
 -- Target calls and shift-click shares. During a match the game drops chat
 -- sent by addon code, and a chat box addon code filled sends nothing on
 -- Enter. Clicks on the enemy rows, the hero card, the timers and the call
--- key binding run a game macro instead (ns.Chat.WireShare): the player's
--- own message, sent at once, like the quick callouts.
+-- key binding use a game macro for the player's own message. Timer
+-- reports use Chat.ShareButton. Protected calls use Chat.WireShare.
 Core.CALL_CHANNELS = { s = "/s ", i = "/i ", raid = "/raid ", y = "/y ", party = "/p " }
 local CHAT_TYPES = { s = "SAY", i = "INSTANCE_CHAT", raid = "RAID", y = "YELL", party = "PARTY" }
 -- Use the game client's chat commands, independently of the addon language.
 if ns.GAME == "forever" then
   for key, chatType in pairs(CHAT_TYPES) do
-    local slash = _G["SLASH_" .. chatType .. "1"] or _G["SLASH_" .. chatType .. "3"]
-    if slash then Core.CALL_CHANNELS[key] = slash .. " " end
+    for _, i in ipairs({ "1", "3", "2" }) do
+      local slash = _G["SLASH_" .. chatType .. i]
+      if type(slash) == "string" and not ns.Util.secret(slash) and slash:match("^/[^/%s|%c]+$") then
+        Core.CALL_CHANNELS[key] = slash .. " "
+        break
+      end
+    end
   end
 end
 
@@ -54,9 +59,36 @@ local function Sample(e)
   ns.Util.Say(ns.Locale:Format("battlegrounds.share.sample", { text = Core.CallText(e) }))
 end
 
--- A timer or forecast line on the call channel.
-function Core.ShareMacro(text)
-  return ns.Chat.Macro(Core.CallChannel(), text)
+-- A Forever battleground can expose a raid or party instead of an
+-- instance group. Recheck on release. Never guess a public chat channel
+-- or reroute outside a battleground when group information is missing.
+local function TimerGroup()
+  local channels, read = Core.CALL_CHANNELS, ns.Util.read
+  if read(IsInGroup, LE_PARTY_CATEGORY_INSTANCE or 2) == false then
+    local inside, kind = ns.Util.call(IsInInstance)
+    if ns.Util.value(inside) == true and ns.Util.value(kind) == "pvp" then
+      if read(IsInRaid) == true then return channels.raid end
+      if read(IsInGroup, LE_PARTY_CATEGORY_HOME or 1) == true then return channels.party end
+    end
+  end
+  return channels.i
+end
+
+local function TimerChannel(group)
+  if ns.GAME == "forever" and (group or Core.CallChannel() == Core.CALL_CHANNELS.i) then return TimerGroup() end
+  return Core.CallChannel()
+end
+
+function Core.TimerShareHint()
+  if ns.GAME ~= "forever" then return Core.ShareHint() end
+  local group = TimerGroup()
+  local channel = Core.CallChannel()
+  if channel == Core.CALL_CHANNELS.i then channel = group end
+  return ns.Locale:Format("battlegrounds.share.timer_hint", { channel = ns.Util.Trim(channel), group = ns.Util.Trim(group) })
+end
+
+function Core.ShareMacro(text, group)
+  return ns.Chat.Macro(TimerChannel(group), text)
 end
 
 -- /hg call: addon code, so it sends only outside a match.
@@ -74,10 +106,9 @@ function Core.CallTarget(e)
   end
 end
 
--- Clients without a secure share button (no chat lockdown there) draft
--- shares in the chat box, where the player presses Enter.
-function Core.ShareInChat(text)
-  local ok, problem = ns.Chat.Draft(text, Core.CallChannel())
+-- Without the action template, offer a chat draft only when permitted.
+function Core.ShareInChat(text, group)
+  local ok, problem = ns.Chat.Draft(text, TimerChannel(group))
   if not ok then
     ns.Util.Say(problem == "full" and ns.Locale:Get("battlegrounds.share.full")
       or problem == "locked" and ns.Locale:Get("shared.chat.locked") or ns.Locale:Get("shared.share.chat_is_not_available.20aba3"))

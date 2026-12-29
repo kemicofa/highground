@@ -8,9 +8,8 @@ for _, addon in ipairs({ "Highground" }) do
         and "../../tools/wowsim/battleground/runtime.lua" or "../../tools/wowsim/runtime.lua")
       local s = new(variant[1], { locked = true }, function(sim, e)
         sim.addon = addon
-        local base, loader = "../" .. addon .. "/", sim.load
+        local base = "../" .. addon .. "/"
         sim.manifest = base .. addon .. (variant[1] == "cata" and "_Cata" or "") .. ".toc"
-        sim.load = function(self, path) return loader(self, path:sub(1, 3) == "../" and path or base .. path) end
         e.GetBuildInfo = function() return "x", "1", "Nov 4 2026", variant[2] end
       end)
       local P, M, U = s.ns.PanelControls, s.ns.Motion, s.ns.Util

@@ -8,7 +8,7 @@ The simulator runs the real addon under LuaJIT with a controlled WoW API boundar
 
 | Location | Contents |
 | --- | --- |
-| `tools/wowsim/` (repository root) | Generic simulator: `runtime.lua` (loading, events, timers, combat, slash commands and hooks), `frames.lua` (widgets), `clicks.lua` (secure clicks), `api.lua` (game API fixtures), `geometry.lua` (optional anchor resolver), `anchors.lua` (optional rejection of temporary anchor-dependency cycles), `resize.lua` (optional deferred `OnSizeChanged` and edit-box text reflow, as in the game), `clubs.lua` (optional native communities and guild club: `C_Club` with loading, disabled and unknown-member states) |
+| `tools/wowsim/` (repository root) | Generic simulator: `runtime.lua` (events, timers, combat, slash commands and hooks), `manifest.lua` (TOCs, XML and load-on-demand folders), `frames.lua` (widgets), `clicks.lua` (secure clicks), `api.lua` (game API fixtures), `geometry.lua` (optional anchor resolver), `anchors.lua` (optional rejection of temporary anchor-dependency cycles), `resize.lua` (optional deferred `OnSizeChanged` and edit-box text reflow, as in the game), `clubs.lua` (optional native communities and guild club: `C_Club` with loading, disabled and unknown-member states) |
 | `tools/harness.lua` | The test harness every `*_test.lua` uses: `test`, `equal`, `close`, pass and fail counts, `finish` |
 | `tools/lint/` | The generic validator (`lint.py`: duplicate TOC entries, XML references, unloaded modules, accidental globals, scope errors, 400-line limit, Lua 5.1 compilation), its LuaJIT global read/write scanner (`globals.lua`), the scope analyser (`scopes.py`), known findings (`baseline.txt`) and the report-only unused-code finder (`dead.py`, `references.py`) |
 | `tools/coverage.lua` | Line and function coverage for `tests/run.sh --coverage` |
@@ -140,6 +140,8 @@ Use `new("forever", savedSettings)` for the Retail manifest with WoW Forever’s
 
 `tests/battleground_casts_test.lua` covers banner casts across realms, delayed or interrupted casts, channels, chat retries across matches, probe limits, damaged spell records and translated capture previews.
 
+`luajit tests/forever_reports_test.lua` follows a ghost through a live-style Warsong Gulch countdown, checks the release action and its cleanup, and exercises instance, raid and party selection, combat and local samples. `luajit tests/battleground_share_test.lua` also covers missing template metadata, the older-client draft path and protected kill calls. These cases check the action passed to the game. To verify delivery in WoW Forever, have a teammate confirm the current time in chat after a Ctrl-click and after a Shift-click with `/hg call i` while out of combat.
+
 `tests/battleground_forecast_test.lua` exercises scoreboard updates, localized thousands separators, hidden and mismatched widgets, incomplete learning intervals, damaged rates, simultaneous captures, defenses and the translated forecast shown on screen and in chat.
 
 `luajit tests/teammate_names_test.lua` exercises ambiguous names, Forever surnames, quoted icons, role changes, delayed names, roster moves and both command pages. Run `luajit tests/simulation_test.lua teamhealers` for late, missing, cancelled or rejected inspections and to check that opening WoW’s Inspect window takes priority.
@@ -180,6 +182,8 @@ Change scenario inputs, then drive events or time. Avoid calling internal scorin
 | `new("cata" or "retail" or "forever", savedSettings)` | Fresh isolated addon environment; optional saved variables |
 | `new(client, savedSettings, configure)` | Optional `configure(sim, env)` to set game APIs or Blizzard UI fixtures before addon loading |
 | `sim.addon`, `sim.savedVariable`, `sim.manifest` | Set in `configure` to load another addon: its folder name, its saved-variables global (default `<addon>DB`) and its TOC (default `<addon>_Cata.toc` on `"cata"`, `<addon>.toc` otherwise). Highground's extension sets `Highground` and `HighgroundDB` |
+| `sim.loaded` | Ordered primary files relative to the TOC folder, including nested XML dependencies and automatic `Bindings.xml`. Each client loads a given file once. |
+| `sim.addonSaved` | Saved variables for a sibling loaded through `C_AddOns.LoadAddOn`. The simulator applies them after that folder's scripts and before its `ADDON_LOADED` event. |
 | `sim.checks` | Functions `check(sim, db)` returning error messages; every event, clock step and click runs them |
 | `sim:enemy(name, fields)` | Add a scoreboard enemy and nameplate unit; returns the mutable unit and token |
 | `sim:join(mapID, instanceID, name)` / `sim:leave()` | Deliver world/scoreboard events and advance the drivers |
@@ -214,6 +218,8 @@ Objective widgets use Blizzard's [UI widget API](https://github.com/Gethe/wow-ui
 Localized node identity uses client area IDs from [AreaTable.dbc](https://github.com/jenascore/DBC-Maps-Vmaps-430/blob/master/dbc/AreaTable.dbc), interpreted with Firelands' [AreaTableEntry layout](https://github.com/FirelandsProject/firelands-cata/blob/master/src/server/game/DataStores/DBCStructure.h). The current client supplies the localized area name. French plural/case differences and Russian declined nouns are covered without guessing which node a message means.
 
 ## Boundaries
+
+The XML loader follows external `Script` and `Include` references and reads the map pin templates. It does not interpret arbitrary inline XML code or render the interface. The Python validator checks XML syntax. From the repository root, `python3 -m unittest discover -s tests -p test_manifests.py` compares the actual load order and package contents for all three clients.
 
 This is integration coverage close to end-to-end testing, without launching WoW. The click fixture models registered down/up events, Shift attributes, the addon's secure return-target snippets and the `/targetexact`, `/focus`, `/targetlasttarget` and `/cleartarget` commands. Unsupported actions fail explicitly. It does not render pixels, model mouse hit-testing, emulate the full secure/taint or macro systems, reproduce every secret-value operation or certify undocumented server behavior. Keep the in-client checks in [development](development.md#before-release), especially for secure actions, new event formats and visual layout.
 

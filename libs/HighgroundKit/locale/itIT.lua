@@ -1745,6 +1745,8 @@ assert((ns.Locale or HighgroundLocale):Register("itIT", {
   ["battlegrounds.share.full"] = "Spazio insufficiente nel messaggio della chat. Invialo o cancellalo prima.",
   ["battlegrounds.share.combat"] = "I timer si condividono solo fuori combattimento. In combattimento il gioco lo blocca.",
   ["battlegrounds.share.channel_hint"] = "Maiusc-clic per condividere in {channel}. Usa /hg call i per la chat di istanza o /hg call y per urlare.",
+  ["battlegrounds.share.timer_hint"] = "Fuori dal combattimento, usa Maiusc-clic per condividere in {channel} o Ctrl-clic per {group}.",
+  ["battlegrounds.share.last_report"] = "Ultimo rapporto del timer preparato per {channel}. Il gioco non conferma la consegna.",
   ["battlegrounds.quickcalls.sent_channel"] = "Inviato in {channel}",
   ["battlegrounds.share.guide"] = "Maiusc-clic sulla previsione o su un timer per inviarli nel tuo canale degli annunci. Si invia fuori combattimento; in combattimento il gioco lo blocca. Qui l'esempio compare solo nella tua finestra di chat.",
   ["battlegrounds.calling.binding"] = "Annuncia in chat il bersaglio da uccidere",

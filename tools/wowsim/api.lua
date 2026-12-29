@@ -37,7 +37,10 @@ return function(sim, env)
   -- ({ Highground = true } makes a standalone addon stand by) and
   -- load-on-demand folders beside it (sim:loadAddOn, runtime.lua).
   env.C_AddOns = {
-    GetAddOnMetadata = function(name, field) if name == sim.addon then return (sim.metadata or EMPTY)[field] end end,
+    GetAddOnMetadata = function(name, field)
+      if name == sim.addon then return (sim.metadata or EMPTY)[field] end
+      return ((sim.addonMetadata or EMPTY)[name] or EMPTY)[field]
+    end,
     IsAddOnLoaded = function(name)
       return name == sim.addon or (sim.otherAddons or EMPTY)[name] == true or sim.addons[name] ~= nil
     end,
@@ -49,7 +52,8 @@ return function(sim, env)
     local parts = {}; for part in (text .. delimiter):gmatch("(.-)" .. delimiter) do parts[#parts + 1] = part end
     return unpack(parts)
   end
-  env.UNKNOWNOBJECT, env.LE_PARTY_CATEGORY_INSTANCE = "Unknown", 1
+  env.UNKNOWNOBJECT = "Unknown"
+  env.LE_PARTY_CATEGORY_HOME, env.LE_PARTY_CATEGORY_INSTANCE = 1, 2
   env.UnitName = function(token)
     local name = read(token, "name")
     if sim.regionalNames and type(name) == "string" then
@@ -113,6 +117,7 @@ return function(sim, env)
   env.InCombatLockdown = function() return sim.combat end
   env.IsMouseButtonDown = function(button) return sim.mouseDown == button end
   env.IsShiftKeyDown = function() return sim.shift or false end
+  env.IsControlKeyDown = function() return sim.control or false end
   env.GetInstanceInfo = function()
     return sim.mapName, sim.instanceType or "none", 0, "", 10, 0, false, sim.instanceID
   end

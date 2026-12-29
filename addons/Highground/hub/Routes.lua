@@ -33,6 +33,9 @@ local function Find(w, key)
 end
 
 local function Enter(section, to)
+  if not Hub.win:IsShown() and not ns.Options.CanBorrow() then
+    return false, ns.Locale:Format("highground.routes.page_is_unavailable_section_key.fdf871", { section_key = section.key })
+  end
   local config = ns.OptionsConfig.pages[section.key]
   local owner = config and config.module or Hub.ModuleRoutes[section.key]
   if owner and not ns.Modules.Active(owner) then

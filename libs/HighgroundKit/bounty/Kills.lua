@@ -1,5 +1,5 @@
 local _, ns = ...
-local B = ns.Bounty
+local B, U = ns.Bounty, ns.Util
 local K = { recent = {}, fatal = {} }
 B.Kills = K
 local SPELLS = { SPELL_DAMAGE = true, SPELL_PERIODIC_DAMAGE = true, RANGE_DAMAGE = true,
@@ -50,6 +50,12 @@ function K.ValidCause(cause)
     or cause.event == "ENVIRONMENTAL_DAMAGE" and ENVIRONMENT[cause.environment] ~= nil
 end
 
+-- Uncredited observations belong in local history only. Every claim path,
+-- including imported and organization reports, uses the same boundary.
+function K.Reportable(evidence, cause)
+  return evidence ~= "observed death" and K.ValidEvidence(evidence) and K.ValidCause(cause)
+end
+
 function K.CauseText(cause)
   if not cause or not K.ValidCause(cause) then return ns.Locale:Get("shared.kills.cause_unavailable.e648ef") end
   local text = cause.spellName or ENVIRONMENT[cause.environment] or ns.Locale:Get("shared.kills.melee_attack.6206f3")
@@ -80,17 +86,32 @@ end
 function K.Unpack(text)
   if type(text) ~= "string" or #text > 1024 then return end
   local value = ns.Codec.Unpack(ns.Codec.Decode64(text))
-  if type(value) == "table" and K.ValidEvidence(value.evidence) and K.ValidCause(value.cause) then return value end
+  if type(value) == "table" and K.Reportable(value.evidence, value.cause) then return value end
 end
 
 -- A named honor award includes assists. Never call it a verified killing blow.
 function K.HonorName(message)
   local name = ns.Honor.Name(message)
-  return name and ns.Core.Canon(name) or nil
+  if not name then return end
+  local canon = ns.Core.Canon(name)
+  if ns.Caps.hideRealmNames or name:find("-", 1, true) then return canon end
+  -- A short Retail honor line usually means our realm. Do not send a
+  -- reward report when the journal or active rewards contradict that.
+  if not B.Known(name) then return end
+  local key, short = B.Key(name), name:lower() .. "-"
+  if ns.NearbyHistory then
+    local known, ambiguous = ns.NearbyHistory.KnownName(name)
+    if ambiguous or known and B.Key(known) ~= key then return end
+  end
+  for _, pot in ipairs(B.Pot.All()) do
+    local other = B.Key(pot.name)
+    if other and other ~= key and other:sub(1, #short) == short then return end
+  end
+  return canon
 end
 
-function K.Handle(name, evidence, guid, cause)
-  if not B.Enabled() then return end
+function K.Handle(name, evidence, guid, cause, killedAt)
+  if not B.Enabled() or not B.Known(name) then return end
   local key, now = B.Key(name), GetTime()
   if not key or now - (K.recent[key] or -math.huge) < 5 then return end
   -- Death reports require exact identity. Sighting-only first-name matching
@@ -122,13 +143,13 @@ function K.Handle(name, evidence, guid, cause)
     end
   end
   if not b then return end
+  for k, at in pairs(K.recent) do if now - at >= 5 then K.recent[k] = nil end end
   K.recent[key] = now
-  local killedAt = B.Public.Now()
+  killedAt = killedAt or B.Public.Now()
   local reported, message
   local record = K.Record(b, evidence, guid, killedAt, cause)
-  -- An observed environmental death does not establish who caused it.
-  if evidence ~= "observed death" then
-    if pot then reported, message = B.Pot.Claim(pot, killedAt, evidence, true, cause, guid) end
+  if pot and K.Reportable(evidence, cause) then
+    reported, message = B.Pot.Claim(pot, killedAt, evidence, true, cause, guid)
   end
   record.reported = reported ~= nil
   record.reportText = message or (evidence == "observed death" and ns.Locale:Get("shared.kills.no_report_sent_the_game_did_not.d1e446")
@@ -140,56 +161,93 @@ function K.Handle(name, evidence, guid, cause)
   B.Emit("updated")
 end
 
+-- Independent credit can arrive after environmental or transferred damage.
+-- Keep arrival order for the poster queue, and retire each pending event
+-- by victim. One timer covers the same two seconds as the cause lookup.
+local grace, pending, alarm = 2, {}
+local function Forget(guid)
+  local hit = K.fatal[guid]
+  if not hit then return end
+  K.fatal[guid] = nil
+  for i = 1, #pending do
+    if pending[i] == hit then table.remove(pending, i); break end
+  end
+  if #pending == 0 then alarm.Stop() end
+  return hit
+end
+
+local function Observe()
+  local now = GetTime()
+  while pending[1] and pending[1].at + grace <= now + 0.000001 do
+    local hit = table.remove(pending, 1)
+    K.fatal[hit.guid] = nil
+    if hit.scope == ns.Scope.Character() then
+      U.Guard("bounty observation", K.Handle, hit.name, "observed death", hit.guid, hit.cause, hit.killedAt)
+    end
+  end
+  if pending[1] then alarm.Start(pending[1].at + grace - now, Observe) end
+end
+
+local function WaitForCredit(name, guid, cause)
+  local scope = ns.Scope.Character()
+  if not scope or K.fatal[guid] or #pending >= 256 then return end
+  local hit = { at = GetTime(), killedAt = B.Public.Now(), name = name, guid = guid, cause = cause, scope = scope }
+  K.fatal[guid], pending[#pending + 1] = hit, hit
+  alarm = alarm or U.Delay("bounty observations", true)
+  if not alarm.pending then alarm.Start(grace, Observe) end
+end
+
 function K.CombatLog()
   if not B.Enabled() then return end
   local _, sub, _, source, _, _, _, guid, name, flags, _, a, b, c, _, e = CombatLogGetCurrentEventInfo()
-  if type(guid) ~= "string" or type(name) ~= "string" then return end
-  -- Most events are neither kills nor lethal hits: settle that before
-  -- reading GUIDs or building a cause.
+  -- Most events are neither kills nor lethal hits. Reject them before
+  -- reading GUIDs, constructing a cause or walking a full reward board.
+  if U.secret(sub) then return end
   local overkill
   if sub == "SWING_DAMAGE" then overkill = b
   elseif sub == "ENVIRONMENTAL_DAMAGE" then overkill = c
   elseif SPELLS[sub] then overkill = sub == "SPELL_INSTAKILL" and 0 or e
   elseif sub ~= "PARTY_KILL" then return end
-  if not guid:find("^Player%-") and not (type(flags) == "number" and bit.band(flags, 0x400) ~= 0) then return end
-  if sub ~= "PARTY_KILL" and (type(overkill) ~= "number" or overkill < 0) then K.fatal[guid] = nil; return end
-  local mine, pet = source == UnitGUID("player"), source ~= nil and source == UnitGUID("pet")
+  guid, name = U.value(guid), U.value(name)
+  if type(guid) ~= "string" or guid == "" or type(name) ~= "string" or name == "" then return end
+  if not guid:find("^Player%-.") and not (U.plain(flags) and type(flags) == "number" and bit.band(flags, 0x400) ~= 0) then return end
+  if sub ~= "PARTY_KILL" and not (U.plain(overkill) and type(overkill) == "number" and overkill >= 0 and overkill < math.huge) then
+    Forget(guid); return
+  end
+  source = U.value(source)
+  local identified = type(source) == "string" and source ~= ""
+  local mine = identified and source == U.read(UnitGUID, "player")
+  local pet = identified and source == U.read(UnitGUID, "pet")
   if sub == "PARTY_KILL" then
     if not (mine or pet) then return end
-    local hit = K.fatal[guid]
-    local cause = hit and GetTime() - hit.at <= 2
-      and (hit.source == source or hit.cause.event == "ENVIRONMENTAL_DAMAGE") and hit.cause or nil
-    K.Handle(name, "observed killing blow", guid, cause)
-    K.fatal[guid] = nil
+    local hit = Forget(guid)
+    if hit and (hit.scope ~= ns.Scope.Character() or GetTime() - hit.at > grace or B.Key(hit.name) ~= B.Key(name)) then hit = nil end
+    K.Handle(name, "observed killing blow", guid, hit and hit.cause, hit and hit.killedAt)
     return
   end
+  local indirect = sub == "ENVIRONMENTAL_DAMAGE" or sub == "DAMAGE_SPLIT"
+  if not indirect then
+    Forget(guid)
+    if not (mine or pet) then return end
+  end
+  if not B.Known(name) then return end
   local cause
   if sub == "SWING_DAMAGE" then cause = { event = sub }
-  elseif sub == "ENVIRONMENTAL_DAMAGE" then cause = { event = sub, environment = a }
-  else cause = { event = sub, spellID = a, spellName = b } end
-  if not K.ValidCause(cause) then K.fatal[guid] = nil; return end
-  local target = B.Pot.Find(name) or B.Organizations.Find(name) or B.Personal()[B.Key(name)]
-  if not target then return end
+  elseif sub == "ENVIRONMENTAL_DAMAGE" then cause = { event = sub, environment = U.value(a) }
+  else cause = { event = sub, spellID = U.value(a), spellName = U.value(b) } end
+  if not K.ValidCause(cause) then Forget(guid); return end
+  if indirect then return WaitForCredit(name, guid, cause) end
   if pet then cause.pet = true end
-  local count = 0
-  for key, hit in pairs(K.fatal) do
-    if GetTime() - hit.at > 2 then K.fatal[key] = nil else count = count + 1 end
-  end
-  if count >= 256 then wipe(K.fatal) end
-  local hit = { cause = cause, at = GetTime(), source = source }
-  K.fatal[guid] = hit
-  if mine or pet then K.Handle(name, "observed killing blow", guid, cause)
-  elseif sub == "ENVIRONMENTAL_DAMAGE" then
-    -- Give PARTY_KILL credit arriving with this death priority over observation.
-    C_Timer.After(0.1, function()
-      if K.fatal[guid] == hit then K.Handle(name, "observed death", guid, cause); K.fatal[guid] = nil end
-    end)
-  end
+  K.Handle(name, "observed killing blow", guid, cause)
 end
 
 function K.Honor(_, message)
+  if not B.Enabled() then return end
   local name = K.HonorName(message)
   if name then K.Handle(name, "honor credit") end
 end
 
-B.Listen("scope", function() wipe(K.recent); wipe(K.fatal) end)
+B.Listen("scope", function()
+  if alarm then alarm.Stop() end
+  wipe(pending); wipe(K.recent); wipe(K.fatal)
+end)

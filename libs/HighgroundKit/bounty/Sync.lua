@@ -149,6 +149,9 @@ function Bounty.Tick(now)
 end
 
 function Bounty.Claim(name, guildOnly, killedAt, evidence, quiet, cause, organization)
+  if not Bounty.Kills.Reportable(evidence or "manual report", cause) then
+    return nil, ns.Locale:Get("shared.potclaims.invalid_kill_report.2887b6")
+  end
   killedAt = killedAt or Bounty.Public.Now()
   local pot = not guildOnly and Bounty.Pot.Find(name)
   if pot and #pot.contributions > 1 then return Bounty.Pot.Claim(pot, killedAt, evidence, quiet, cause) end

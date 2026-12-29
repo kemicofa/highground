@@ -49,7 +49,9 @@ function Demo.Replay()
     end
     B.AnnounceShared(b, true); Demo.Dock(B.Matches.previewWin)
   elseif key == "kill" then
-    B.OnKilled(b, B.Public.ClaimMessage(2), true); Demo.Dock(B.Proof.Preview(b))
+    local item = Demo.ProofItem()
+    if item.evidence ~= "observed death" then B.OnKilled(b, B.Public.ClaimMessage(2), true) end
+    Demo.Dock(B.Proof.Preview(b, item))
   end
   Demo.Refresh()
 end

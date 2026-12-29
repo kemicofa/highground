@@ -34,6 +34,9 @@ local function Completed(success)
 end
 
 local function Description(item)
+  if item.evidence == "observed death" then
+    return table.concat({ B.Kills.EvidenceText(item.evidence, true), U.Exact(item.at), B.Kills.CauseText(item.cause), item.reportText }, "\n")
+  end
   local text = ns.Locale:Format("shared.proof.value1_value3_killing_blow_value5.5fdfc2", { value1 = B.Kills.EvidenceText(item.evidence, true), value3 = ns.Util.Exact(item.at), value5 = B.Kills.CauseText(item.cause) })
   local c = not item.preview and B.Ledger.Find(item.bounty.name, item.at)
   local status = c and (B.Ledger.Tracking(c) and ns.Locale:Get("shared.proof.saved_to_your_private_history.719c5c")
@@ -65,7 +68,10 @@ function P.Refresh(item)
   w.check:SetShown(item.screenshot == true)
   w.close:SetEnabled(not item.capturing)
   w.details:SetEnabled(not item.capturing)
-  w.details:SetText(B.Ledger.Find(item.bounty.name, item.at) and ns.Locale:Get("highground.coachbountysamples.view_report.7398c9") or ns.Locale:Get("shared.boardactions.view_bounty.be066d"))
+  local observation = item.evidence == "observed death"
+  ns.Localization.Bind(w.proof, observation and "bounty.copy.observation" or "shared.proof.copy_proof_optional.34c260")
+  ns.Localization.Bind(w.details, not observation and B.Ledger.Find(item.bounty.name, item.at)
+    and "highground.coachbountysamples.view_report.7398c9" or "shared.boardactions.view_bounty.be066d")
   w.retry:SetShown(item.captureState == "failed" or item.capturing == true)
   w.retry:RefreshBusy()
   B.Wanted.Layout(w, B.Wanted.PopupWidth())
@@ -157,7 +163,7 @@ function P.Build()
   w.details = ns.Localization.Bind(Kit.Button(w, ns.Locale:Get("highground.coachbountysamples.view_report.7398c9"), 280, 30, { tone = "posterPrimary", onClick = function()
     local item = w.item
     if not item then return end
-    local report = B.Ledger.Find(item.bounty.name, item.at)
+    local report = item.evidence ~= "observed death" and B.Ledger.Find(item.bounty.name, item.at)
     if report then B.Ledger.Open(item.bounty.name, item.at, report.id)
     else B.Public.OpenDetails(item.bounty.name) end
     w:Hide()
@@ -225,7 +231,11 @@ function P.Preview(b, item)
     end)
     w:SetScript("OnHide", function(self) if not self:IsShown() then self:StopMovingOrSizing() end end)
     if UISpecialFrames then table.insert(UISpecialFrames, (ns.FRAME_PREFIX or "Highground") .. "BountyKilledPreview") end
-    w.details = ns.Localization.Bind(Kit.Button(w, ns.Locale:Get("shared.proof.view_sample_report.450829"), 280, 30, { tone = "posterPrimary", onClick = function() B.Preview.OpenClaims() end }), "shared.proof.view_sample_report.450829")
+    w.details = ns.Localization.Bind(Kit.Button(w, ns.Locale:Get("shared.proof.view_sample_report.450829"), 280, 30, { tone = "posterPrimary", onClick = function()
+      if w.item and w.item.evidence == "observed death" then
+        if B.Preview.testing then B.Preview.TestDetails(B.Preview.row) else B.Details.Open(B.Preview.row, true) end
+      else B.Preview.OpenClaims() end
+    end }), "shared.proof.view_sample_report.450829")
     w.proof = ns.Localization.Bind(Kit.Button(w, ns.Locale:Get("shared.proof.copy_sample_proof_optional.96412b"), 280, 28, { tone = "posterSecondary", onClick = function() B.Exchange.Proof(w.item) end }), "shared.proof.copy_sample_proof_optional.96412b")
     w.close = Kit.Button(w, "×", 24, 24, { tone = "posterSecondary", onClick = function() w:Hide() end }); w.close:SetPoint("TOPRIGHT", -8, -8)
     w.check = (w.content or w):CreateTexture(nil, "OVERLAY"); w.check:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
@@ -237,8 +247,11 @@ function P.Preview(b, item)
     ns.Core.OnFontScaleChange(function() if w:IsShown() then B.Wanted.Layout(w, B.Wanted.PopupWidth()) end end)
   end
   item = item or B.Preview.ProofItem()
-  w.details:SetText(B.Preview.testing and ns.Locale:Get("highground.coachbountysamples.view_report.7398c9") or ns.Locale:Get("shared.proof.view_sample_report.450829"))
-  w.proof:SetText(B.Preview.testing and ns.Locale:Get("shared.proof.copy_proof_optional.34c260") or ns.Locale:Get("shared.proof.copy_sample_proof_optional.96412b"))
+  local observation = item.evidence == "observed death"
+  ns.Localization.Bind(w.details, observation and "shared.boardactions.view_bounty.be066d"
+    or B.Preview.testing and "highground.coachbountysamples.view_report.7398c9" or "shared.proof.view_sample_report.450829")
+  ns.Localization.Bind(w.proof, observation and "bounty.copy.observation"
+    or B.Preview.testing and "shared.proof.copy_proof_optional.34c260" or "shared.proof.copy_sample_proof_optional.96412b")
   w.retry:SetText(B.Preview.testing and ns.Locale:Get("shared.proof.retry_screenshot.09452c") or ns.Locale:Get("shared.proof.retry_sample_capture.f2f55b"))
   Kit.PlaceWindow(w, "bountyKilled", { "TOPRIGHT", "TOPRIGHT", -36, -90 })
   w.item = item
@@ -249,8 +262,8 @@ function P.Preview(b, item)
   w.secondaryAction = w.proof
   local title, status = Heading(item.evidence)
   B.Wanted.Fill(w, b, { title = title, status = ns.Locale:Format("shared.proof.preview_status.55eaf3", { status = status }), preview = true, compact = true,
-    width = B.Wanted.PopupWidth(), owner = ns.Locale:Get("shared.copy.sample_report_awaiting_reward_review.fe80c8"), location = ns.Locale:Get("shared.preview.tarren_mill.f2b545"),
-    detail = Description(item), progress = B.Preview.Progress(b),
+    width = B.Wanted.PopupWidth(), owner = observation and "" or ns.Locale:Get("shared.copy.sample_report_awaiting_reward_review.fe80c8"), location = ns.Locale:Get("shared.preview.tarren_mill.f2b545"),
+    detail = Description(item), progress = observation and "" or B.Preview.Progress(b),
     tracking = B.Preview.testing and (B.Preview.state.interest == "tracking" and ns.Locale:Get("shared.matches.tracking.9ad1ea") or ns.Locale:Get("shared.matches.not_tracking.7b1dc4")) or nil,
     portraitLabel = b.previewPortraitLabel })
   w:Show()

@@ -290,6 +290,27 @@ test("community sightings and portraits arrive only in their native organization
   equal(B(hunter).Portraits.Record(b.name).displayID, 123)
 end)
 
+test("a community refresh reaches the requester beyond a full queue without broadcasting", function()
+  local s, hunter = New("Owner"), New("Hunter", { realm = "Other" })
+  local b = B(s)
+  Post(s, "club:42")
+  F.flush(s) -- The requester missed this update.
+  for n = 1, 150 do
+    local name = "Ally" .. n .. "-Realm"
+    s.native[42].members[name] = { name = name, memberId = name, role = 4, presence = 1 }
+  end
+  assert(B(hunter).RequestSync("club:42"))
+  Deliver(hunter, s)
+  b.Tick(s.now + 10)
+  local packets = Deliver(s, hunter)
+  local found = B(hunter).Guild("club:42")["enemy-realm"]
+  assert(found and found.state == "approved", "requester received the entry")
+  for _, packet in ipairs(packets) do
+    equal(packet.channel, "WHISPER", "direct reply")
+    equal(packet.target, "Hunter-Other", "only the requester hears the answer")
+  end
+end)
+
 test("community refresh uses moderator authority and community exports grant no board access", function()
   local owner, hunter = New("Owner"), New("Hunter", { realm = "Other" })
   local b = Post(owner)

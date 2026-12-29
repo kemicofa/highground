@@ -25,15 +25,15 @@ Measured regressions and fixes behind the [failures to check for](performance.md
 
 ## Reproduce the 2.49 regression
 
-From `addons/HighgroundReputation/`:
+From `addons/Highground/`:
 
 ```sh
-luajit tests/performance_test.lua
+luajit tests/reputation_performance_test.lua
 luajit ../../tools/performance_reputation.lua 1000 20 community
 luajit ../../tools/performance_reputation.lua 1000 20 guild
 ```
 
-The profiler loads the real Highground manifest with closed UI and fresh saved data. Its fixture gives native member lookups constant cost so it measures addon work, not the simulator's roster search. It disables JIT and measures allocations with diagnostic GC control. To compare old releases, copy the profiler and `tests/performance_fixture.lua` into a temporary checkout of each release and run the same commands.
+The profiler loads the real Highground manifest with closed UI and fresh saved data. Its fixture gives native member lookups constant cost so it measures addon work, not the simulator's roster search. It disables JIT and measures allocations with diagnostic GC control. The current [fixture](../addons/Highground/tests/reputation/performance_fixture.lua) uses Highground’s embedded Reputation module. For an older release, use its matching profiler, fixture and addon folder in a separate checkout.
 
 For the community case, ten idle ticks fell from **800,000 to 800 member reads**, **800 to zero roster enumerations**, and roughly **130 MiB to 0.94 MiB of allocations**. The new guild/community work budgets and request-cadence test fail on unmodified 2.49. The permission test also verifies that indexed lookups do not preserve stale roles or identities.
 
@@ -49,7 +49,7 @@ A rising addon memory counter is not by itself evidence of a leak: temporary all
 
 ## Closed-window community activity
 
-For discovery bandwidth as well as CPU and heap costs, run `luajit ../../tools/performance_reputation_discovery.lua guild 1000 20 5` from `addons/HighgroundReputation/`, then repeat with `community`. This exercises a fresh account with the UI closed and no responding addons. It reports Reputation payload bytes and frames separately from roster work, temporary allocation and post-collection retention. Simulator send logs are discarded before the retained-heap sample. Wire headers and server broadcast fan-out are outside the payload-byte count; a guild broadcast is one outgoing frame but may reach many clients. Compare this unanswered-discovery case with successful discovery, late logins, roster churn and pending reports before changing the protocol.
+For discovery bandwidth as well as CPU and heap costs, run `luajit ../../tools/performance_reputation_discovery.lua guild 1000 20 5` from `addons/Highground/`, then repeat with `community`. This exercises a fresh account with the UI closed and no responding addons. It reports Reputation payload bytes and frames separately from roster work, temporary allocation and post-collection retention. Simulator send logs are discarded before the retained-heap sample. Wire headers and server broadcast fan-out are outside the payload-byte count; a guild broadcast is one outgoing frame but may reach many clients. Compare this unanswered-discovery case with successful discovery, late logins, roster churn and pending reports before changing the protocol.
 
 The announcement/candidate change compared against `0c1de8e` with the same profiler, LuaJIT interpreter mode and 1,000 members/20 moderators. Five-minute totals below are medians of three runs; allocation samples stop GC only inside the diagnostic, then restart and collect between minutes. These are addon/simulator costs, not game frame times or server wire bytes.
 
@@ -161,12 +161,12 @@ active. The transport also skips constructing and sorting a job-key list when
 there are no snapshot jobs, saving the otherwise idle 300 empty lists/min.
 
 Run `luajit ../../tools/performance_reputation_idle.lua followed suspended Highground`
-from `addons/HighgroundReputation/`. The same two-community, three-minute fixture
+from `addons/Highground/`. The same two-community, three-minute fixture
 falls from **568–580 KiB/min to 0–24 KiB/min** (about **98% less** over the run).
 Hidden main-window refreshes and choice rebuilds fall from 27–28/min to zero;
 periodic discovery still runs. Both runs create zero new UI objects and have
-essentially flat post-collection heap. Regression budgets exercise actual timers
-in both hosts on Cataclysm, Retail and Forever, including retained drafts and
+essentially flat post-collection heap. Regression budgets exercise Highground’s timers
+on Cataclysm, Retail and Forever, including retained drafts and
 membership loss without an event before returning to the form.
 
 This reproduction does not establish the full cause of the client's 467 KiB/min
@@ -192,7 +192,7 @@ guild/community, with global resets retained for reconnect/world transitions;
 empty report tables skip the permission sweep. Nonempty reports, private reads
 and every transmission retain their existing live authorization.
 
-From `addons/HighgroundReputation/`, run
+From `addons/Highground/`, run
 `luajit ../../tools/performance_reputation_idle.lua followed never Highground guild-events`.
 It replays six native guild roster events/minute with two followed communities,
 offline moderators and no UI. Over three minutes, native community scans fall
@@ -200,7 +200,7 @@ from 36 to 2; allocations fall from 230–299 to 195–259 KiB/min (about 14% ov
 run), with essentially flat post-collection heap and empty queues. This small
 fixture measures all callbacks triggered by the event, including shared hosts;
 avoiding full native roster scans also removes work that grows with community
-size. Regression cases cover both Reputation hosts, Cataclysm, Retail and Forever,
+size. Regression cases cover Highground on Cataclysm, Retail and Forever,
 targeted and global invalidation, live demotion, ID replacement and private-note
 cleanup. The live capture above predates this second change; its remaining
 allocation rate must not be described as post-fix retained-memory growth.
@@ -244,7 +244,7 @@ their interactions. The optimization adds two scalar fields to each animated
 region, no global ownership table or runtime GC changes. Live follow-up is
 still needed before claiming the client's remaining memory growth is resolved.
 
-Run `luajit ../../tools/performance_reputation_idle.lua followed` and repeat with `paused` from `addons/HighgroundReputation/`. Both modes keep two saved organizations and offline moderators, with no pending traffic. Between discovery checks, the fix reduces **1,200 membership lookups and about 1.3 MiB/min allocated to zero lookups and 19 KiB/min**. Following minutes include the scheduled full sweep and remain below 46 KiB in this fixture. Regression tests preserve immediate live authorization for private reads, moderation and outgoing fragments, plus periodic cleanup after a missed demotion event.
+Run `luajit ../../tools/performance_reputation_idle.lua followed` and repeat with `paused` from `addons/Highground/`. Both modes keep two saved organizations and offline moderators, with no pending traffic. Between discovery checks, the fix reduces **1,200 membership lookups and about 1.3 MiB/min allocated to zero lookups and 19 KiB/min**. Following minutes include the scheduled full sweep and remain below 46 KiB in this fixture. Regression tests preserve immediate live authorization for private reads, moderation and outgoing fragments, plus periodic cleanup after a missed demotion event.
 
 The subsequent foreground capture confirmed the allocation reduction with the main UI closed:
 
@@ -260,7 +260,7 @@ The subsequent foreground capture confirmed the allocation reduction with the ma
 
 Reputation allocations fell about 94% with nearly unchanged callback frequency. All observed queues, peers, probes and incoming buffers remained empty, and the historical error count stayed at 383. Total Lua heap fell by 3.54 MiB during the run, showing that collection occurred; the remaining 1.59 MiB increase in the addon counter is not a measurement of retained leakage. These captures confirm the idle allocation fix, but do not establish long-term retained-memory behavior or recovery to the original reporter's 144 FPS baseline.
 
-From `addons/HighgroundReputation/`, run:
+From `addons/Highground/`, run:
 
 ```sh
 luajit ../../tools/performance_background.lua 1000 20 community idle 5

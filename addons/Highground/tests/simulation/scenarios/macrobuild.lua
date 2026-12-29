@@ -166,9 +166,8 @@ end)
 
 test("suggestion list scrolls through every match", function()
   local sim = new("retail")
-  local buffs = {}
-  for i = 1, 14 do buffs[i] = { name = "Buff " .. i, icon = i } end
-  sim.units.player.buffs = buffs
+  sim.units.player.buffs = {}
+  for i = 1, 14 do sim.units.player.buffs[i] = { name = "Buff " .. i, icon = i } end
   sim:command("macros build")
   local p = sim.ns.Macros.BuildPanel.frame
   p.beforeGroup.header.scripts.OnClick(p.beforeGroup.header)

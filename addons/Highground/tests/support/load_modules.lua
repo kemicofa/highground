@@ -14,6 +14,7 @@ return function(subsystem, env, ns)
     ns.Caps = caps
   end
   setfenv(assert(loadfile("libs/core/Scope.lua")), env)("Highground", ns)
+  if subsystem == "map" then setfenv(assert(loadfile("libs/core/Names.lua")), env)("Highground", ns) end
   setfenv(assert(loadfile("libs/pvp/Units.lua")), env)("Highground", ns)
   setfenv(assert(loadfile("libs/pvp/Events.lua")), env)("Highground", ns)
   -- Battleground subsystems live in the Battlegrounds addon (features/battlegrounds);

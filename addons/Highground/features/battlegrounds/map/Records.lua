@@ -6,9 +6,10 @@ local Intel = ns.Intel
 ---------------------------------------------------------------------------
 
 -- One record per enemy, rewritten in place on each sighting or death.
-local function Store(key, x, y, r, t, by, area, how, near, dead)
+local function Store(key, x, y, r, t, by, area, how, near, dead, observerKey)
   local it = Intel.intel[key] or {}
   Intel.intel[key] = it
+  it.observerKey = observerKey
   it.x, it.y, it.r, it.t, it.by, it.area, it.how, it.near, it.dead = x, y, r, t, by, area, how, near, dead
 end
 
@@ -16,7 +17,7 @@ end
 -- located sighting wins, then the tighter radius. A melee range to an
 -- unlocated observer gives no map accuracy. Death needs a later sighting.
 -- near: for how == "recent", the anchored area the observer just left.
-function Intel.Record(key, x, y, r, by, seenAt, area, how, near)
+function Intel.Record(key, x, y, r, by, seenAt, area, how, near, observerKey)
   if not (x or area or how == "unknown") then
     return
   end
@@ -37,13 +38,16 @@ function Intel.Record(key, x, y, r, by, seenAt, area, how, near)
         local currentRadius = cur.x and cur.r or math.huge
         local radius = x and r or math.huge
         if currentRadius < radius or (currentRadius == radius and cur.t > seenAt) then return end
+        -- A teammate targeting the same enemy must not cancel our direct
+        -- report in this scan. A newer or more precise report still wins.
+        if currentRadius == radius and cur.t == seenAt and observerKey and Intel.mine[key] then return end
       end
     end
   end
   local wasDead = cur and cur.dead
-  Store(key, x, y, r, seenAt, by, area, how, near)
+  Store(key, x, y, r, seenAt, by, area, how, near, nil, observerKey)
   Intel.intel[key].aliveAt = latest
-  if by ~= Intel.myName then Intel.mine[key] = nil end
+  if observerKey or by ~= Intel.myName then Intel.mine[key] = nil end
   if how == "recent" then
     Intel.stats.recent = (Intel.stats.recent or 0) + 1
   end
@@ -88,42 +92,85 @@ function Intel.Died(key, t)
   end
 end
 
--- Teammate name -> unit token, by full name and by first name (Forever
--- names have two parts; senders may use either). Rebuilt every scan; the
--- combat log passes a maximum age so its events share one roster read.
-Intel.allyUnit = {}
+-- Read each member once. Use their identity for locations and the current
+-- token for game APIs. A false alias means more than one teammate fits.
+Intel.allyUnit, Intel.allyKeys = {}, {}
+local firstUnits, labels = {}, {}
+local function Alias(index, name, unit)
+  if not name then return end
+  if index[name] == nil then index[name] = unit
+  elseif index[name] ~= unit then index[name] = false end
+end
+
 function Intel.RebuildAllies(maxAge)
   local now = GetTime()
-  if maxAge and Intel.alliesAt and now - Intel.alliesAt < maxAge then return end
+  if maxAge and Intel.alliesAt and now >= Intel.alliesAt and now - Intel.alliesAt < maxAge then return end
   Intel.alliesAt = now
-  wipe(Intel.allyUnit)
-  Intel.allyUnit[Intel.myName or ""] = "player"
-  local first = ns.Util.read(UnitName, "player")
-  if first ~= nil then Intel.allyUnit[first] = "player" end
+  local index, keys = Intel.allyUnit, Intel.allyKeys
+  wipe(index)
+  wipe(keys)
+  wipe(firstUnits)
+  wipe(labels)
   local units, n = ns.UnitTokens.Group()
-  for i = 1, n do
-    local unit = units[i]
-    local name = ns.Util.read(UnitName, unit)
-    if name ~= nil then Intel.allyUnit[name] = unit end
-    local full = ns.Core.UnitShort(unit)
-    if full then Intel.allyUnit[full] = unit end
+  for i = 0, n do
+    local unit = i == 0 and "player" or units[i]
+    local key = ns.UnitTokens.UnitKey(unit)
+    -- In a raid the player's own character has a second token.
+    if key and not index[key] then
+      keys[unit], index[key] = key, unit
+      local short = key:match("^[^-]+")
+      Alias(index, short, unit)
+      if ns.GAME == "forever" then Alias(firstUnits, ns.Core.FirstName(short), unit) end
+    end
+  end
+  -- A complete character name takes priority over a Forever first name.
+  for name, unit in pairs(firstUnits) do
+    if index[name] == nil then index[name] = unit end
   end
 end
--- The map scan keeps this roster only while it runs: with a maximum age,
--- callers that also run with the map off (timers, flags) read it again.
+
 function Intel.AllyUnits(maxAge)
   if maxAge then Intel.RebuildAllies(maxAge) end
   return Intel.allyUnit
 end
 ns.AllyUnits = Intel.AllyUnits
 
+-- Group messages can precede the roster. A known alias must be unique.
+function Intel.ObserverKey(name)
+  if type(name) ~= "string" or not Intel.plain(name) or name == "" or name:sub(1, 1) == "-" then return end
+  local unit = Intel.allyUnit[name]
+  if unit == false then return end
+  return unit and Intel.allyKeys[unit] or ns.Core.Canon(name)
+end
+
+function Intel.ObserverLabel(key)
+  if not Intel.alliesAt then Intel.RebuildAllies() end
+  local label = labels[key]
+  if label then return label end
+  local short = key:match("^[^-]+")
+  local unit = Intel.allyUnit[short]
+  if unit == false or unit and Intel.allyKeys[unit] ~= key then label = ns.Core.DisplayName(key, true)
+  else label = short end
+  labels[key] = label
+  return label
+end
+
 -- Cache only unambiguous aliases from a complete, live scoreboard. While
 -- it is loading, resolve each name against what is available right now.
-local keyCache, hasRoster = {}, false
+local keyCache, enemyNames, hasRoster = {}, {}, false
 function ns.MapRosterChanged()
   if ns.Flags then ns.Flags.RosterChanged() end
   wipe(keyCache)
+  wipe(enemyNames)
   hasRoster = ns.enemies and next(ns.enemies) ~= nil
+  if hasRoster then
+    for key in pairs(ns.enemies) do
+      local short = key:match("^[^-]+")
+      if short then enemyNames[short] = true end
+      local first = ns.GAME == "forever" and ns.Core.FirstName(short)
+      if first then enemyNames[first] = true end
+    end
+  end
   for key in pairs(Intel.intel) do
     if not hasRoster or not ns.enemies[key] then Intel.intel[key], Intel.mine[key] = nil, nil end
   end
@@ -161,3 +208,20 @@ function Intel.EnemyKey(name)
   end
 end
 ns.EnemyKeyByName = Intel.EnemyKey
+
+-- A combat name may belong to either side. Do not assign a position if
+-- both teams could match. Keep the usual lookup constant-time mid-fight.
+function Intel.CombatAlly(name)
+  local unit = Intel.allyUnit[name]
+  if unit == nil then
+    if ns.enemies[name] or not name:find("%-.*%s") then return end
+    name = ns.Core.Canon(name)
+    unit = Intel.allyUnit[name]
+  end
+  if unit and (ns.enemies[name] or enemyNames[name]) then return false end
+  if unit and not hasRoster then
+    local key, ambiguous = Intel.EnemyKey(name)
+    if key or ambiguous then return false end
+  end
+  return unit
+end

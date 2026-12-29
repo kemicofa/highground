@@ -55,6 +55,13 @@ local handlers = {
     Intel.myName = ns.Core.UnitShort("player") or UnitName("player")
   end,
   PLAYER_ENTERING_WORLD = Idle,
+  GROUP_ROSTER_UPDATE = function() Intel.alliesAt = nil end,
+  UNIT_NAME_UPDATE = function(_, unit)
+    if not Intel.plain(unit) then return end
+    if unit == "player" or type(unit) == "string" and (unit:match("^party%d+$") or unit:match("^raid%d+$")) then
+      Intel.alliesAt = nil
+    end
+  end,
   PLAYER_LOGOUT = function()
     if scanned then Snapshot() end
   end,

@@ -48,7 +48,9 @@ Enemies sharing a position are spread into stable display slots sized for each m
 
 Retail hides unit coordinates inside battlegrounds, so placement depends on named areas. Silvershard Mines has none, so its enemies are not pinned.
 
-When sightings arrive within one second of each other, a known position takes precedence over an unlocated report. A teammate's melee range does not provide map accuracy unless that teammate's position is known. Later unlocated reports can still replace stale positions.
+When sightings arrive within one second of each other, a known position takes precedence over an unlocated report. A teammate's melee range does not provide map accuracy unless that teammate's position is known. Later unlocated reports can still replace stale positions. If you and a teammate both target the same enemy in one scan, your own observation wins an exact tie so you can still share it.
+
+Fight circles and shared areas follow the character through group changes. If two teammates share a name, Highground uses the realm to tell them apart. A short name in the combat log or a base announcement must identify just one player across both teams. A fight circle disappears when its observer leaves, even if a namesake takes that slot.
 
 Cata Arathi Basin has fallback area anchors for all five bases and both starting areas. Live landmarks take precedence, and landmark updates refresh incomplete lists from loading screens. Sightings at these anchors show `~`; the broad area name **Arathi Basin** alone cannot place a fight on a particular road; it uses the recent-area guess above, then **position unknown**.
 

@@ -12,6 +12,7 @@ function Intel.ResetIntel(mapID)
   wipe(Intel.retry)
   wipe(Intel.allyArea)
   wipe(Intel.allyUnit)
+  wipe(Intel.allyKeys)
   wipe(Intel.poiCache)
   wipe(Intel.corners)
   wipe(Intel.lastAnchor)
@@ -91,13 +92,14 @@ function Intel.Scan()
   end
   -- A teammate may keep a distant enemy targeted. Only that enemy's own
   -- coordinates justify a position; the teammate's location does not.
-  for name, unit in pairs(Intel.allyUnit) do
+  for unit, identity in pairs(Intel.allyKeys) do
     if unit ~= "player" then
-      local key = ns.CanonUnit and ns.CanonUnit(unit .. "target")
+      local target = ns.UnitTokens.target[unit]
+      local key = ns.CanonUnit and ns.CanonUnit(target)
       local e = key and ns.enemies[key]
       if e and not e.dead then
-        local ax, ay = Intel.UnitXY(mapID, unit .. "target")
-        if ax and Intel.Record(key, ax, ay, 3, name, now, nil, "coords") then
+        local ax, ay = Intel.UnitXY(mapID, target)
+        if ax and Intel.Record(key, ax, ay, 3, Intel.ObserverLabel(identity), now, nil, "coords", nil, identity) then
           Intel.stats.ally = Intel.stats.ally + 1
         end
       end
@@ -135,7 +137,7 @@ function Intel.OnNodeChat(event, message)
   if not who or not area or area == "" then return end
   Intel.EnsureMap(mapID)
   Intel.RebuildAllies()
-  if not ns.enemies[who] and Intel.allyUnit[who:match("^[^-]+")] then return end -- ambiguous with a teammate
+  if Intel.CombatAlly(who) ~= nil then return end
   local key = Intel.EnemyKey(who)
   if not key then return end
   local x, y = Intel.AreaXY(mapID, area)
@@ -163,32 +165,25 @@ function Intel.OnCombatLog()
     return
   end
   Intel.RebuildAllies(1)
-  local srcShort, dstShort = srcName:match("^[^-]+"), dstName:match("^[^-]+")
-  local enemyName, allyName
-  local srcAlly = not ns.enemies[srcName] and Intel.allyUnit[srcShort]
-  local dstAlly = not ns.enemies[dstName] and Intel.allyUnit[dstShort]
-  if dstAlly and not srcAlly then
-    enemyName, allyName = srcName, dstShort
-  elseif srcAlly and not dstAlly then
-    enemyName, allyName = dstName, srcShort
-  else
-    return
-  end
-  local key = Intel.EnemyKey(enemyName)
+  local source, target = Intel.CombatAlly(srcName), Intel.CombatAlly(dstName)
+  if source == false or target == false then return end -- an ambiguous participant
+  if source and target or not (source or target) then return end -- need one teammate
+  local unit = source or target
+  local key = Intel.EnemyKey(source and dstName or srcName)
   local e = key and ns.enemies[key]
-  if not e or e.dead then
-    return
-  end
+  if not e or e.dead then return end
   local mapID = Intel.MapID()
-  if not mapID then
-    return
-  end
+  if not mapID then return end
+  local identity = Intel.allyKeys[unit]
   if mapID ~= Intel.lastMapForRecord then
     Intel.EnsureMap(mapID)
     Intel.RebuildAllies()
+    if Intel.allyKeys[unit] ~= identity then return end
   end
+  local observer = unit ~= "player" and identity or nil
+  local label = observer and Intel.ObserverLabel(observer) or Intel.myName
   local now = GetTime()
-  local x, y, area, how, extra, near = Intel.Guess(mapID, Intel.allyUnit[allyName], allyName, now)
+  local x, y, area, how, extra, near = Intel.Guess(mapID, unit, observer or Intel.myName, now)
   if how == "recent" then
     radius = extra
   elseif how == "area" then
@@ -203,9 +198,9 @@ function Intel.OnCombatLog()
   else
     how = how == "coords" and "nearby" or how
   end
-  if Intel.Record(key, x, y, radius, allyName, now, area, how, near) then
+  if Intel.Record(key, x, y, radius, label, now, area, how, near, observer) then
     Intel.stats.log = Intel.stats.log + 1
-    if allyName == Intel.myName then
+    if unit == "player" then
       Intel.mine[key] = true
     end
   end

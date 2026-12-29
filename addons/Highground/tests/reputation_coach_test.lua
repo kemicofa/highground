@@ -13,8 +13,7 @@ local function new(build)
 end
 local function click(button)
   assert(button and button:IsVisible() and (not button.IsEnabled or button:IsEnabled()), "visible, enabled native action")
-  button.scripts.OnClick(button)
-  for _, hook in ipairs(button.hooks.OnClick or {}) do hook(button) end
+  button:Click()
 end
 local function same(a, b, path)
   path = path or "saved data"
@@ -66,6 +65,20 @@ for _, build in ipairs({ 40402, 120100, 16001 }) do
       end
       unchanged(s, core, network, sent, chat)
     end
+  end)
+
+  t.test(build .. ": refreshing a guide row preserves cancellation of a delayed click", function()
+    local s = new(build)
+    local C, _, U = start(s)
+    local button = U.window.rows[1].action
+    C.Continue()
+    assert(C.pendingAction and C.pendingAction.button == button, "the guide queued its click")
+    U.Refresh(); U.Refresh()
+    button:Click()
+    assert(not C.pendingAction, "a manual click cancels the queued action")
+    s:advance(0.7)
+    expect(C, "participation")
+    C.Stop(); C.Native.Stop(); s:assertHealthy()
   end)
 
   t.test(build .. ": real form and moderation buttons lead through the guide", function()

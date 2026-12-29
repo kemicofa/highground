@@ -219,7 +219,7 @@ function UI.Refresh(source)
   for i, widget in ipairs(f.rows) do
     local row = i <= pageSize and rows[(UI.page - 1) * pageSize + i] or nil
     widget:SetShown(row ~= nil and listing)
-    widget.action:SetScript("OnClick", row and row.run or nil)
+    widget.run = row and row.run or nil
     widget.action:SetEnabled(row ~= nil)
     widget.detail = row and row.detail or nil
     if row then
@@ -283,7 +283,11 @@ function W.Build(source)
     row.bg = T.Fill(row, "BACKGROUND", "surface"); row.bg:SetAllPoints()
     row.title = UI.Label(row, "", 10, -5, 550, "text"); row.title:SetWordWrap(false)
     row.hint = UI.Label(row, "", 10, -26, 550); row.hint:SetWordWrap(false)
-    row.action = ns.Localization.BindWidget(K.Button(row, ns.Locale:Get("reputation.window.details.4dade5"), 110, 30), { [0] = "reputation.window.details.4dade5" }); row.action:SetPoint("RIGHT", -8, 0)
+    -- Keep guide hooks when refreshing or recycling this row.
+    row.action = ns.Localization.BindWidget(K.Button(row, ns.Locale:Get("reputation.window.details.4dade5"), 110, 30, {
+      onClick = function() if row.run then row.run() end end,
+    }), { [0] = "reputation.window.details.4dade5" })
+    row.action:SetPoint("RIGHT", -8, 0)
     row:EnableMouse(true)
     K.Tooltip(row, function() return row.detail and { row.title:GetText(), row.detail } end)
     f.rows[i] = row
@@ -303,8 +307,8 @@ function W.Build(source)
   f.next = ns.Localization.BindWidget(K.Button(f, ns.Locale:Get("highground.coach.next.bc9819"), 80, 28, { onClick = function() UI.GoPage(1) end }), { [0] = "highground.coach.next.bc9819" })
   f.next:SetPoint("LEFT", f.previous, "RIGHT", 8, 0)
   f.page = UI.Label(f, "", 224, -696, 130); f.page:ClearAllPoints(); f.page:SetPoint("BOTTOMLEFT", 224, 22)
-  f:SetScript("OnShow", function() UI.Refresh() end)
-  f:SetScript("OnSizeChanged", function() UI.Refresh() end)
+  f:HookScript("OnShow", function() UI.Refresh() end)
+  f:HookScript("OnSizeChanged", function() UI.Refresh() end)
   ns.Core.OnFontScaleChange(function() if f:IsVisible() then UI.Refresh() end end)
   local router = UI.GetRouter()
   K.AttachNavigation(f, router)

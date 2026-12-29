@@ -176,7 +176,7 @@ function P.Build()
   w:SetScript("OnShow", function(self)
     if self.item and self.item.captureState == "waiting" then P.Capture(self.item) end
   end)
-  w:SetScript("OnHide", function(self)
+  w:HookScript("OnHide", function(self)
     if self:IsShown() then Pause(self.item); return end
     self:StopMovingOrSizing()
     if P.active == self.item then P.CancelCapture() end
@@ -229,7 +229,7 @@ function P.Preview(b, item)
     w:SetScript("OnDragStop", function(self)
       self:StopMovingOrSizing(); if B.Preview.testing then Kit.SavePoint("bountyKilled", self) end
     end)
-    w:SetScript("OnHide", function(self) if not self:IsShown() then self:StopMovingOrSizing() end end)
+    w:HookScript("OnHide", function(self) if not self:IsShown() then self:StopMovingOrSizing() end end)
     if UISpecialFrames then table.insert(UISpecialFrames, (ns.FRAME_PREFIX or "Highground") .. "BountyKilledPreview") end
     w.details = ns.Localization.Bind(Kit.Button(w, ns.Locale:Get("shared.proof.view_sample_report.450829"), 280, 30, { tone = "posterPrimary", onClick = function()
       if w.item and w.item.evidence == "observed death" then

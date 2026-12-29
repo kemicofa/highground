@@ -99,7 +99,7 @@ return function(sim, env)
     local function phase(down)
       local suffix = down and "Down" or "Up"
       if not (frame.clicks["Any" .. suffix] or frame.clicks[button .. suffix]) then return end
-      if frame.scripts.PreClick then frame.scripts.PreClick(frame, button, down) end
+      self:runScript(frame, "PreClick", button, down)
       wrapper(frame, button, down)
       local useDown = frame.attrs.useOnKeyDown
       if useDown == nil then useDown = self.useOnKeyDown ~= false end
@@ -121,7 +121,7 @@ return function(sim, env)
           error("Unsupported simulated action: " .. kind)
         end
       end
-      if frame.scripts.PostClick then frame.scripts.PostClick(frame, button, down) end
+      self:runScript(frame, "PostClick", button, down)
       self:assertHealthy()
     end
     if not upOnly then phase(true) end

@@ -15,9 +15,12 @@ return function(sim, env)
     end
   end
   local function fire(frame, event, ...)
-    if frame.scripts[event] then frame.scripts[event](frame, ...) end
-    local hooks = frame.hooks[event]
-    if hooks then for _, callback in ipairs(hooks) do callback(frame, ...) end end
+    -- Take the current chain before dispatch. A callback can change the
+    -- script or add a hook for the next event.
+    local callback, hooks = frame.scripts[event], frame.hooks[event]
+    local count = hooks and #hooks or 0
+    if callback then callback(frame, ...) end
+    for i = 1, count do hooks[i](frame, ...) end
   end
   local meta = { __index = methods } -- one per simulator, shared by its frames
   -- As in the game, backdrop methods exist only on frames made with
@@ -64,9 +67,12 @@ return function(sim, env)
   local function checkScript(f, event)
     if not f:HasScript(event) then error(f.kind .. ": script type not supported: " .. event, 3) end
   end
-  methods.SetScript = function(f, event, callback)
-    checkScript(f, event); f.scripts[event] = callback
-    if event == "OnUpdate" and callback and not f.updateTracked then
+  function sim:runScript(f, event, ...)
+    checkScript(f, event)
+    fire(f, event, ...)
+  end
+  local function trackUpdates(f, event)
+    if event == "OnUpdate" and not f.updateTracked then
       -- Keep creation order, including when an older frame subscribes later.
       -- Disabled entries stay indexed: each frame is retained at most once,
       -- and changing scripts during a callback cannot remove the cursor.
@@ -79,6 +85,12 @@ return function(sim, env)
       frames[index] = f
     end
   end
+  methods.SetScript = function(f, event, callback)
+    checkScript(f, event)
+    -- Replacing or clearing a script also removes that script's hooks.
+    f.scripts[event], f.hooks[event] = callback, nil
+    if callback then trackUpdates(f, event) end
+  end
   methods.GetScript = function(f, event) return f.scripts[event] end
   methods.Click = function(f, button, down)
     if f.IsEnabled and not f:IsEnabled() then return end
@@ -89,6 +101,8 @@ return function(sim, env)
   methods.HookScript = function(f, event, callback)
     checkScript(f, event)
     f.hooks[event] = f.hooks[event] or {}; table.insert(f.hooks[event], callback)
+    trackUpdates(f, event)
+    return true
   end
   methods.RegisterEvent = function(f, event) f.events[event] = true end
   methods.UnregisterEvent = function(f, event) f.events[event] = nil end

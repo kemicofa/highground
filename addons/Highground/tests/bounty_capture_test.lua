@@ -18,7 +18,7 @@ end
 -- explicit Show and Hide only. Deliver the parent transition as well.
 local function Visible(s, w, shown)
   s.env.UIParent:SetShown(shown)
-  w.scripts[shown and "OnShow" or "OnHide"](w)
+  s:runScript(w, shown and "OnShow" or "OnHide")
 end
 
 for _, build in ipairs({ 40402, 120100, 16001 }) do

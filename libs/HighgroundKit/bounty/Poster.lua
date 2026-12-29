@@ -69,7 +69,7 @@ function Poster.Build(preview)
     self.progress:SetWidth(math.max(1, (self:GetWidth() - 16) * self.remaining / Poster.DURATION))
     if self.remaining <= 0 then self:Hide() end
   end)
-  w:SetScript("OnHide", function(self)
+  w:HookScript("OnHide", function(self)
     -- Hiding UIParent (Alt-Z/cinematics) is not a dismissal. The same
     -- alert resumes when the UI returns, with its portrait and timer intact.
     if self:IsShown() then return end

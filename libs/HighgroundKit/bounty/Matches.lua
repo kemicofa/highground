@@ -71,7 +71,7 @@ local function Build(preview)
   w.ignore:SetPoint("TOPLEFT", w.details, "BOTTOMLEFT", 0, -8); w.ignore:SetPoint("RIGHT", w.details, "RIGHT")
   Kit.Tooltip(w.details, function() return { ns.Locale:Get("highground.coachbountysamples.start_tracking.9d94fe"), ns.Locale:Get("shared.matches.add_this_target_to_my_bounties_your.57f115") } end)
   Kit.Tooltip(w.ignore, function() return { ns.Locale:Get("shared.matches.ignore_this_target.854a9b"), ns.Locale:Get("shared.matches.silence_new_bounty_and_sighting_alerts_start.4775d5") } end)
-  w:SetScript("OnHide", function(self)
+  w:HookScript("OnHide", function(self)
     if self:IsShown() then return end
     self.bounty = nil
     if not preview then N.Next() end

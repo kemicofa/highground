@@ -189,6 +189,7 @@ Change scenario inputs, then drive events or time. Avoid calling internal scorin
 | `sim:join(mapID, instanceID, name)` / `sim:leave()` | Deliver world/scoreboard events and advance the drivers |
 | `sim:advance(seconds)` | Run scheduled callbacks and visible-frame updates with a virtual clock. `C_Timer` matches the game: zero delays wait for the next step, `NewTimer`/`NewTicker` handles are passed to their callbacks, tickers honour an iteration count, and handles support `Cancel`/`IsCancelled` |
 | `sim:event(name, ...)` | Dispatch an event only to registered frames |
+| `sim:runScript(frame, script, ...)` | Deliver a widget script and its hooks in order, for example a poster's inherited `OnHide`. Replacing or clearing one script with `SetScript` removes its earlier hooks. Run `luajit tests/window_hooks_test.lua` from the addon folder to check dispatch, window activation and cleanup. |
 | `sim:setCombat(boolean)` | Change combat restrictions and send the regeneration event |
 | `sim:combatLog(kind, sourceName, targetName, spellID, fields)` | Send a combat-log observation. Optional `fields`: `sourceGUID`, `sourceFlags`, `destGUID`, `destFlags`, `spellName`, `school` and `suffix` (such as `{ amount, overkill }`); `sim.combatFlags` names common unit flags |
 | `sim:command(text)` | Run the actual `/hg` command dispatcher |

@@ -60,7 +60,9 @@ Without the archive addon (a manual install without the folder, or disabled for 
 
 ## Errors and diagnostics
 
-`Util.RecordError` keeps at most 64 distinct messages in `errors` and counts later new ones in `errorsDropped`. Each record keeps its count, the date and time it first happened, the addon version and a trace; records stay until cleared, so `/hg err` shows the date and version to tell old ones apart; every new message still sets `Core.lastError` for the panel notice. `/hg err` shows the dropped count and `/hg clearerr` resets both. Diagnostics, alert settings, scoped storage and the burst diagnosis list repair damaged values instead of failing.
+`Util.RecordError` keeps up to 64 distinct messages in `errors`. Further new failures increment `errorsDropped`. Repeats keep counting against the first trace, date and addon build. A new message still sets the panel notice even when the log is full. Loading ignores invalid counts, keeps usable older entries without build metadata and counts overflow from oversized logs once.
+
+Use **Help and commands → Show errors in chat** (`/hg err`) for an alphabetical list, the dropped count and current health, aura, map and marker errors. Long messages are shortened only for display. **Clear recorded errors** (`/hg clearerr`) clears the error log, panel notice and those current error messages. Readability counters, diagnostic snapshots and recordings are retained.
 
 ## Battleground recordings
 

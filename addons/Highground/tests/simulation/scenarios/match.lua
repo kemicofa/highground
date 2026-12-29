@@ -21,6 +21,77 @@ for _, client in ipairs({ "cata", "retail" }) do
   end)
 end
 
+test("the active panel changes from world to battleground and back without a blank zone", function()
+  local s = new("retail")
+  local C, N = s.ns.Core, s.ns.Nearby
+  s.env.IsInGroup = function() return true end
+  N.Note("Wild-Realm", "WARRIOR", 60)
+  C.CheckZone()
+  assert(s.ns.InWorldFight(), "nearby group fight is active")
+  s:enemy("Enemy")
+  local before = s.scoreRequests or 0
+  s:join()
+  assert(s.ns.IsActive() and s.env.HighgroundFrame:IsShown(), "the battleground instance shows the enemy panel")
+  assert((s.scoreRequests or 0) > before, "the match requests scores on arrival")
+  local inMatch = s.scoreRequests
+  s:advance(6)
+  assert(s.scoreRequests > inMatch, "a live score ticker follows the transition")
+  s:leave()
+  assert(s.ns.InWorldFight() and not s.env.HighgroundFrame:IsShown(), "nearby ranks take over again")
+  local back = s.scoreRequests
+  s:advance(6)
+  equal(s.scoreRequests, back, "score requests stop outside the match")
+  s:assertHealthy()
+end)
+
+test("back-to-back battlegrounds ask the new team for scores and tags immediately", function()
+  local sim = new("retail")
+  sim:enemy("Scout")
+  sim:join()
+  local count = sim.scoreRequests
+  sim:join(1339, 2107, "Warsong Gulch")
+  assert(sim.scoreRequests > count, "a new world starts a new scoreboard request")
+  local asks = 0
+  for _, m in ipairs(sim.sent) do if m.prefix == "HighgroundS" and m.message == "R" then asks = asks + 1 end end
+  equal(asks, 2, "one request for each team")
+end)
+
+test("entering a real match during a preview starts team sharing only once", function()
+  for _, start in ipairs({ "bg test", "test", "guide enemies" }) do
+    local s = new("retail")
+    s:command(start)
+    s:advance(0.5)
+    s:enemy("Enemy")
+    s:join()
+    local asked = 0
+    for _, m in ipairs(s.sent) do if m.prefix == "HighgroundS" and m.message == "R" then asked = asked + 1 end end
+    equal(asked, 1, start .. " gives the match one tag request")
+    assert(s.ns.IsActive() and not s.ns.Core.testMode, "only the live scoreboard remains")
+  end
+end)
+
+test("a target burst has one trailing refresh and a world change retires it", function()
+  local sim = new("retail")
+  sim:enemy("Enemy")
+  sim:join()
+  local C, count = sim.ns.Core, 0
+  local tick = C.Tick
+  C.Tick = function() count = count + 1; tick() end
+  sim:event("PLAYER_TARGET_CHANGED")
+  sim:advance(0.07)
+  for _ = 1, 25 do sim:event("PLAYER_FOCUS_CHANGED") end
+  equal(count, 1, "same window")
+  sim:advance(0.05)
+  equal(count, 2, "trailing refresh uses the remainder of the window")
+  sim:event("PLAYER_TARGET_CHANGED")
+  sim:event("PLAYER_ENTERING_WORLD")
+  local before = count
+  sim:advance(0.11)
+  equal(count, before, "no old target refresh reaches the next team")
+  sim:event("PLAYER_FOCUS_CHANGED")
+  equal(count, before + 1, "the first current focus change is immediate")
+end)
+
 test("Retail upgrades activate in every unrated battleground", function()
   local sim = new("retail", { allBGs = false }, function(s) s.rated, s.blitz = false, false end)
   sim:enemy("Enemy")

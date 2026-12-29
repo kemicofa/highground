@@ -30,6 +30,8 @@ Load `core/Util.lua`, `core/Events.lua`, your `ns.Core`, `core/Names.lua`, `core
 
 Two additions keep their versions because older receivers skip them. Intel v3 follows a death token (`key,D`) with its age in tenths of a second (`key,A,25`); older clients time the death on arrival. Spec tags v1 add an `R` message, sent on arriving in a match, that asks teammates to resend the tags they set themselves (at most once per 10 seconds, also when the group grows).
 
+A pending spec tag belongs to one roster entry. Retiring the entry, receiving a replacement, switching sharing off or changing matches prevents a delayed tag from being relayed. A temporary refusal pauses the batch, while a final error retires that packet. Tag replies and requests use separate timers. The capture sender rechecks the current cast before retrying. At match completion, Highground discards queued observations and stops exchanging tags, casts, map sightings and waves even if the scoreboard remains open. Reloading that final scoreboard does not request new tags.
+
 Capabilities use a separate `HighgroundN` prefix and a bounded, single-frame envelope:
 
 ```text
@@ -107,7 +109,7 @@ Discovery settings and the last local update-notice time are the only saved stat
 
 `Network.CanSend()` also returns a reason when false: `missing_api`, `outgoing_restricted` or `chat_lockdown`. Existing callers can keep using its boolean first result. These correspond to the sending API and Blizzard's `AreOutgoingAddonChatMessagesRestricted` / `InChatMessagingLockdown` checks; see the [generated game API documentation](https://github.com/BigWigsMods/WoWUI/blob/live/AddOns/Blizzard_APIDocumentationGenerated/ChatInfoDocumentation.lua). Incoming delivery is controlled separately. API acceptance is not proof of remote receipt.
 
-`Comms.Blocked()` returns the same `outgoing_restricted` or `chat_lockdown` reason, or nil, for senders outside `Network`. The battleground capture, intel and timer senders check it before sending and keep refused data for their next attempt (see [Battleground observations](../addons/Highground/docs/observations.md)).
+`Comms.Blocked()` returns the same `outgoing_restricted` or `chat_lockdown` reason, or nil, for senders outside `Network`. The battleground capture, spec tag, intel and timer senders check it before sending. A temporary refusal can be retried while the observation is current (see [Battleground observations](../addons/Highground/docs/observations.md)).
 
 WoW Forever's `addonRestrictionAdvisory` capability keeps the outgoing-restriction flag in diagnostics without treating it as a send veto. Forever can report that flag as `true` outside chat lockdown while guild and custom-channel addon messages work, as documented by [Campkeeper's in-game testing and transport](https://github.com/Vikquick/Campkeeper/blob/main/Campkeeper/Comm/Comm.lua). A Highground diagnostic report from build 71037 showed the same flags: the old guard skipped every join/send attempt. Forever still pauses during `InChatMessagingLockdown`, requires the sending API and backs off on actual send failures. Other clients retain their outgoing-restriction check.
 

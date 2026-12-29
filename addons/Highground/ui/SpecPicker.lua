@@ -15,8 +15,16 @@ picker.bg:SetAllPoints()
 picker.buttons = {}
 Core.specPicker = picker
 
+-- A render can reuse a row between hover and click. A picker belongs to
+-- the enemy and class whose icons it showed, even during a roster change.
+local function Current()
+  local r, e = picker.row, picker.entry
+  if e and r and r.entry == e and r:IsShown() and picker.class == e.class
+    and Core.enemies[e.key] == e and Core.SpecTaggable(e) then return e end
+end
+
 local function ButtonTooltip(b)
-  local e = picker.row and picker.row.entry
+  local e = Current()
   local si = b.specID and Core.specInfo[b.specID]
   if not (e and si) then return end
   GameTooltip:SetOwner(b, "ANCHOR_TOP")
@@ -35,8 +43,9 @@ for i = 1, MAX do
   b.ring = Core.TokenBorder(b, "accent")
   b.ring:Hide()
   b:SetScript("OnClick", function(self)
-    local e = picker.row and picker.row.entry
-    if e and self.tree then Core.SetSpecTag(e, self.tree) end
+    local e = Current()
+    if not e then Core.HideSpecPicker(); GameTooltip_Hide(); return end
+    if self.tree then Core.SetSpecTag(e, self.tree) end
     Core.RefreshSpecPicker()
     ButtonTooltip(self)
   end)
@@ -56,7 +65,7 @@ local function Hovered()
 end
 
 function Core.HideSpecPicker()
-  picker.row, picker.pinned = nil, nil
+  picker.row, picker.pinned, picker.entry, picker.class = nil, nil, nil, nil
   picker:Hide()
 end
 
@@ -66,7 +75,7 @@ function Core.ShowSpecPicker(r, pinned)
   local e = r and r.entry
   local specs = e and Core.SpecTaggable(e) and Core.classSpecs[e.class]
   if not specs then return Core.HideSpecPicker() end
-  picker.row, picker.pinned = r, pinned or nil
+  picker.row, picker.pinned, picker.entry, picker.class = r, pinned or nil, e, e.class
   local size = math.max(12, math.min(20, (Core.ROW_H or 30) - 10))
   local n = math.min(#specs, MAX)
   picker:ClearAllPoints()
@@ -91,10 +100,9 @@ end
 
 -- The tagged tree stands out; the others stay quiet until chosen.
 function Core.RefreshSpecPicker()
-  local r = picker.row
-  local e = r and r.entry
   if not picker:IsShown() then return end
-  if not (e and r:IsShown() and Core.SpecTaggable(e)) then return Core.HideSpecPicker() end
+  local e = Current()
+  if not e then return Core.HideSpecPicker() end
   local tagged = e.specSrc == "tag" and e.specID or nil
   for _, b in ipairs(picker.buttons) do
     local on = tagged ~= nil and b.specID == tagged

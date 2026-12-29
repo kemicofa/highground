@@ -105,6 +105,8 @@ t.test("WoW Forever Warsong Gulch counts down the flag respawn after a capture",
   sim:event("CHAT_MSG_BG_SYSTEM_ALLIANCE", "Me captured the Horde flag!")
   sim:event("PVP_MATCH_COMPLETE")
   equal(sim.ns.flagRespawnAt, nil, "the match ending clears a running countdown")
+  sim:event("CHAT_MSG_BG_SYSTEM_ALLIANCE", "Me captured the Horde flag!")
+  equal(sim.ns.flagRespawnAt, nil, "a late chat line cannot restart the countdown")
   sim:assertHealthy()
 end)
 

@@ -4,12 +4,25 @@ local Core = ns.Core
 -- Feature switches, tuning reset and test mode: one place that applies a
 -- change and its side effects, for the settings pages and slash commands.
 
+-- Queued observations are temporary. Local map records stay visible.
+function Core.DiscardReports()
+  if ns.Intel and ns.Intel.mine then wipe(ns.Intel.mine) end
+  if ns.Intel and ns.Intel.retry then wipe(ns.Intel.retry) end
+  if ns.Timers and ns.Timers.outbox then wipe(ns.Timers.outbox) end
+  if Core.ResetCaptureShare then Core.ResetCaptureShare() end
+  if Core.ResetSpecTagShare then Core.ResetSpecTagShare() end
+end
+
 -- Side effects of turning a feature on or off (runtime lookups: these live in ui/).
 local EFFECTS = {
   compact = function(on) if ns.SetCompact then ns.SetCompact(on) end end,
   minimap = function() if ns.MinimapButton then ns.MinimapButton.Apply() end end,
   killorder = function() Core.ApplyKillOrder() end,
   nearby = function() if ns.Nearby then ns.Nearby.Update() end end,
+  intelShare = function(on, previous)
+    -- Map scans may record more sightings while sharing is off.
+    if not on or previous == false then Core.DiscardReports() end
+  end,
   quickCalls = function() if ns.QuickCalls then ns.QuickCalls.Update() end end,
   sniperSkull = function() if Core.RefreshScopes then Core.RefreshScopes() end end,
 }
@@ -25,9 +38,10 @@ EFFECTS.quickCallsRoutes = EFFECTS.quickCalls
 -- Set a General-page switch. Returns the new value.
 function Core.SetFeature(key, on)
   on = on and true or false
+  local previous = Core.db[key]
   Core.db[key] = on
   local effect = EFFECTS[key]
-  if effect then effect(on) end
+  if effect then effect(on, previous) end
   if ns.PvPEvents then ns.PvPEvents.Refresh() end -- live listeners follow their switches
   local Options = ns.Options
   if Options and Options.RefreshFeatures then Options.RefreshFeatures() end
@@ -67,6 +81,9 @@ function Core.StopTest()
   Core.SetActive(false)
   Core.ClearRoster()
   if Core.ClearPreviewSpecTags then Core.ClearPreviewSpecTags() end
-  Core.CheckZone()
+  -- Setup, a guide or the preview controls can close the sample before
+  -- the zone handler runs. Let that handler start the arriving match once.
+  local kind = select(2, IsInInstance())
+  if kind ~= "pvp" or Core.context == "bg" then Core.CheckZone() end
   return true
 end

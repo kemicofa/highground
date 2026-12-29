@@ -160,6 +160,8 @@ Run `luajit tests/active_reports_test.lua` to click between a game event and a p
 
 `tests/battleground_observers_test.lua` checks both map views after group changes, cross-realm namesakes, Forever surnames, contested base announcements, teammate areas and which sightings can be shared.
 
+Run `luajit tests/reputation_transfers_test.lua` to check lost acknowledgements, overlapping retries, slow fragments, a full sender queue and updates from more than 100 past moderators. `luajit tests/reputation_update_check_test.lua` checks the progress count, completion, timeout and cancellation on all three clients. It also checks the scope of `/hg reputation sync selected`, invalid arguments and the command list in `/hg reputation help`. `luajit tests/reputation_coach_test.lua` exercises the separate sample in the Reputation guide.
+
 `tests/profile_identity_test.lua` exercises delayed or restricted character details, realm and surname collisions, recovery of old size layouts and sparse imports, stale confirmations, command availability, invalid codes and the work done during profile browsing.
 
 `tests/match_archive_test.lua` covers match timelines in the load-on-demand `HighgroundMatchData`: logins that leave it unloaded, opening an archived match, automatic loading after 20 waiting timelines outside instances and combat, collisions between characters, name-to-GUID migration, delayed results, interrupted timelines, UTF-8 events, undo at the history limit, the 200-event fallback and the guide's samples. The `addonwindows` group checks history access with only Arena enabled and with both recording modules disabled. Its sessions pass the archive through `sim.addonSaved`, which the simulator installs as the folder's SavedVariables when it loads.

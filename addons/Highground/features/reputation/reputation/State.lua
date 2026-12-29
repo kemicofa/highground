@@ -77,11 +77,21 @@ function W.List()
   table.sort(list, function(a, b) return W.Name(a) == W.Name(b) and a.id < b.id or W.Name(a) < W.Name(b) end)
   return list
 end
-function W.Status(c)
+function W.SnapshotProgress(incoming)
+  if incoming.count and incoming.count > 0 then
+    return ns.Locale:Format("reputation.overview.progress", { received = incoming.received, total = incoming.count })
+  end
+  return ns.Locale:Get("reputation.state.receiving_moderation_decisions.9e7908")
+end
+
+function W.Status(c, compact)
   if W.loadError then return W.loadError end
   if c and c.enabled == false then return W.Availability(c.id).message end
   if not W.Joined(c) then return ns.Locale:Get("reputation.state.choose_a_guild_or_community_then_enable.e065b4") end
-  if W.inbound[c.id] then return ns.Locale:Get("reputation.state.receiving_moderation_decisions.9e7908") end
+  if W.inbound[c.id] then
+    if compact then return ns.Locale:Get("reputation.state.receiving_moderation_decisions.9e7908") end
+    return W.SnapshotProgress(W.inbound[c.id])
+  end
   local state = W.Availability(c.id)
   if not W.CanSend() then return ns.Locale:Get("reputation.state.sharing_paused_by_the_game_proposals_stay.483ba0") end
   if state.ready and W.transportError then return W.transportError end

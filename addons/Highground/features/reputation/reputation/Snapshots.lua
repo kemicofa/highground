@@ -24,8 +24,24 @@ function W.Heads(c)
   return heads
 end
 
+-- Version 1 accepts at most 100 authors in a request. Keep the highest
+-- contiguous sequences as hints. Omitted authors can send extra records
+-- but can never conceal a missing decision. Pruning needs the full heads.
+local AUTHORS = 100
+function W.QueryHeads(c)
+  local heads = W.Heads(c)
+  if W.Count(heads) <= AUTHORS then return heads end
+  local names = {}
+  for name in pairs(heads) do names[#names + 1] = name end
+  table.sort(names, function(a, b)
+    return heads[a] > heads[b] or heads[a] == heads[b] and a < b
+  end)
+  for i = AUTHORS + 1, #names do heads[names[i]] = nil end
+  return heads
+end
+
 local function ValidFloors(floors)
-  if type(floors) ~= "table" or W.Count(floors) > 100 then return false end
+  if type(floors) ~= "table" or W.Count(floors) > AUTHORS then return false end
   for author, n in pairs(floors) do if not W.String(author, 200) or not W.Int(n, 1, 1000000000) then return false end end
   return true
 end
@@ -38,8 +54,15 @@ function W.Digest(c)
 end
 
 function W.StartSnapshot(c, target, request, heads, reportDigest)
-  if not W.CanModerate(c) or not W.ID(request) or type(heads) ~= "table" or W.Count(heads) > 100 then return end
+  if not W.CanModerate(c) or not W.ID(request) or type(heads) ~= "table" or W.Count(heads) > AUTHORS then return end
   for author, n in pairs(heads) do if not W.String(author, 200) or not W.Int(n, 0, 1000000000) then return end end
+  local key = c.id .. ":" .. target
+  -- A lost transport acknowledgement can repeat a query while records
+  -- are already in flight. The receiver accepts only the first transfer
+  -- ID for that request. Keep its cursor and its missing-packet history.
+  local previous = W.jobs[key] or W.served[key]
+  if previous and previous.request == request then return end
+  if not W.jobs[key] and W.Count(W.jobs) >= 8 then return end
   local records, ops = {}, {}
   for _, op in pairs(c.operations) do
     if op.sequence > (heads[op.by] or 0) and W.AuthorAllowed(c, op) then ops[#ops + 1] = op end
@@ -54,9 +77,7 @@ function W.StartSnapshot(c, target, request, heads, reportDigest)
   if W.CanModerate(c, target) and (reportDigest == nil or reportDigest ~= W.Digest(c)) then
     for _, report in pairs(c.reports) do records[#records + 1] = { type = "report", value = W.ReportWire(report) } end
   end
-  local key = c.id .. ":" .. target
   W.served[key] = nil
-  if not W.jobs[key] and W.Count(W.jobs) >= 8 then return end
   local job = { community = c.id, target = target, request = request, id = W.NewID(), records = records,
     index = 0, queue = {}, targetRole = W.Role(c, target), skipped = 0 }
   -- A record no packet can carry would stall the transfer: leave it out
@@ -118,16 +139,29 @@ function W.ResendSnapshot(c, packet, sender)
   local key = c.id .. ":" .. sender
   local job = W.jobs[key] or W.served[key]
   if not job or job.id ~= packet.transfer or job.request ~= packet.request then return end
-  job.resends = (job.resends or 0) + 1
-  if job.resends > W.RESEND_LIMIT then return end
-  local last, queued = #job.records + 1, {}
+  if (job.resends or 0) >= W.RESEND_LIMIT then return end
+  if W.served[key] == job and W.Count(W.jobs) >= 8 then return end
+  local last, queued, previous = #job.records + 1, {}, #job.queue
   for _, i in ipairs(job.queue) do queued[i] = true end
+  -- The cursor advances when a packet enters the transport, which can
+  -- still be throttled or partway through its first send.
+  for _, item in ipairs(W.outbox) do
+    local p = item.packet
+    if not item.sent and item.target == sender and p.transfer == job.id and p.request == job.request then
+      if p.kind == "begin" then queued[0] = true
+      elseif p.kind == "record" then queued[p.index] = true
+      elseif p.kind == "end" then queued[last] = true end
+    end
+  end
   for n, i in ipairs(packet.missing) do
     if n > W.RESEND_BATCH or not W.Int(i, 0, last) then break end
-    if not queued[i] then job.queue[#job.queue + 1], queued[i] = i, true end
+    -- A stalled receiver can ask for records still ahead of the normal
+    -- cursor. Sending those twice wastes both bandwidth and repair slots.
+    if i < job.index and not queued[i] then job.queue[#job.queue + 1], queued[i] = i, true end
   end
-  if W.served[key] == job and job.queue[1] then
-    if W.Count(W.jobs) >= 8 then return end
+  if #job.queue == previous then return end
+  job.resends = (job.resends or 0) + 1
+  if W.served[key] == job then
     W.served[key], W.jobs[key] = nil, job
   end
 end
@@ -191,14 +225,30 @@ local function Commit(c, incoming)
   W.SendReports(c)
 end
 
+-- A large record can take longer than a retry interval. Count its
+-- unfinished fragments only while they are actually arriving. A separate
+-- completed message from the same player must not keep a stall alive.
+function W.SnapshotActivity(session)
+  local at = session.at
+  for _, partial in pairs(W.incoming) do
+    if partial.sender == session.sender and partial.at > at then at = partial.at end
+  end
+  return at
+end
+
 function W.ReceiveSnapshot(c, packet, sender)
   if not W.CanModerate(c, sender) or not W.ID(packet.transfer) then return end
   local request = W.requests[c.id .. ":" .. sender]
   if not request or request.id ~= packet.request then return end
   if request.state == "complete" or request.state == "failed" then return end
+  if packet.kind == "begin" then
+    if not W.Int(packet.count, 0, W.MAX_OPS + W.MAX_REPORTS) then return end
+  elseif packet.kind == "record" then
+    if not W.Int(packet.index, 1, W.MAX_OPS + W.MAX_REPORTS) or type(packet.record) ~= "table" then return end
+  elseif packet.kind ~= "end" or not W.Int(packet.hash, 0, 2147483647) then return end
   local incoming = W.inbound[c.id]
   if incoming and (incoming.id ~= packet.transfer or incoming.sender ~= sender) then
-    if GetTime() - incoming.at < 120 then return end
+    if GetTime() - W.SnapshotActivity(incoming) < 120 then return end
     incoming = nil
   end
   if not incoming then
@@ -207,29 +257,34 @@ function W.ReceiveSnapshot(c, packet, sender)
     request.state, request.transfer = "receiving", packet.transfer
   end
   if packet.kind == "begin" then
-    if not W.Int(packet.count, 0, W.MAX_OPS + W.MAX_REPORTS) then return end
-    if incoming.count and incoming.count ~= packet.count then return Fail(c, incoming) end
+    if incoming.count then
+      if incoming.count ~= packet.count then return Fail(c, incoming) end
+      return
+    end
     for index in pairs(incoming.records) do if index > packet.count then return Fail(c, incoming) end end
-    if not incoming.count then incoming.asks = 0 end
     incoming.count = packet.count
     if ValidFloors(packet.floors) then incoming.floors = packet.floors end
   elseif packet.kind == "record" then
-    if not W.Int(packet.index, 1, incoming.count or (W.MAX_OPS + W.MAX_REPORTS)) or type(packet.record) ~= "table" then return end
+    if incoming.count and packet.index > incoming.count then return end
     local text = ns.Codec.Pack(packet.record)
     local old = incoming.records[packet.index]
-    if old and ns.Codec.Pack(old) ~= text then return Fail(c, incoming) end
-    if not old then
-      -- Progress restarts the resend budget: a long throttled transfer may
-      -- stall several times before it completes.
-      incoming.records[packet.index], incoming.asks = packet.record, 0
-      incoming.received, incoming.bytes = incoming.received + 1, incoming.bytes + #text
-      if incoming.bytes > 8 * 1024 * 1024 then return Fail(c, incoming) end
+    if old then
+      if ns.Codec.Pack(old) ~= text then return Fail(c, incoming) end
+      return
     end
-  elseif packet.kind == "end" and W.Int(packet.hash, 0, 2147483647) then
-    if not incoming.hash then incoming.asks = 0 end
+    incoming.records[packet.index] = packet.record
+    incoming.received, incoming.bytes = incoming.received + 1, incoming.bytes + #text
+    if incoming.bytes > 8 * 1024 * 1024 then return Fail(c, incoming) end
+  else
+    if incoming.hash then
+      if incoming.hash ~= packet.hash then return Fail(c, incoming) end
+      return
+    end
     incoming.hash = packet.hash
-  else return end
-  incoming.at, request.at = GetTime(), GetTime()
+  end
+  -- Only new packets restart a stalled transfer's retry budget and timeout.
+  incoming.at, incoming.asks = GetTime(), 0
+  request.at = incoming.at
   Commit(c, incoming)
 end
 
@@ -237,7 +292,7 @@ end
 -- RESEND_LIMIT times; then it fails so the next sync starts afresh. Senders
 -- without resend support simply ignore the request.
 function W.RequestMissing(c, incoming, now)
-  if now - incoming.at < W.RESEND_AFTER or now - (incoming.asked or -math.huge) < W.RESEND_AFTER then return end
+  if now - W.SnapshotActivity(incoming) < W.RESEND_AFTER or now - (incoming.asked or -math.huge) < W.RESEND_AFTER then return end
   if (incoming.asks or 0) >= W.RESEND_LIMIT then return Fail(c, incoming) end
   local missing = {}
   if not incoming.count then missing[1] = 0

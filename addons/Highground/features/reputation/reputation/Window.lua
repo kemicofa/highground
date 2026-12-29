@@ -174,7 +174,7 @@ function UI.Refresh(source)
     or ns.Locale:Get("reputation.window.waiting_for_the_game_to_confirm_this.863d9b"))
   K.StatusText(f.status, directory and ns.Locale:Get("reputation.window.opening_an_organization_does_not_enable_or.7a1e7a")
     or settings and ns.Locale:Get("reputation.window.manage_participation_separately_in_each_organization_s.5035ac")
-    or W.Joined(c) and W.Status(c) or availability and availability.message or W.Status(c), availability and availability.tone)
+    or W.Joined(c) and W.Status(c, overview and f.updateCheck.current) or availability and availability.message or W.Status(c), availability and availability.tone)
   f.add:SetShown(scoped and listing); f.add:SetEnabled(W.Joined(c))
   f.add:SetText(moderator and ns.Locale:Get("reputation.window.blacklist_player.fb83d8") or ns.Locale:Get("reputation.menus.report_player.4fb75f"))
   f.manage:SetShown(directory)
@@ -338,14 +338,20 @@ function W.Command(text)
     local target, err
     if rest == "" or rest == "target" then target, err = W.Unit("target") else target, err = W.Target(rest) end
     if target then W.OpenReport(target) else W.Say(err) end
-  elseif command == "sync" then
+  elseif command == "sync" and rest:lower() == "selected" then
+    local c = Current()
+    if not W.Joined(c) then return W.Say(W.Status(c)) end
+    UI.SetMode("overview", c.id)
+    local f = W.Open()
+    if f and UI.mode == "overview" and Current() == c then f:CheckForUpdates() end
+  elseif command == "sync" and rest == "" then
     for _, org in ipairs(O.List()) do W.Discover(org.id, true) end
     for _, c in ipairs(W.List()) do W.RequestSync(c, true); W.SendReports(c) end
     W.Say(ns.Locale:Get("reputation.window.requesting_updates_from_online_community_moderators_and.f75db8"))
   elseif command == "status" then W.Say(W.Status(Current()))
   elseif command == "on" or command == "off" then W.db.settings.filter = command == "on"; W.Changed(); W.Say(ns.Locale:Format("reputation.window.chat_filtering_command.201fe1", { command = command }))
-  elseif command == "help" then W.Say(ns.Locale:Get("reputation.window.hgrep_or_hg_reputation_communities_manage_report.08ecaf"))
+  elseif command == "help" then ns.CommandCatalog.PrintHelp(ns.Util.Say, "reputation")
   elseif command == "" then W.Open()
-  else W.Say(ns.Locale:Get("reputation.window.unknown_reputation_command_use_hgrep_help_or.8201d5")) end
+  else W.Say(ns.Locale:Get("reputation.window.unknown_command")) end
 end
 W.Listen(function() if UI.window and UI.window:IsVisible() then UI.Refresh() end end)

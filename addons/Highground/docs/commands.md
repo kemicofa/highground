@@ -228,7 +228,8 @@ Words in capitals are values; `a|b` means a choice. UI links open the relevant s
 | `/hg reputation communities` · `/hg reputation organizations` | Open the organization directory and account enable/disable controls. | Open organizations |
 | `/hg reputation manage` | Open Blizzard's Guild & Communities UI. | Manage native organizations |
 | `/hg reputation report [target\|NAME]` | Open a report for your target or a full player name. | Prepare player report |
-| `/hg reputation sync` | Request updates from online native moderators. | Request reputation updates |
+| `/hg reputation sync` | Request updates from online moderators for all participating groups. | Request reputation updates |
+| `/hg reputation sync selected` | Check only the selected guild or community and show progress. | Check for updates |
 | `/hg reputation status` | Print the selected organization's sharing status. | Show sharing status |
 | `/hg reputation on` · `/hg reputation off` | Enable or disable reputation chat filtering. | Chat filtering switch → `reputation-settings` |
 | `/hg reputation help` | Print Reputation command help. | Print Reputation help |

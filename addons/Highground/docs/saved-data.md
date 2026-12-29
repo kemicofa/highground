@@ -60,13 +60,19 @@ Without the archive addon (a manual install without the folder, or disabled for 
 
 ## Errors and diagnostics
 
-`Util.RecordError` keeps at most 64 distinct messages in `errors` and counts later new ones in `errorsDropped`. Each record keeps its count, the date and time it first happened, the addon version and a trace; records stay until cleared, so `/hg err` shows the date and version to tell old ones apart; every new message still sets `Core.lastError` for the panel notice. `/hg err` shows the dropped count and `/hg clearerr` resets both. Diagnostics, alert settings, scoped storage and the burst diagnosis list repair damaged values instead of failing.
+`Util.RecordError` keeps up to 64 distinct messages in `errors`. Further new failures increment `errorsDropped`. Repeats keep counting against the first trace, date and addon build. A new message still sets the panel notice even when the log is full. Loading ignores invalid counts, keeps usable older entries without build metadata and counts overflow from oversized logs once.
+
+Use **Help and commands → Show errors in chat** (`/hg err`) for an alphabetical list, the dropped count and current health, aura, map and marker errors. Long messages are shortened only for display. **Clear recorded errors** (`/hg clearerr`) clears the error log, panel notice and those current error messages. Readability counters, diagnostic snapshots and recordings are retained.
 
 ## Battleground recordings
 
-`/hg bg profiler start` ([core/Profiler.lua](../core/Profiler.lua), [core/ProfilerProbes.lua](../core/ProfilerProbes.lua)) records into `bgProfiles`: the newest three sessions, newest first, each at most 4,000 rows (later rows are only counted in `dropped`), 63 stage timings and 30 errors. `bgProfilerOn` keeps it armed across reloads; an open session continues after a reload in the same battleground and is closed as `lost` otherwise. Loading keeps only well-formed sessions and string rows. Nothing is registered or hooked while it is off.
+`/hg bg profiler start` ([core/Profiler.lua](../core/Profiler.lua), [core/ProfilerProbes.lua](../core/ProfilerProbes.lua)) keeps the newest three `bgProfiles` sessions, newest first. Each holds 4,000 event rows plus one final `end` row, 63 named stage timings plus the `other` group, and 30 errors. Further events increment `dropped`. Row text is limited to 300 bytes without splitting UTF-8 characters.
 
-Rows are `<seconds since start> <kind> <text>`. `python3 scripts/bg_profile.py <SavedVariables/Highground.lua>` reports on them, with wave accuracy per graveyard (`(no graveyard)` for waves Highground could not place) and each assault captured, defended or taken over; `--timeline --kinds wave,me` prints rows and `--json` the sessions.
+`bgProfilerOn` keeps the recorder armed across reloads. [ProfilerRecords.lua](../core/ProfilerRecords.lua) recovers rows after gaps in their numeric order and checks counters and timings before callbacks resume. An open session under four hours old can resume in the same battleground. An incompatible or stale open session closes as `lost`. A clock reset preserves elapsed time. The recorder installs its probes only while recording.
+
+Rows are `<seconds since start> <kind> <text>`. From the repository root, `python3 scripts/bg_profile.py <SavedVariables/Highground.lua>` reports on the newest recording. It includes wave accuracy per graveyard (`(no graveyard)` for unplaced waves) and each assault captured, defended or taken over. Select an older recording with `--session 2` or all recordings with `--session 0`. Use `--timeline --kinds wave,me` for selected events or `--json` for the selected sessions.
+
+The reader orders sessions, event rows and errors by their numeric keys, including entries after gaps. It skips invalid timings in the report and writes non-finite numbers as JSON `null`. It reads the saved file without running Lua or changing it. If the file is incomplete, the command returns an error. Wait for WoW to finish writing it before retrying.
 
 | Kind | Recorded |
 | --- | --- |

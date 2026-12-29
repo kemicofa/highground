@@ -28,21 +28,7 @@ end
 -- order without walking up to a possibly enormous stray index. Dense lists
 -- need no scratch table. Summaries are newest first, events oldest first.
 local function Compact(rows, check, limit, ids)
-  local n, last = 0, 0
-  for k in pairs(rows) do
-    if type(k) == "number" and k > 0 and k % 1 == 0 then
-      n = n + 1
-      if k > last then last = k end
-    else rows[k] = nil end
-  end
-  if n ~= last then
-    local keys = {}
-    for k in pairs(rows) do keys[#keys + 1] = k end
-    table.sort(keys)
-    for i, k in ipairs(keys) do
-      if k ~= i then rows[i], rows[k] = rows[k], nil end
-    end
-  end
+  local n = ns.Saved.CompactArray(rows)
   local kept = 0
   for i = 1, n do
     local row = rows[i]

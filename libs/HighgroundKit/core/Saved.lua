@@ -73,6 +73,28 @@ function Saved.Check(db, schema)
   return cleared
 end
 
+-- Fill holes in positive integer keys in place, keeping numeric order and
+-- dropping unrelated keys. Dense saved lists need no temporary key array.
+-- Walking to the largest key could hang on one distant index.
+function Saved.CompactArray(rows)
+  local n, last = 0, 0
+  for k in pairs(rows) do
+    if type(k) == "number" and k > 0 and k % 1 == 0 then
+      n = n + 1
+      if k > last then last = k end
+    else rows[k] = nil end
+  end
+  if n ~= last then
+    local keys = {}
+    for k in pairs(rows) do keys[#keys + 1] = k end
+    table.sort(keys)
+    for i, k in ipairs(keys) do
+      if k ~= i then rows[i], rows[k] = rows[k], nil end
+    end
+  end
+  return n
+end
+
 -- Number of keys in a table (0 for anything else).
 function Saved.Count(map)
   local count = 0

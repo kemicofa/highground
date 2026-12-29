@@ -143,8 +143,9 @@ local function Reading(value)
 end
 
 function Core.CaptureClock()
-  if not debugprofilestop then return GetTime() * 1000 end
-  return Reading(U.read(debugprofilestop))
+  if debugprofilestop then return Reading(U.read(debugprofilestop)) end
+  local now = Reading(U.read(GetTime))
+  return now and now * 1000
 end
 
 local function Heap(s)
@@ -169,11 +170,10 @@ local function Buffers()
   local W, B, N = ns.Reputation or {}, ns.Bounty or {}, ns.Nearby or {}
   local P = B.Public or {}
   local errors = 0
-  for _, row in pairs(type(Core.db.errors) == "table" and Core.db.errors or {}) do
-    errors = errors + (type(row) == "table" and tonumber(row.count) or 0)
-  end
+  local records = U.ErrorRecords(Core.db)
+  for _, row in pairs(records or {}) do errors = errors + row.count end
   return { enemies = Count(Core.enemies), nearby = Count(N.seen), errors = errors,
-    errorKeys = Count(Core.db.errors), reputationQueue = Count(W.outbox), reputationPeers = Count(W.peers),
+    errorKeys = Count(records), reputationQueue = Count(W.outbox), reputationPeers = Count(W.peers),
     reputationProbes = Count(W.probes), reputationIncoming = Count(W.incoming),
     bountyQueue = Count(P.outbox), bountyPeers = Count(P.peers), bountyIncoming = Count(P.incoming) }
 end
@@ -193,6 +193,13 @@ local function UIState()
     report = State(W.report), reason = State(W.reason), details = State(W.details), journal = State(J.win) }
 end
 
+local function Elapsed(s)
+  local now = Reading(U.read(GetTime))
+  if now and s.started and now >= s.started then return now - s.started end
+  s.report.partial = true
+  return s.ticks
+end
+
 local function Sample(s)
   local r = s.report
   local fps = Reading(U.read(GetFramerate))
@@ -200,7 +207,7 @@ local function Sample(s)
     r.fpsSamples, r.fpsTotal = r.fpsSamples + 1, r.fpsTotal + fps
     r.fpsMin = math.min(r.fpsMin or fps, fps)
   end
-  r.elapsed = math.max(0, GetTime() - s.started)
+  r.elapsed = math.max(r.elapsed or 0, Elapsed(s))
   r.heapEnd = Heap(s)
   if #r.samples < 8 and r.elapsed >= s.nextSample then
     r.samples[#r.samples + 1] = { seconds = r.elapsed, heapKB = r.heapEnd, fps = fps, ui = UIState() }
@@ -248,7 +255,7 @@ function Core.StartPerformance(say)
     local current = capture
     if not current or current.tick ~= Tick then return end
     current.ticks = current.ticks + 1
-    if current.ticks >= 60 or GetTime() - current.started >= 60 then Core.StopPerformance(current.say)
+    if current.ticks >= 60 or Elapsed(current) >= 60 then Core.StopPerformance(current.say)
     else Sample(current) end
   end
   s.tick = Tick
@@ -290,7 +297,8 @@ function Core.StartPerformance(say)
       local row = r.stages[label]
       if not row then
         row = { calls = 0, kb = 0, ms = 0, maxKB = 0, maxMS = 0 }
-        r.stages[label], r.keys = row, r.keys + 1
+        r.stages[label] = row
+        if label ~= "other" then r.keys = r.keys + 1 end
       end
       s.inside = true
       return Finish(row, Heap(s), Core.CaptureClock(), original(stage, fn, ...))
@@ -335,7 +343,7 @@ function Core.StartPerformance(say)
     end
   end
   Core.db.lastPerformance, capture = r, s
-  s.started, r.heapStart = GetTime(), Heap(s) or memory
+  s.started, r.heapStart = Reading(U.read(GetTime)), Heap(s) or memory
   Sample(s)
   say(ns.Locale:Get("highground.diagnostics.capturing_highground_for_60_seconds_keep_playing.a07a5b"))
 end
@@ -377,7 +385,7 @@ function Core.PerformanceReport(say)
   for i = 1, math.min(6, #rows) do
     local row = rows[i]
     say(ns.Locale:Format("highground.diagnostics.row_name_value_kb_kib_value_ms.d097f9", {
-      row_name = ns.Text.ClipBytes(row.name, 80):gsub("[%c]", " "):gsub("|", "||"), value_kb = string.format("%.1f", row.kb),
+      row_name = U.ErrorLine(row.name, 80), value_kb = string.format("%.1f", row.kb),
       value_ms = string.format("%.1f", row.ms), value_calls = string.format("%d", row.calls), value_maxMS = string.format("%.1f", row.peak) }))
   end
   say(ns.Locale:Get("highground.diagnostics.callback_allocations_are_lower_bounds_if_gc.8a0f50"))

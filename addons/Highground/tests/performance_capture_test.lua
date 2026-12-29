@@ -271,6 +271,56 @@ t.test("missing mid-capture readings never suppress the measured callbacks", fun
   s:assertHealthy()
 end)
 
+t.test("both recordings retain readable labels and bound overflow independently", function()
+  local s = Sim()
+  local C, U, P = s.ns.Core, s.ns.Util, s.ns.Profiler
+  s:join()
+  s:command("perf start")
+  s:command("bg profiler start")
+  local perf, bg = C.db.lastPerformance, P.Session()
+  local prefix = string.rep("a", 79)
+  local function marker() s.cpuMS = s.cpuMS + 1 end
+  U.RunGuarded(prefix .. "界", marker)
+  U.RunGuarded("other", marker)
+  for i = 1, 200 do U.RunGuarded("stage " .. i, marker) end
+  for _, report in ipairs({ perf, bg }) do
+    local kept = 0
+    for name in pairs(report.stages) do
+      if name ~= "other" then kept = kept + 1 end
+    end
+    t.equal(kept, 63, "individual stage count")
+    assert(report.stages.other.calls > 100, "overflow preserved")
+    t.equal(report.stages[prefix].ms, 1, "no partial character in the label")
+  end
+  local bad = setmetatable({}, { __tostring = function() error("unknown stage") end })
+  U.RecordError(bad, bad)
+  assert(bg.errors[#bg.errors]:find("?: ?", 1, true), "unprintable details remain reportable")
+  U.ClearErrors()
+  s:command("perf stop")
+  s:command("bg profiler stop")
+  s:assertHealthy()
+end)
+
+t.test("clock loss cannot block guarded calls or leave hooks installed", function()
+  local s = Sim()
+  local U, C = s.ns.Util, s.ns.Core
+  local original, clock, tick = U.Guard, s.env.GetTime
+  s.env.C_Timer.NewTicker = function(_, fn)
+    tick = fn
+    return { Cancel = function() end }
+  end
+  s:command("perf start")
+  s.env.debugprofilestop, s.env.GetTime = nil, function() error("clock lost") end
+  local ok, value = U.Guard("still runs", function() return 7 end)
+  assert(ok and value == 7)
+  for _ = 1, 60 do tick() end
+  s.env.GetTime = clock
+  local r = C.db.lastPerformance
+  assert(U.Guard == original and r.partial and not r.running)
+  t.equal(r.elapsed, 60, "the native tick limit still applies")
+  s:assertHealthy()
+end)
+
 t.test("reports tolerate interrupted or damaged saved data and preserve valid rows", function()
   local s = Sim()
   local C = s.ns.Core

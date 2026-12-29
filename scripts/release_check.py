@@ -63,7 +63,8 @@ def changed_since(tag, paths):
         return []
     if not tag:
         return sorted(paths)
-    return [p for p in git("diff", "--name-only", tag, "HEAD", "--", *sorted(paths)).split() if p in paths]
+    changed = git("diff", "--no-renames", "--name-only", "-z", tag, "HEAD", "--", *sorted(paths))
+    return [p for p in changed.split("\0") if p in paths]
 
 
 def decide(addon, versions, unpublished, shared_changed):
@@ -88,8 +89,8 @@ def decide(addon, versions, unpublished, shared_changed):
 
 def check(name, found):
     """Verdict for addon name among found ({name: Addon}), from the git tags and history."""
-    versions = {n: a.version for n, a in found.items()}
-    unpublished = {n: not published(a, versions[n]) for n, a in found.items()}
+    versions = {n: a.label() for n, a in found.items()}
+    unpublished = {n: not published(a, a.version) for n, a in found.items()}
     mine = sources(found[name])
     shared_changed = {other: changed_since(last_tag(a), mine & sources(a))
                       for other, a in found.items() if other != name}

@@ -64,7 +64,7 @@ class SharedFilesTests(TempTestCase):
     def test_shared_files_are_computed_per_pair(self):
         # A and B share "ab", which changed since B's release. No file is in all
         # three packages, so one intersection over every addon would miss it.
-        found = {name: SimpleNamespace(name=name, version="1.0.0") for name in "ABC"}
+        found = {name: SimpleNamespace(name=name, version="1.0.0", label=lambda: "1.0.0") for name in "ABC"}
         files = {"A": {"ab", "ac", "a"}, "B": {"ab", "b"}, "C": {"ac", "c"}}
         changed = {"ab", "b", "c"}
         with patch.object(release_check, "sources", side_effect=lambda a: files[a.name]), \
@@ -74,6 +74,23 @@ class SharedFilesTests(TempTestCase):
             verdict = release_check.check("A", found)
         self.assertEqual(verdict.status, WAITING)
         self.assertTrue(verdict.reason.startswith("A 1.0.0 waits for B:"), verdict.reason)
+
+    def test_verdict_names_the_exact_stage_being_checked(self):
+        addon = self.copy_addons()["Highground"]
+        for toc in addon.path.glob("*.toc"):
+            lines = [line for line in toc.read_text().splitlines() if not line.startswith("## X-Release-Type:")]
+            toc.write_text("\n".join(lines + ["## X-Release-Type: beta.42", ""]))
+        with patch.object(release_check, "published", return_value=True) as published:
+            verdict = release_check.check("Highground", {"Highground": addon})
+        published.assert_called_once_with(addon, addon.version)
+        self.assertIn(f"{addon.version}-beta.42 is already published", verdict.reason)
+
+    def test_shared_filenames_with_spaces_and_line_breaks_are_not_split(self):
+        paths = ["assets/音 icon.tga", "examples/a\nb.lua"]
+        with patch.object(release_check, "git", return_value="\0".join(paths + [""])) as git:
+            self.assertEqual(release_check.changed_since("v1", set(paths)), paths)
+        self.assertIn("-z", git.call_args.args)
+        self.assertIn("--no-renames", git.call_args.args)
 
     def test_wago_addon_is_published_only_with_its_wago_tag(self):
         addon = SimpleNamespace(tag=lambda v: f"v{v}", project=None, wago="id",

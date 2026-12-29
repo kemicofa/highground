@@ -94,16 +94,13 @@ class PublishTestCase(TempTestCase):
     def setUp(self):
         super().setUp()
         # A full release unless a test says otherwise, whatever the TOCs say today.
-        self.kind = patch.object(addons.Addon, "release_stage", new_callable=unittest.mock.PropertyMock,
-                                 return_value="release")
-        self.kind.start()
-        self.addCleanup(self.kind.stop)
+        stage = patch.object(addons.Addon, "release_stage", new_callable=unittest.mock.PropertyMock,
+                             return_value="release")
+        self.kind = stage.start()
+        self.addCleanup(stage.stop)
 
     def as_release_type(self, kind):
-        self.kind.stop()
-        self.kind = patch.object(addons.Addon, "release_stage", new_callable=unittest.mock.PropertyMock,
-                                 return_value=kind)
-        self.kind.start()
+        self.kind.return_value = kind
 
     def built(self, name):
         """Build an addon into the temporary output; returns (addon, version, its dist folder)."""

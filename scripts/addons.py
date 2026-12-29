@@ -25,8 +25,8 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parent.parent
-VERSION = r"(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)"  # major.minor.patch
-STAGE = r"(alpha|beta)(?:\.([1-9]\d*))?"  # a prerelease, optionally numbered: beta, beta.1
+VERSION = r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"  # major.minor.patch
+STAGE = r"(alpha|beta)(?:\.([1-9][0-9]*))?"  # a prerelease, optionally numbered: beta, beta.1
 
 
 def tocs(path):
@@ -36,22 +36,44 @@ def tocs(path):
 
 def toc_field(toc, name):
     """Every value of the "## Name: value" field in one TOC file."""
-    return re.findall(rf"^## {re.escape(name)}:\s*(.*?)\s*$", Path(toc).read_text(), re.M)
+    text = Path(toc).read_text(encoding="utf-8-sig")
+    # \s includes newlines. A blank directive must never read the following line.
+    return re.findall(rf"^[ \t]*##[ \t]*{re.escape(name)}[ \t]*:[ \t]*(.*?)[ \t]*$", text, re.M | re.I)
+
+
+def _value(toc, name):
+    values = toc_field(toc, name)
+    if not values:
+        return None
+    if len(values) != 1 or not values[0]:
+        raise ValueError(f"{toc.name}: expected one nonempty {name} declaration")
+    return values[0]
 
 
 def field(path, name):
     """A TOC field that has the same value in every TOC of the addon, or None when absent."""
-    values = {(toc_field(toc, name) or [None])[0] for toc in tocs(path)}
+    values = {_value(toc, name) for toc in tocs(path)}
     if len(values) != 1:
         raise ValueError(f"{Path(path).name}: every TOC needs the same {name}")
     return values.pop()
+
+
+def flag(path, name):
+    """Optional publishing flags default to false only when omitted."""
+    value = field(path, name)
+    if value is not None and value.lower() not in ("true", "false"):
+        raise ValueError(f"{Path(path).name}: {name} must be true or false")
+    return value is not None and value.lower() == "true"
 
 
 def game_versions(path):
     """Game versions from the TOCs' "## Interface" lines: 120105 -> "12.1.5", 40402 -> "4.4.2"."""
     names = []
     for toc in tocs(path):
-        for number in re.findall(r"\d+", " ".join(toc_field(toc, "Interface")[:1])):
+        numbers = (_value(toc, "Interface") or "").split(",")
+        for number in numbers:
+            if not re.fullmatch(r"[1-9][0-9]{4,}", number.strip()):
+                raise ValueError(f"{toc.name}: expected comma-separated Interface numbers")
             n = int(number)
             name = f"{n // 10000}.{n // 100 % 100}.{n % 100}"
             if name not in names:
@@ -100,7 +122,7 @@ class Addon:
     @property
     def latest(self):
         """The repository's main addon ("## X-GitHub-Latest: true"): tag vX.Y.Z, the "Latest" release."""
-        return (field(self.path, "X-GitHub-Latest") or "").lower() == "true"
+        return flag(self.path, "X-GitHub-Latest")
 
     @property
     def release_stage(self):
@@ -124,7 +146,7 @@ class Addon:
     @property
     def deprecated(self):
         """Deprecated metadata is rejected by publication commands."""
-        return (field(self.path, "X-Deprecated") or "").lower() == "true"
+        return flag(self.path, "X-Deprecated")
 
     @property
     def game_versions(self):
@@ -174,17 +196,22 @@ def load(root=ROOT, *, include_deprecated=False):
     """
     root = Path(root)
     found = {p.name: Addon(p.name, p) for p in sorted((root / "addons").iterdir())
-             if p.is_dir() and tocs(p) and field(p, "X-Internal") != "true"}
+             if p.is_dir() and tocs(p) and not flag(p, "X-Internal")}
     return {name: addon for name, addon in found.items() if not addon.deprecated or include_deprecated}
 
 
+def release_metadata(addon):
+    """Resolve the same release identity and destinations for discovery and builds."""
+    version, project, wago = addon.version, addon.project, addon.wago
+    destinations = [("github-release", True), ("curseforge", project), ("wago", wago)]
+    return {"title": addon.title, "version": version, "curseforge": project, "wago": wago,
+            "publish": [name for name, enabled in destinations if enabled],
+            "tag": addon.tag(version), "zip": addon.zip_name(version), "artifact": addon.artifact(version),
+            "dist": addon.dist("dist").as_posix()}
+
+
 def main():
-    manifest = {name: {"title": a.title, "version": a.version, "curseforge": a.project, "wago": a.wago,
-                       "publish": [c for c, on in (("github-release", True), ("curseforge", a.project),
-                                                    ("wago", a.wago)) if on],
-                       "tag": a.tag(), "zip": a.zip_name(), "artifact": a.artifact(),
-                       "dist": a.dist("dist").as_posix()}
-                for name, a in load().items()}
+    manifest = {name: release_metadata(addon) for name, addon in load().items()}
     print(json.dumps(manifest, indent=2))
 
 

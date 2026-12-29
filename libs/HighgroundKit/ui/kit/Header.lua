@@ -2,7 +2,7 @@ local _, ns = ...
 local Core, Theme, Kit = ns.Core, ns.Theme, ns.Kit
 local S, Z = Theme.Space, Theme.Size
 
--- Both header texts are single lines. Reserve their line boxes from the
+-- Header texts default to single lines. Reserve their line boxes from the
 -- configured font; hidden or newly assigned text can measure as zero until
 -- rendered, which otherwise changes the subtitle layout on the next open.
 -- Layout runs on every show, resize, font and theme change: native writes
@@ -10,10 +10,10 @@ local S, Z = Theme.Space, Theme.Size
 local function Near(a, b) return math.abs(a - b) < 0.001 end
 local function SetWidth(region, width) if not Near(region:GetWidth(), width) then region:SetWidth(width) end end
 
-local function LineHeight(text)
+local function LineHeight(text, wrap)
   local _, size = text:GetFont()
   local height = math.ceil((size or text.wbRoleSize) * 1.2)
-  if not Near(text:GetHeight(), height) then text:SetHeight(height) end
+  if not wrap and not Near(text:GetHeight(), height) then text:SetHeight(height) end
   return height
 end
 
@@ -33,6 +33,7 @@ end
 -- below that row when it fits, or sits beside the title at larger sizes.
 -- A stage badge (Kit.StageBadge) follows the title text.
 -- opts: title, sub, titleRole, padding, crest, height, close, stage.
+-- A title-only dialog can opt into wrapTitle and grow its header to match.
 function Kit.Header(parent, opts)
   opts = opts or {}
   local h = CreateFrame("Frame", nil, parent)
@@ -42,7 +43,7 @@ function Kit.Header(parent, opts)
   h.padding = opts.padding or S("xl") + S("xs")
   h.title = Theme.Text(h, opts.titleRole or "display", "titleText")
   h.title:SetText(opts.title or "")
-  h.title:SetJustifyH("LEFT"); h.title:SetJustifyV("MIDDLE"); h.title:SetWordWrap(false)
+  h.title:SetJustifyH("LEFT"); h.title:SetJustifyV("MIDDLE"); h.title:SetWordWrap(opts.wrapTitle or false)
   h.sub = Theme.Text(h, "label", "textMuted")
   h.sub:SetText(opts.sub or "")
   h.sub:SetJustifyH("LEFT"); h.sub:SetJustifyV("MIDDLE"); h.sub:SetWordWrap(false)
@@ -52,7 +53,9 @@ function Kit.Header(parent, opts)
     if self.layingOut then return end
     self.layingOut = true
     local padding, gap = self.padding, S("lg")
-    local left, right, rowHeight = padding, padding, LineHeight(self.title)
+    local hasSub = (self.sub:GetText() or "") ~= ""
+    local wrap = opts.wrapTitle and not hasSub
+    local left, right, rowHeight = padding, padding, LineHeight(self.title, wrap)
     -- Reused between layouts: headers reflow on every show, size and font change.
     local controls = self.visibleControls
     for i = #controls, 1, -1 do controls[i] = nil end
@@ -64,7 +67,6 @@ function Kit.Header(parent, opts)
     end
     if self.close and self.close:IsShown() then controls[#controls + 1] = self.close end
     for _, control in ipairs(controls) do rowHeight = math.max(rowHeight, control:GetHeight()) end
-    local hasSub = (self.sub:GetText() or "") ~= ""
     local subHeight, subGap = hasSub and LineHeight(self.sub) or 0, S("xs") + 1
     local stacked = hasSub and rowHeight + subGap + subHeight <= self:GetHeight() - S("sm") * 2
     local center = -(self:GetHeight() - (stacked and subHeight + subGap or 0)) / 2
@@ -87,6 +89,10 @@ function Kit.Header(parent, opts)
     if stage then titleWidth = math.max(1, natural > 0 and math.min(width - badge, natural) or width - badge)
     elseif hasSub and not stacked then titleWidth = math.min(width, natural) end
     SetWidth(self.title, titleWidth)
+    if wrap then
+      local height = math.max(rowHeight, math.ceil(self.title:GetStringHeight()) + 1)
+      if not Near(self.title:GetHeight(), height) then self.title:SetHeight(height) end
+    end
     if stage then Kit.Place(stage, "LEFT", self.title, "RIGHT", S("md"), 0) end
     local subWidth = stacked and width or width - self.title:GetWidth() - badge - gap
     if stacked then

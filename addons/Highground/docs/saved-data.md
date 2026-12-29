@@ -68,7 +68,9 @@ Without the archive addon (a manual install without the folder, or disabled for 
 
 `bgProfilerOn` keeps the recorder armed across reloads. [ProfilerRecords.lua](../core/ProfilerRecords.lua) recovers rows after gaps in their numeric order and checks counters and timings before callbacks resume. An open session under four hours old can resume in the same battleground. An incompatible or stale open session closes as `lost`. A clock reset preserves elapsed time. The recorder installs its probes only while recording.
 
-Rows are `<seconds since start> <kind> <text>`. `python3 scripts/bg_profile.py <SavedVariables/Highground.lua>` reports on them, with wave accuracy per graveyard (`(no graveyard)` for waves Highground could not place) and each assault captured, defended or taken over; `--timeline --kinds wave,me` prints rows and `--json` the sessions.
+Rows are `<seconds since start> <kind> <text>`. From the repository root, `python3 scripts/bg_profile.py <SavedVariables/Highground.lua>` reports on the newest recording. It includes wave accuracy per graveyard (`(no graveyard)` for unplaced waves) and each assault captured, defended or taken over. Select an older recording with `--session 2` or all recordings with `--session 0`. Use `--timeline --kinds wave,me` for selected events or `--json` for the selected sessions.
+
+The reader orders sessions, event rows and errors by their numeric keys, including entries after gaps. It skips invalid timings in the report and writes non-finite numbers as JSON `null`. It reads the saved file without running Lua or changing it. If the file is incomplete, the command returns an error. Wait for WoW to finish writing it before retrying.
 
 | Kind | Recorded |
 | --- | --- |

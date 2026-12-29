@@ -328,7 +328,7 @@ ns.Util.Events({
   GROUP_ROSTER_UPDATE = Changed,
   -- A group member's name became readable; nameplates' names don't matter.
   UNIT_NAME_UPDATE = function(_, unit)
-    if type(unit) == "string" and (unit:find("^raid%d") or unit:find("^party%d")) then Changed() end
+    if Core.TeamToken(unit) then Changed() end
   end,
   PLAYER_ROLES_ASSIGNED = Changed,
   PARTY_LEADER_CHANGED = function() if Core.RefreshTeamIcons then Core.RefreshTeamIcons() end end,

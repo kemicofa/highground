@@ -182,7 +182,12 @@ function C.Format(row, values)
       if not n or field.min and n < field.min or field.max and n > field.max
         or field.integer and n ~= math.floor(n) then return nil, ns.Locale:Format("highground.commands.enter_a_valid_field_label.8121fc", { field_label = field.label }) end
     end
-    if value ~= "" then parts[#parts + 1] = value end
+    if value ~= "" then
+      -- A member name can end in a valid icon command. Preserve the field
+      -- boundary for handlers that accept a quoted argument.
+      if field.quoted then value = '"' .. (value:match('^"([^"]+)"$') or value) .. '"' end
+      parts[#parts + 1] = value
+    end
   end
   return table.concat(parts, " ")
 end

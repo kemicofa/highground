@@ -74,6 +74,13 @@ end
 
 -- Your group's unit tokens, you included once.
 local RAID, PARTY = ns.Util.UnitTokens("raid", 40), ns.Util.UnitTokens("party", 4)
+-- Exclude derived tokens such as party1target. They change independently
+-- of the roster and are frequent in combat.
+function Core.TeamToken(unit)
+  return type(unit) == "string" and Core.plain(unit)
+    and (unit == "player" or unit:find("^party%d+$") ~= nil or unit:find("^raid%d+$") ~= nil)
+end
+
 function Core.TeamUnits(out)
   out = out or {}
   wipe(out)
@@ -112,15 +119,30 @@ local function UnitClassToken(unit)
 end
 
 local scratch = {}
--- The group unit of a teammate named in full or by first name.
+-- The short name can be shared across realms and by Forever surnames.
+-- Match only readable players. A qualified key also follows a roster move.
+local function Named(unit, want, qualified)
+  local full = Core.FullUnitName(unit)
+  if not full then return false end
+  if qualified then return Core.Canon(full):lower() == qualified end
+  if full:lower() == want then return true end
+  local first = Read(UnitName, unit)
+  if type(first) == "string" and first:lower() == want then return true end
+  local short = Read(GetUnitName, unit, false)
+  return type(short) == "string" and short:lower() == want
+end
+
 function Core.TeamUnitByName(name)
-  local want = type(name) == "string" and name:lower()
-  if not want or want == "" then return end
+  if type(name) ~= "string" or Core.issecret(name) or name == "" then return end
+  local want, found = name:lower()
+  local qualified = want:find("-", 1, true) and Core.Canon(name):lower()
   for _, unit in ipairs(Core.TeamUnits(scratch)) do
-    for _, known in ipairs({ Core.FullUnitName(unit), Read(GetUnitName, unit, false), (Read(UnitName, unit)) }) do
-      if type(known) == "string" and known:lower() == want then return unit end
+    if Named(unit, want, qualified) then
+      if found then return nil, "ambiguous" end
+      found = unit
     end
   end
+  return found
 end
 
 local function Changed()
@@ -133,10 +155,11 @@ end
 
 -- Mark (true), unmark (false) or flip (nil) a teammate by hand. Returns the
 -- new state, else nil and why: "unit" (not a friendly player) or "class"
--- (the class has no healing spec).
+-- (the class has no healing spec) or "role" (the game assigns the role).
 function Core.SetTeamHealer(unit, on)
   local key = Core.CanonUnit(unit)
   if not key or Read(UnitIsPlayer, unit) ~= true or Read(UnitIsFriend, "player", unit) ~= true then return nil, "unit" end
+  if Read(UnitGroupRolesAssigned, unit) == "HEALER" then return nil, "role" end
   if not Core.HealerClass(UnitClassToken(unit)) then return nil, "class" end
   if on == nil then on = not Core.TeamHealer(unit) end
   local old = Core.HealerTag(key)
@@ -158,7 +181,9 @@ function Core.ToggleTeamHealer(unit, say)
   local on, why = Core.SetTeamHealer(unit)
   local name = Core.DisplayName(Core.FullUnitName(unit))
   if name == "" then name = nil end
-  if on == nil then
+  if why == "role" then
+    say(ns.Locale:Get("team.healer.role"))
+  elseif on == nil then
     say(why == "class" and ns.Locale:Format("highground.healertags.name_s_class_has_no_healing_spec.0f70ee", { name = name or "?" })
       or ns.Locale:Get("highground.healertags.hover_over_or_target_a_teammate_first.4cd28c"))
   else
@@ -192,13 +217,13 @@ function Core.InspectOn()
 end
 
 function Core.InspectTeam()
-  if not Core.InspectOn() or type(NotifyInspect) ~= "function" then return end
+  if not Core.InspectOn() or type(NotifyInspect) ~= "function" or InspectOpen() then pending = nil; return end
   local now = GetTime()
   if pending then
     if now - pending.at < Core.INSPECT_WAIT then return end
     failed[pending.key], pending = now, nil
   end
-  if now < nextAt or InspectOpen() then return end
+  if now < nextAt then return end
   local store = Store()
   for _, unit in ipairs(Core.TeamUnits(units)) do
     local key = Core.TeamKey(unit)
@@ -208,10 +233,12 @@ function Core.InspectTeam()
       and now - (failed[key] or -Core.INSPECT_RETRY) >= Core.INSPECT_RETRY then
       local class = UnitClassToken(unit)
       if Core.HealerClass(class) and Read(UnitIsConnected, unit) ~= false
-        and Read(CanInspect, unit) == true and Read(UnitIsVisible, unit) ~= false then
-        -- Forever hides enemy GUIDs; without a teammate's, the next answer counts.
+        and Read(CanInspect, unit) == true and Read(UnitIsVisible, unit) ~= false and Core.CanonUnit(unit) == key then
         pending, nextAt = { key = key, guid = Read(UnitGUID, unit), class = class, at = now }, now + Core.INSPECT_GAP
-        Call(NotifyInspect, unit)
+        -- NotifyInspect normally returns nothing. A rejected request need
+        -- not hold the next teammate for the full timeout.
+        local ok, accepted = pcall(NotifyInspect, unit)
+        if not ok or ns.Util.value(accepted) == false then failed[key], pending = now, nil end
         return
       end
     end
@@ -222,10 +249,23 @@ end
 -- No points spent leaves what was known; a hand mark is never replaced.
 function Core.InspectReady(guid)
   local p = pending
-  if not p or p.guid and (not Core.plain(guid) or guid ~= p.guid) then return end
+  if not p then return end
+  if not Core.active or not Core.InspectOn() or InspectOpen() then pending = nil; return end
+  if GetTime() - p.at >= Core.INSPECT_WAIT then failed[p.key], pending = GetTime(), nil; return end
+  guid = ns.Util.value(guid)
+  if p.guid and guid ~= p.guid then return end
+  -- Inspect config -1 is shared. Recheck the character, including a GUID
+  -- revealed since the request, before reading or clearing that config.
+  local unit = Core.TeamUnitByName(p.key)
+  if not unit or UnitClassToken(unit) ~= p.class then pending = nil; return end
+  local current = Read(UnitGUID, unit)
+  if current and p.guid and current ~= p.guid then pending = nil; return end
+  if not p.guid and guid ~= current then return end
   pending = nil
-  local tree = Core.SpentTree(p.class, ns.Api.InspectTalentTreePoints())
-  if not InspectOpen() then Call(ClearInspectPlayer) end
+  -- SpentTree without a points table falls back to the player's own build.
+  local points = ns.Api.InspectTalentTreePoints()
+  local tree = points and Core.SpentTree(p.class, points)
+  Call(ClearInspectPlayer)
   if tree == nil then failed[p.key] = GetTime(); return end
   seen[p.key] = true
   local store, old = Store(), Core.HealerTag(p.key)
@@ -250,12 +290,22 @@ local function Prune()
   Core.PruneHistory(ns.Scope.Saved("healerTags", "social"), time())
 end
 
+local function RefreshRoster(event, unit)
+  if event == "UNIT_NAME_UPDATE" and unit ~= "player" then
+    keys[unit] = nil
+  elseif event ~= "PLAYER_ROLES_ASSIGNED" then
+    wipe(keys)
+  end
+  healersAt = nil
+  if Core.RefreshTeamHealers then Core.RefreshTeamHealers() end
+end
+
 ns.Util.Events({
   INSPECT_READY = function(_, guid) Core.InspectReady(guid) end,
-  PLAYER_ENTERING_WORLD = function() wipe(keys); Core.ResetTeamInspect(); Prune() end,
-  UNIT_NAME_UPDATE = function() wipe(keys) end,
-  GROUP_ROSTER_UPDATE = function()
-    wipe(keys)
-    if Core.RefreshTeamHealers then Core.RefreshTeamHealers() end
+  PLAYER_ENTERING_WORLD = function() Core.ResetTeamInspect(); Prune(); RefreshRoster() end,
+  UNIT_NAME_UPDATE = function(_, unit)
+    if Core.TeamToken(unit) then RefreshRoster("UNIT_NAME_UPDATE", unit) end
   end,
+  GROUP_ROSTER_UPDATE = RefreshRoster,
+  PLAYER_ROLES_ASSIGNED = RefreshRoster,
 }, "team healers", "battlegrounds")

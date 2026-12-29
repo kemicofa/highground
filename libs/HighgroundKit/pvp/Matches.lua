@@ -220,10 +220,12 @@ function H.Scores()
   local guid = byGuid and U.read(UnitGUID, "player")
   local own = guid and U.call(byGuid, guid)
   if U.plain(own) and type(own) == "table" then Record(current, own); return end
+  -- At match end a second row can supply stats still missing on the
+  -- first. Record merges readable fields and preserves earlier values.
   local count, me = ns.Api.ScoreCount(), Me()
   for i = 1, count do
     local row = ns.Api.ScoreInfo(i, legacyScore)
-    if row and Mine(row.name, me) then Record(current, row); return end
+    if row and Mine(row.name, me) then Record(current, row) end
   end
 end
 

@@ -3,64 +3,122 @@ local Core = ns.Core
 
 -- Roster (scoreboard)
 ---------------------------------------------------------------------------
--- One scoreboard row as a table. Retail: C_PvP.GetScoreInfo. Cata Classic
--- 4.4.2 only has GetBattlefieldScore; talentSpec is its 16th return and is
--- readable mid-match there.
--- Scoreboard class -> class token. Some servers send the class name
--- ("Death Knight") where the token ("DEATHKNIGHT") belongs: drop spaces, else
--- match the client's localized class names.
-function Core.ClassToken(value)
-  if type(value) ~= "string" or not Core.plain(value) then return nil end
-  local token = value:upper():gsub("[%s_%-]", "")
-  if RAID_CLASS_COLORS and RAID_CLASS_COLORS[token] then return token end
-  for _, names in ipairs({ LOCALIZED_CLASS_NAMES_MALE or {}, LOCALIZED_CLASS_NAMES_FEMALE or {} }) do
-    for t, localized in pairs(names) do
-      if localized == value then return t end
-    end
-  end
-  return token
+local Api, U = ns.Api, ns.Util
+
+local function KnownClass(token)
+  return (RAID_CLASS_COLORS and RAID_CLASS_COLORS[token]) or Core.classSpecs[token]
 end
 
-function Core.ScoreInfo(idx)
-  if C_PvP and C_PvP.GetScoreInfo then
-    return C_PvP.GetScoreInfo(idx)
+-- Some servers send the name ("Death Knight") instead of a class token.
+function Core.ClassToken(value)
+  if type(value) ~= "string" or not Core.plain(value) or value == "" then return nil end
+  if KnownClass(value) then return value end
+  local token = value:upper():gsub("[%s_%-]", "")
+  if KnownClass(token) then return token end
+  if LOCALIZED_CLASS_NAMES_MALE then
+    for t, name in pairs(LOCALIZED_CLASS_NAMES_MALE) do if name == value then return t end end
   end
-  local name, _, _, _, _, faction, _, class, classToken, _, _, _, _, _, _, talentSpec = GetBattlefieldScore(idx)
-  if name then
-    return { name = name, faction = faction, classToken = Core.ClassToken(classToken) or Core.ClassToken(class),
-      talentSpec = talentSpec }
+  if LOCALIZED_CLASS_NAMES_FEMALE then
+    for t, name in pairs(LOCALIZED_CLASS_NAMES_FEMALE) do if name == value then return t end end
   end
+end
+
+local function ScoreKey(name, last)
+  if not Core.plain(name) or type(name) ~= "string" or name == "" or name == UNKNOWNOBJECT or name == UNKNOWNBEING then return end
+  -- Scoreboard positions tend to stay put. Still check identity and the
+  -- player's realm before reusing a normalized key.
+  if last and last.name == name and Core.myRealm and Core.myRealm ~= "" and last.realm == Core.myRealm then
+    return last.key
+  end
+  if name:find("^[%s%-]") or name:find("[%c|,;:]") then return end
+  return Core.Canon(name)
+end
+
+local function ScoreClass(row)
+  return Core.ClassToken(row.classToken) or Core.ClassToken(row.className)
 end
 
 function Core.RaidNames()
   local set = {}
-  set[Core.CanonUnit("player") or ""] = true
-  for i = 1, GetNumGroupMembers() or 0 do
-    local name = GetRaidRosterInfo(i)
-    local key = Core.Canon(name)
-    if key then
-      set[key] = true
+  local n = U.read(GetNumGroupMembers)
+  if type(n) == "number" and n % 1 == 0 then
+    for i = 1, math.min(40, n) do
+      local key = ScoreKey(U.read(GetRaidRosterInfo, i))
+      if key then set[key] = true end
     end
   end
   return set
 end
 
+-- Keep the old list while the scoreboard is filtered. Do not disturb a
+-- player's open faction tab or re-enter a synchronous score update.
 local resettingFilter = false
--- Core.rosterStatus explains an empty roster in /hg err and probe.
+local function ResetFilter()
+  local board = PVPMatchScoreboard or WorldStateScoreFrame
+  if resettingFilter or not SetBattlefieldScoreFaction or (board and board:IsShown()) then return end
+  resettingFilter = true
+  if pcall(SetBattlefieldScoreFaction, -1) then Core.RequestScores() end
+  resettingFilter = false
+end
 
--- Reused per refresh: the scoreboard is read every few seconds and on each
--- score event. rows[1..count] are this refresh's readable rows.
-local rows, count, factions, seen = {}, 0, {}, {}
-
--- One scoreboard row: name, class token, faction, spec (Cata's 16th return).
-local function ReadRow(idx)
-  if C_PvP and C_PvP.GetScoreInfo then
-    local info = C_PvP.GetScoreInfo(idx)
-    if info then return info.name, info.classToken, info.faction, info.talentSpec end
-    return
+-- Reuse the read buffers and diagnostic snapshot. Never wipe a table
+-- supplied by SavedVariables, which could be aliased to another setting.
+local rows, seen, legacy, dbg = {}, {}, {}, {}
+local function ReadScores(n)
+  wipe(seen)
+  wipe(dbg)
+  dbg.t, dbg.scores, dbg.noInfo, dbg.badName, dbg.badClass, dbg.badFaction = date("%H:%M:%S"), n, 0, 0, 0, 0
+  dbg.matchState = U.read(C_PvP and C_PvP.GetActiveMatchState)
+  Core.db.rosterDebug = dbg
+  local count = 0
+  for index = 1, n do
+    local info = Api.ScoreInfo(index, legacy)
+    if not info or type(info.name) == "nil" then
+      dbg.noInfo = dbg.noInfo + 1
+    else
+      local last = rows[count + 1]
+      local key, class, faction = ScoreKey(info.name, last), ScoreClass(info), info.faction
+      if not key then
+        dbg.badName = dbg.badName + 1
+      elseif not class then
+        dbg.badClass = dbg.badClass + 1
+      elseif not Core.plain(faction) or (faction ~= 0 and faction ~= 1) then
+        dbg.badFaction = dbg.badFaction + 1
+      elseif seen[key] then
+        local first = seen[key]
+        dbg.duplicates = (dbg.duplicates or 0) + 1
+        if faction ~= first.faction or class ~= first.class then first.conflict = true end
+      else
+        count = count + 1
+        local r = last or {}
+        rows[count], seen[key] = r, r
+        r.name, r.realm = info.name, Core.myRealm
+        r.key, r.class, r.faction, r.spec, r.conflict = key, class, faction, info.talentSpec, nil
+      end
+    end
   end
-  local name, _, _, _, _, faction, _, class, classToken, _, _, _, _, _, _, talentSpec = GetBattlefieldScore(idx)
-  if name then return name, Core.ClassToken(classToken) or Core.ClassToken(class), faction, talentSpec end
+  for i = count + 1, #rows do rows[i] = nil end
+  dbg.rows = count
+end
+
+-- Group membership is a fallback until our own row arrives. Require two
+-- distinct group members and a clear winner, never the first tied vote.
+local function InferTeam()
+  local raid, a, h = Core.RaidNames(), 0, 0
+  for key in pairs(raid) do
+    local r = seen[key]
+    if r and not r.conflict then
+      if r.faction == 1 then a = a + 1 else h = h + 1 end
+    end
+  end
+  if a >= 2 and a > h then return 1 end
+  if h >= 2 and h > a then return 0 end
+  local f = U.read(GetBattlefieldArenaFaction)
+  if f == 0 or f == 1 then return f end
+end
+
+local function Status(message)
+  Core.rosterStatus, dbg.status, dbg.allyFaction = message, message, Core.allyFaction
 end
 
 local function Unlist(list, e)
@@ -69,189 +127,123 @@ local function Unlist(list, e)
   end
 end
 
+local function ApplyRow(e, r)
+  e.missingAt = nil
+  e.class = r.class
+  local spec = r.spec
+  -- Raw scoreboard spec, possibly secret: only ever handed to SetText.
+  -- A class name repeats the row's icon and colour, so it is not kept;
+  -- WoW Forever reports the class there, readable or not.
+  e.specLive = nil
+  local className = ns.Util.ClassName(r.class)
+  if type(spec) == "string" and ns.GAME ~= "forever" and not (Core.plain(spec) and className
+    and spec:lower() == tostring(className):lower()) then
+    e.specLive = spec
+  end
+  if Core.plain(spec) and type(spec) == "string" and spec ~= "" and Core.specByName[r.class] then
+    local id = Core.specByName[r.class][spec]
+    if id then
+      e.specID, e.specSrc, e.specReason = id, "live", nil
+      e.liveSpecAt, e.beforeTag, e.specBy = Core.rosterAt, nil, nil
+    end
+  end
+  if not e.specID then
+    e.specID = Core.HistoricSpec(r.key, r.class)
+    e.specSrc = e.specID and "hist" or nil
+  end
+  if Core.TakeEarlySpecTag then Core.TakeEarlySpecTag(e) end
+  if e.specSrc ~= "tag" and Core.ApplySpecTag then Core.ApplySpecTag(e) end
+end
+
+local function Retire(e)
+  Core.enemies[e.key] = nil
+  if Core.callEntry == e then Core.callEntry = nil end
+  if Core.killNow == e then Core.killNow = nil end
+  Unlist(Core.order, e)
+  Unlist(Core.displayOrder, e)
+end
+
+-- A partial two-team read can still introduce a new enemy. Keep missing
+-- rows briefly (five normal polls), but a complete read or a confirmed
+-- team change retires departed players immediately.
+local MISSING_GRACE = 10
 function Core.RefreshRoster()
-  if Core.testMode then
-    return
-  end
-  Core.rosterAt, Core.rosterDirty = GetTime(), nil
-  local n = GetNumBattlefieldScores() or 0
-  count = 0
-  -- Why rows get skipped, saved for diagnosis (HighgroundDB.rosterDebug).
-  local dbg = Core.db.rosterDebug or {}
-  wipe(dbg)
-  dbg.t, dbg.scores, dbg.noInfo, dbg.badName, dbg.badClass, dbg.badFaction = date("%H:%M:%S"), n, 0, 0, 0, 0
-  for idx = 1, n do
-    local name, class, faction, spec = ReadRow(idx)
-    if name == nil then
-      dbg.noInfo = dbg.noInfo + 1
-    else
-      local key = Core.Canon(name)
-      if not key then
-        dbg.badName = dbg.badName + 1
-      elseif not Core.plain(class) then
-        dbg.badClass = dbg.badClass + 1
-      elseif not Core.plain(faction) then
-        dbg.badFaction = dbg.badFaction + 1
-      else
-        count = count + 1
-        local r = rows[count] or {}
-        rows[count] = r
-        r.key, r.class, r.faction, r.spec = key, class, faction, spec
-      end
-    end
-  end
-  for i = count + 1, #rows do rows[i] = nil end
-  dbg.rows = #rows
-  dbg.allyFaction = Core.allyFaction
-  local ok, st = pcall(C_PvP and C_PvP.GetActiveMatchState)
-  dbg.matchState = ok and Core.plain(st) and st or nil
-  Core.db.rosterDebug = dbg
+  if Core.testMode then return end
+  local now, n = GetTime(), Api.ScoreCount()
+  Core.rosterAt, Core.rosterDirty = now, nil
+  ReadScores(n)
   if n == 0 then
-    Core.rosterStatus = ns.Locale:Get("battlegrounds.roster.no_scoreboard_yet.fa0ffc")
-    return
+    return Status(ns.Locale:Get("battlegrounds.roster.no_scoreboard_yet.fa0ffc"))
   end
-
-  -- Your own scoreboard row is the most reliable team source: scoreboard
-  -- names are NeverSecret, while group roster names may come back secret.
-  -- Read it before waiting for the enemy team, since battlegrounds can be
-  -- cross-faction and the character's own faction is not your side.
-  if Core.allyFaction == nil then
-    local myKey = Core.CanonUnit("player")
-    for _, r in ipairs(rows) do
-      if r.key == myKey then
-        Core.allyFaction = r.faction
-        break
-      end
+  local previous = Core.allyFaction
+  local own = seen[Core.CanonUnit("player")]
+  if own and not own.conflict then
+    if previous ~= nil and previous ~= own.faction then
+      -- A faction-only tab may expose the correct team before a full
+      -- refresh. No action may remain bound to a known teammate.
+      Core.ClearRoster()
+      Core.rosterAt = now
     end
+    Core.allyFaction = own.faction
   end
-
-  -- Scoreboard filtered to one team (a faction tab was clicked): reset it to
-  -- both teams once the scoreboard window is closed, and keep current state.
-  wipe(factions)
-  local nf = 0
+  local alliance, horde
   for _, r in ipairs(rows) do
-    if not factions[r.faction] then
-      factions[r.faction] = true
-      nf = nf + 1
+    if not r.conflict then
+      if r.faction == 1 then alliance = true else horde = true end
     end
   end
-  if nf < 2 then
-    local board = PVPMatchScoreboard or WorldStateScoreFrame
-    if not (board and board:IsShown()) and SetBattlefieldScoreFaction and not resettingFilter then
-      resettingFilter = true
-      pcall(SetBattlefieldScoreFaction, -1)
-      resettingFilter = false
-      Core.RequestScores()
-    end
-    Core.rosterStatus = nf == 0 and ns.Locale:Get("battlegrounds.roster.scoreboard_rows_unreadable.69cd7f") or ns.Locale:Get("battlegrounds.roster.enemy_team_not_on_scoreboard_yet.dd2ad1")
-    dbg.status = Core.rosterStatus
-    return
+  if not (alliance and horde) then
+    ResetFilter()
+    return Status(ns.Locale:Get((alliance or horde) and "battlegrounds.roster.enemy_team_not_on_scoreboard_yet.dd2ad1"
+      or "battlegrounds.roster.scoreboard_rows_unreadable.69cd7f"))
   end
-
+  if Core.allyFaction == nil then Core.allyFaction = InferTeam() end
   if Core.allyFaction == nil then
-    local raid, votes = Core.RaidNames(), {}
-    for _, r in ipairs(rows) do
-      if raid[r.key] then
-        votes[r.faction] = (votes[r.faction] or 0) + 1
+    return Status(ns.Locale:Get("battlegrounds.roster.can_t_tell_which_team_is_yours.f944a6"))
+  end
+  local incomplete = #rows < n
+  Status(incomplete and ns.Locale:Get("battlegrounds.roster.partial") or nil)
+  local retired = false
+  for key, e in pairs(Core.enemies) do
+    local r = seen[key]
+    if not r or r.conflict then
+      e.missingAt = e.missingAt or now
+      if not incomplete or now - e.missingAt >= MISSING_GRACE then
+        Retire(e)
+        retired = true
       end
-    end
-    local best, bestN = nil, 1 -- need at least two matching group members
-    for f, c in pairs(votes) do
-      if c > bestN then
-        best, bestN = f, c
-      end
-    end
-    Core.allyFaction = best
-  end
-  if Core.allyFaction == nil and GetBattlefieldArenaFaction then
-    local ok, f = pcall(GetBattlefieldArenaFaction)
-    if ok and Core.plain(f) and factions[f] then
-      Core.allyFaction = f
+    elseif r.faction == Core.allyFaction or r.class ~= e.class then
+      Retire(e)
+      retired = true
     end
   end
-  if Core.allyFaction == nil then
-    Core.rosterStatus = ns.Locale:Get("battlegrounds.roster.can_t_tell_which_team_is_yours.f944a6")
-    dbg.status = Core.rosterStatus
-    return
+  if retired then
+    -- Drop old pins before the same key can return with a corrected class.
+    if ns.MapRosterChanged then ns.MapRosterChanged() end
+    Core.RefreshBoundTargets()
   end
-  Core.rosterStatus = nil
-
-  -- A read with only one team means Blizzard's scoreboard is filtered (a
-  -- faction tab was clicked, e.g. while dead) or still loading. Never drop
-  -- enemies on such a read; reset the filter once the scoreboard is closed.
-  local allyRows, enemyRows = 0, 0
+  local added = false
   for _, r in ipairs(rows) do
-    if r.faction == Core.allyFaction then
-      allyRows = allyRows + 1
-    else
-      enemyRows = enemyRows + 1
-    end
-  end
-  if allyRows == 0 or enemyRows == 0 then
-    local board = PVPMatchScoreboard or WorldStateScoreFrame
-    if not (board and board:IsShown()) and SetBattlefieldScoreFaction and not resettingFilter then
-      resettingFilter = true
-      SetBattlefieldScoreFaction(-1)
-      resettingFilter = false
-      Core.RequestScores()
-    end
-    return
-  end
-
-  wipe(seen)
-  local changed = false
-  for _, r in ipairs(rows) do
-    if r.faction ~= Core.allyFaction then
-      seen[r.key] = true
+    if not r.conflict and r.faction ~= Core.allyFaction then
       local e = Core.enemies[r.key]
       if not e then
         e = { key = r.key, display = Core.DisplayName(r.key) }
         Core.enemies[r.key] = e
-        changed = true
+        added = true
       end
-      e.class = r.class
-      local spec = r.spec
-      -- Raw scoreboard spec, possibly secret: only ever handed to SetText.
-      -- A class name repeats the row's icon and colour, so it is not kept;
-      -- WoW Forever reports the class there, readable or not.
-      e.specLive = nil
-      local className = ns.Util.ClassName(r.class)
-      if type(spec) == "string" and ns.GAME ~= "forever" and not (Core.plain(spec) and className
-        and spec:lower() == tostring(className):lower()) then
-        e.specLive = spec
-      end
-      if Core.plain(spec) and type(spec) == "string" and spec ~= "" and Core.specByName[r.class] then
-        local id = Core.specByName[r.class][spec]
-        if id then
-          e.specID, e.specSrc, e.specReason = id, "live", nil
-          e.liveSpecAt = GetTime()
-        end
-      end
-      if not e.specID then
-        e.specID = Core.HistoricSpec(r.key, r.class)
-        e.specSrc = e.specID and "hist" or nil
-      end
-      if Core.TakeEarlySpecTag then Core.TakeEarlySpecTag(e) end
-      if e.specSrc ~= "tag" and Core.ApplySpecTag then Core.ApplySpecTag(e) end
+      ApplyRow(e, r)
     end
   end
-  for key, e in pairs(Core.enemies) do
-    if not seen[key] then
-      Core.enemies[key] = nil
-      changed = true
-      -- Out of both orders at once: a row bound to a departed enemy would
-      -- otherwise wait for the next Core.Recompute to be unbound.
-      Unlist(Core.order, e)
-      Unlist(Core.displayOrder, e)
-    end
-  end
-  if changed and ns.MapRosterChanged then ns.MapRosterChanged() end
+  if added and ns.MapRosterChanged then ns.MapRosterChanged() end
 end
 
 -- Remembered specs: at most HISTORY_MAX names per region, none unseen for
 -- HISTORY_DAYS; the most recently seen are kept. Damaged entries go first.
 Core.HISTORY_MAX, Core.HISTORY_DAYS = 4000, 120
-local function Seen(h) return type(h) == "table" and tonumber(h.t) or -math.huge end
+local function Seen(h)
+  local t = type(h) == "table" and tonumber(h.t)
+  return t and t < math.huge and t or -math.huge
+end
 local prunedMatch
 -- WoW Forever's scoreboard names the class where the spec goes, and
 -- earlier versions saved that as history: it is no spec, so it goes too.
@@ -268,7 +260,11 @@ local function OldestFirst(a, b) return Seen(pruning[a]) < Seen(pruning[b]) end
 function Core.PruneHistory(history, now)
   local cutoff, count = now - Core.HISTORY_DAYS * 86400, 0
   for key, h in pairs(history) do
-    if Seen(h) < cutoff or ClassOnly(h) then history[key] = nil else count = count + 1 end
+    if type(key) ~= "string" or key == "" or Seen(h) < cutoff or ClassOnly(h) then
+      history[key] = nil
+    else
+      count = count + 1
+    end
   end
   if count <= Core.HISTORY_MAX then return end
   local keys = {}
@@ -281,18 +277,18 @@ end
 
 -- After the match, specs are no longer secret: remember them for next time.
 function Core.HarvestHistory()
-  for idx = 1, GetNumBattlefieldScores() or 0 do
-    local info = Core.ScoreInfo(idx)
+  for idx = 1, Api.ScoreCount() do
+    local info = Api.ScoreInfo(idx, legacy)
     if info then
-      local key = Core.Canon(info.name)
-      local class, spec = info.classToken, info.talentSpec
+      local key = ScoreKey(info.name)
+      local class, spec = ScoreClass(info), info.talentSpec
       local id = key and Core.plain(class) and Core.plain(spec) and type(spec) == "string"
         and Core.specByName[class] and Core.specByName[class][spec]
       -- Only a spec this client knows: WoW Forever reports the class there.
       if id then
         ns.Scope.Saved("history", "social")[key] = { class = class, spec = spec, t = time() }
         local e = Core.enemies[key]
-        if e then Core.RecordSpecMana(e, id) end
+        if e and e.class == class then Core.RecordSpecMana(e, id) end
       end
     end
   end

@@ -134,9 +134,10 @@ function Core.HistoricSpec(key, class)
   local h = ns.Scope.Saved("history", "social")[key]
   local name = type(h) == "table" and h.class == class and type(h.spec) == "string" and h.spec or nil
   if not name and not ns.Caps.rulesetRealms then
-    local bge = BattleGroundEnemiesDB and BattleGroundEnemiesDB.global
-    local ph = bge and bge.PlayerHistory and bge.PlayerHistory[key]
-    if ph and ph.classToken == class and type(ph.lastSpec) == "string" then
+    local bge = type(BattleGroundEnemiesDB) == "table" and BattleGroundEnemiesDB.global
+    local records = type(bge) == "table" and bge.PlayerHistory
+    local ph = type(records) == "table" and records[key]
+    if type(ph) == "table" and ph.classToken == class and type(ph.lastSpec) == "string" then
       name = ph.lastSpec
     end
   end

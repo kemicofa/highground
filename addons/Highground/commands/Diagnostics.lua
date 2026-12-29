@@ -80,7 +80,7 @@ function Commands.err(arg, msg, say)
   if Core.db.healthErr then
     say(ns.Locale:Format("highground.diagnostics.health_error_core_db_healtherr.ed44ab", { Core_db_healthErr = Core.db.healthErr }))
   end
-  say(ns.Locale:Format("highground.diagnostics.roster_value2_value3.57dd22", { value2 = (Core.rosterStatus or "ok"), value3 = ns.Locale:Format("highground.diagnostics.active_value1_enemies_value2_allyfaction_value3.3171ed", { value1 = string.format("%s", tostring(Core.active)), value2 = string.format("%d", (function() local c = 0 for _ in pairs(Core.enemies) do c = c + 1 end return c end)()), value3 = string.format("%s", tostring(Core.allyFaction)) }) }))
+  say(ns.Locale:Format("highground.diagnostics.roster_value2_value3.57dd22", { value2 = (Core.rosterStatus or ns.Locale:Get("battlegrounds.roster.ok")), value3 = ns.Locale:Format("highground.diagnostics.active_value1_enemies_value2_allyfaction_value3.3171ed", { value1 = string.format("%s", tostring(Core.active)), value2 = string.format("%d", (function() local c = 0 for _ in pairs(Core.enemies) do c = c + 1 end return c end)()), value3 = string.format("%s", tostring(Core.allyFaction)) }) }))
 end
 
 function Commands.clearerr(arg, msg, say)

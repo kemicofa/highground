@@ -41,7 +41,7 @@ function Core.PickKillNow()
       best = e
     end
   end
-  if Core.killNow and (not Core.enemies[Core.killNow.key] or not Core.Eligible(Core.killNow)) then
+  if Core.killNow and (Core.enemies[Core.killNow.key] ~= Core.killNow or not Core.Eligible(Core.killNow)) then
     Core.killNow = nil
   end
   if not Core.killNow or (best and best ~= Core.killNow and best.live > Core.killNow.live + Core.O("switchMargin")) then

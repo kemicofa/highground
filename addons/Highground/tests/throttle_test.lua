@@ -77,13 +77,14 @@ end)
 t.test("requests allocate nothing", function()
   local s = Fixture(true)
   s.throttle:Request()
-  if jit then jit.off() end
+  local compiling = jit and jit.status()
+  if compiling then jit.off() end
   collectgarbage("collect"); collectgarbage("stop")
   local before = collectgarbage("count")
   for _ = 1, 500 do s.throttle:Request() end
   local grown = collectgarbage("count") - before
   collectgarbage("restart")
-  if jit then jit.on() end
+  if compiling then jit.on() end
   assert(grown < 0.5, "requests allocated " .. grown .. " KiB")
 end)
 

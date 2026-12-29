@@ -28,13 +28,14 @@ test("warm transitions allocate nothing and restarted records advance once", fun
     M.Show(b, false, "exit"); update(driver, 0.05); M.Show(b, true, "hover")
   end
   for _ = 1, 4 do cycle() end
-  if jit then jit.off() end
+  local compiling = jit and jit.status()
+  if compiling then jit.off() end
   collectgarbage("collect"); collectgarbage("stop")
   local before = collectgarbage("count")
   for _ = 1, 100 do cycle() end
   local allocated = collectgarbage("count") - before
   collectgarbage("restart")
-  if jit then jit.on() end
+  if compiling then jit.on() end
   M.Stop(keep, 1)
   assert(allocated < 1, "retargeting reuses pooled records: " .. allocated .. " KiB")
   -- A completion callback restarting another transition must not let the

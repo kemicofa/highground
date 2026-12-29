@@ -130,6 +130,8 @@ The runner prints each scenario's result and exits unsuccessfully if any asserti
 
 `luajit tests/command_inputs_test.lua` compares command aliases and owners across client families. It checks that incorrect input leaves settings, previews and outgoing messages alone, including rejected game settings and invalid numbers typed in the UI.
 
+`luajit tests/module_switches_test.lua` exercises the per-character API, unavailable and restricted values, save and reload failures, directory query counts and language changes on module overviews.
+
 `luajit tests/guide_modules_test.lua` exercises Addons switches and **Visit** on Cata, Retail and Forever, including disabled modules, saved guide progress, Back navigation, legacy checklist routes, combat and large text. `luajit tests/guide_localization_test.lua` checks saved language, fallback, long labels, live bindings and untranslated command syntax in the grouped Battlegrounds guides and command catalog. `luajit tests/locale_loading_test.lua` checks that a login loads only English and the language in use, that choosing a language loads its addon once, and the English fallback and picker notice for a missing or disabled language. `luajit tests/modules_test.lua` covers the **How addons work** walkthrough and installation notices. The player-facing demonstration is `/hg guide addons`.
 
 Use `new("forever", savedSettings)` for the Retail manifest with WoW Forever’s interface 16001 and no secure snippet compiler. Set `sim.regionalNames = true` to exercise split first names and surnames. For other builds, set `env.GetBuildInfo` in the configuration callback.

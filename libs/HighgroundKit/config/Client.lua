@@ -196,15 +196,75 @@ end
 function Api.AddOnMetadata(addon, field) return Call(Api.Fn("C_AddOns", "GetAddOnMetadata"), addon, field) end
 function Api.IsAddOnLoaded(addon) return Call(Api.Fn("C_AddOns", "IsAddOnLoaded"), addon) end
 function Api.LoadAddOn(addon) return Call(Api.Fn("C_AddOns", "LoadAddOn"), addon) end
--- This character's enable state for an addon (0: off or missing; nil:
--- unknown). C_AddOns takes (addon, GUID); the older global (name, addon).
-function Api.AddOnEnableState(addon)
-  local space, guid, name = G.C_AddOns, Call(G.UnitGUID, "player"), Call(G.UnitName, "player")
-  if type(space) == "table" and type(space.GetAddOnEnableState) == "function" then
-    if guid or name then return Call(space.GetAddOnEnableState, addon, guid or name) end
-  elseif name then
-    return Call(G.GetAddOnEnableState, name, addon)
+-- Modules takes its initial snapshot before core/Util.lua loads. Only
+-- readable names and GUIDs identify a character. A missing character or
+-- the string "0" selects all characters in the native AddOn List.
+local function Public(v)
+  if not G.issecretvalue or not G.issecretvalue(v) then return v end
+end
+local function Identifier(value)
+  local v = Public(value)
+  if type(v) == "string" and v ~= "0" and v ~= G.UNKNOWNOBJECT and v ~= G.UNKNOWNBEING
+    and v:find("%S") and not v:find("%c") then return v end
+end
+local function Character(native)
+  local guid = native and Identifier(Call(G.UnitGUID, "player"))
+  if guid then return guid end
+  local first, second = Call(G.UnitName, "player")
+  local name = Identifier(first)
+  if not name then return end
+  if ns.GAME == "forever" then
+    -- Forever's second result is a surname. Do not select by first
+    -- name alone when that part of the name is still restricted.
+    if G.issecretvalue and G.issecretvalue(second) then return end
+    if type(G.GetUnitName) == "function" then return Identifier(Call(G.GetUnitName, "player", false)) end
+    if Identifier(second) then name = name .. " " .. second end
   end
+  return name
+end
+
+-- This character's enable state for an addon (0 off, 2 on, nil unknown).
+-- State 1 means some characters and cannot describe this character.
+function Api.AddOnEnableState(addon)
+  local space = G.C_AddOns
+  local native = type(space) == "table" and type(space.GetAddOnEnableState) == "function"
+  local character = Character(native)
+  if not character then return end
+  local state
+  if native then state = Public(Call(space.GetAddOnEnableState, addon, character))
+  else state = Public(Call(G.GetAddOnEnableState, character, addon)) end
+  if state == 0 or state == 2 then return state, character end
+end
+
+-- Return only the requested operation. A partial client can expose the
+-- modern query but only the old name-based write function.
+function Api.AddOnControl(enabled, character)
+  local method = enabled and "EnableAddOn" or "DisableAddOn"
+  local space = G.C_AddOns
+  if type(space) == "table" and type(space[method]) == "function" then return space[method], character end
+  if type(G[method]) ~= "function" then return end
+  if type(space) == "table" and type(space.GetAddOnEnableState) == "function" then character = Character(false) end
+  if character then return G[method], character end
+end
+
+-- Older clients can identify a bundled folder by its marker, or a
+-- standalone installation by its title. Never compare a restricted value.
+function Api.AddOnExists(addon, marker)
+  local exists = Api.Fn("C_AddOns", "DoesAddOnExist")
+  if exists then
+    local result = Public(Call(exists, addon))
+    if type(result) == "boolean" then return result end
+  end
+  local value = Public(Api.AddOnMetadata(addon, marker and "X-Highground-Module" or "Title"))
+  if marker then return value == marker end
+  return type(value) == "string" and value ~= ""
+end
+
+-- Enable, disable, save and reload normally return nothing.
+function Api.AddOnAction(fn, ...)
+  if type(fn) ~= "function" then return false end
+  local ok, result = pcall(fn, ...)
+  return ok and not (G.issecretvalue and G.issecretvalue(result)) and result ~= false
 end
 
 -- Game settings (C_CVar since 8.0). Values are strings; nil when this client

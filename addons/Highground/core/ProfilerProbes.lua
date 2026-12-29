@@ -244,13 +244,6 @@ local ticker = U.Ticker(1, Poll, "bg profiler", "battlegrounds")
 -- in place and passes calls through once recording ends.
 ---------------------------------------------------------------------------
 local hooks = {}
-local function Install(owner, key, make)
-  if type(owner) ~= "table" or type(owner[key]) ~= "function" then return end
-  local original = owner[key]
-  local wrapper = make(original)
-  hooks[#hooks + 1] = { owner = owner, key = key, original = original, wrapper = wrapper }
-  owner[key] = wrapper
-end
 
 -- What a timer window shows: on a change of rows, else every SCORE_EVERY s.
 local function RowsText(rows)
@@ -286,77 +279,58 @@ local function Stage(s, stage, ms)
   row.calls, row.ms, row.maxMS = row.calls + 1, row.ms + ms, math.max(row.maxMS, ms)
 end
 
-local clock = debugprofilestop or function() return GetTime() * 1000 end
 local inside = false
 local function Timed(s, stage, started, ...)
-  Stage(s, stage, math.max(0, clock() - started))
   inside = false
+  local finished = Core.CaptureClock()
+  if P.Session() == s and started and finished then Stage(s, stage, math.max(0, finished - started)) end
   return ...
 end
 
 local function InstallHooks()
   local T = ns.Timers
-  Install(T, "SetWave", function(original)
-    return function(g, t, conf, ...)
-      if not (P.Recording() and g and type(t) == "number") then return original(g, t, conf, ...) end
-      local cycle = Cycle(T)
-      local predicted = cycle and T.Available(g) and U.call(T.NextWave, g, t - cycle / 2)
-      local was, before = g.conf, g.wave
-      original(g, t, conf, ...)
-      -- The same wave again: a ghost's whole-second countdown four times a
-      -- second, or teammates coming back up to ~1.5 s apart.
-      if was == conf and before and math.abs(t - before) <= 1.5 then return end
-      P.Add("wave", string.format("%s %s %s at=%s err=%s kept=%s was=%s", tostring(conf), Team(g.team), T.GYName(g),
-        Num(t - GetTime()), Num(predicted and t - predicted), tostring(g.wave == t), tostring(was or "-")))
-    end
+  Core.InstallCaptureHook(hooks, T, "SetWave", function(original, g, t, conf, ...)
+    if not (P.Recording() and g and type(t) == "number") then return original(g, t, conf, ...) end
+    local cycle = Cycle(T)
+    local predicted = cycle and T.Available(g) and U.call(T.NextWave, g, t - cycle / 2)
+    local was, before = g.conf, g.wave
+    original(g, t, conf, ...)
+    -- The same wave again: a ghost's whole-second countdown four times a
+    -- second, or teammates coming back up to ~1.5 s apart.
+    if was == conf and before and math.abs(t - before) <= 1.5 then return end
+    P.Add("wave", string.format("%s %s %s at=%s err=%s kept=%s was=%s", tostring(conf), Team(g.team), T.GYName(g),
+      Num(t - GetTime()), Num(predicted and t - predicted), tostring(g.wave == t), tostring(was or "-")))
   end)
-  Install(T, "SetPeriod", function(original)
-    return function(p, ...)
-      if P.Recording() then P.Add("clock", string.format("period %s -> %s", tostring(T.WavePeriod()), tostring(p))) end
-      return original(p, ...)
-    end
+  Core.InstallCaptureHook(hooks, T, "SetPeriod", function(original, p, ...)
+    if P.Recording() then P.Add("clock", string.format("period %s -> %s", tostring(T.WavePeriod()), tostring(p))) end
+    return original(p, ...)
   end)
-  Install(T, "Rows", function(original)
-    return function(...)
-      local rows = original(...)
-      Shown("res", rows)
-      return rows
-    end
+  Core.InstallCaptureHook(hooks, T, "Rows", function(original, ...)
+    local rows = original(...)
+    Shown("res", rows)
+    return rows
   end)
-  Install(T, "ObjectiveRows", function(original)
-    return function(...)
-      local rows, info = original(...)
-      Shown("obj", rows)
-      return rows, info
-    end
+  Core.InstallCaptureHook(hooks, T, "ObjectiveRows", function(original, ...)
+    local rows, info = original(...)
+    Shown("obj", rows)
+    return rows, info
   end)
   for _, key in ipairs({ "Guard", "RunGuarded" }) do
-    Install(U, key, function(original)
-      return function(stage, fn, ...)
-        local s = P.Session()
-        if not s or inside then return original(stage, fn, ...) end
-        inside = true
-        return Timed(s, stage, clock(), original(stage, fn, ...))
-      end
+    Core.InstallCaptureHook(hooks, U, key, function(original, stage, fn, ...)
+      local s = P.Session()
+      if not s or inside then return original(stage, fn, ...) end
+      inside = true
+      return Timed(s, stage, Core.CaptureClock(), original(stage, fn, ...))
     end)
   end
-  Install(U, "RecordError", function(original)
-    return function(stage, err, ...)
-      local s = P.Session()
-      if s and #s.errors < P.MAX_ERRORS then
-        s.errors[#s.errors + 1] = string.format("%s %s: %s", Num(GetTime() - s.t0), ns.Text.ClipBytes(P.Clean(stage), 80), P.Clean(err))
-      end
-      return original(stage, err, ...)
+  Core.InstallCaptureHook(hooks, U, "RecordError", function(original, stage, err, ...)
+    local s = P.Session()
+    if s and #s.errors < P.MAX_ERRORS then
+      local label = ns.Text.ClipBytes(P.Clean(stage), 80)
+      s.errors[#s.errors + 1] = string.format("%s %s: %s", Num(GetTime() - s.t0), label, P.Clean(err))
     end
+    return original(stage, err, ...)
   end)
-end
-
-local function RemoveHooks()
-  for i = #hooks, 1, -1 do
-    local h = hooks[i]
-    if h.owner[h.key] == h.wrapper then h.owner[h.key] = h.original end
-    hooks[i] = nil
-  end
 end
 
 -- Enemy loss of control read from the count (core/Units.lua, WoW Forever):
@@ -368,7 +342,7 @@ end
 function P.SetProbes(on)
   wipe(last); wipe(gyLast); wipe(seenPOI); wipe(seenVignette); wipe(widgetAt); wipe(nextRows)
   nextSummary, inside = 0, false
-  RemoveHooks()
+  Core.RemoveCaptureHooks(hooks)
   ns.LossOfControlChanged = on and LossOfControl or nil
   if on then
     InstallHooks()

@@ -15,125 +15,35 @@ from __future__ import annotations
 import argparse
 from collections import Counter, defaultdict
 import json
+import math
 import os
 from pathlib import Path
 import re
 import statistics
 import sys
 
-TOKEN = re.compile(r"""
-    (?P<space>\s+|--[^\n]*)
-  | (?P<string>"(?:\\.|\\\n|[^"\\])*")
-  | (?P<number>-?(?:0[xX][0-9a-fA-F]+|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|inf|nan))
-  | (?P<name>[A-Za-z_][A-Za-z0-9_]*)
-  | (?P<symbol>[{}\[\]=,;])
-""", re.VERBOSE)
-ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "a": "\a", "b": "\b", "f": "\f", "v": "\v",
-           "\\": "\\", '"': '"', "'": "'", "\n": "\n"}
-
-
-def unquote(literal: str) -> str:
-    out, data, i = bytearray(), literal[1:-1], 0
-    while i < len(data):
-        ch = data[i]
-        if ch != "\\":
-            out += ch.encode("utf-8", "surrogateescape")
-            i += 1
-            continue
-        nxt = data[i + 1]
-        digits = re.match(r"\d{1,3}", data[i + 1:])
-        if digits:
-            out.append(int(digits.group()) & 0xFF)
-            i += 1 + len(digits.group())
-        else:
-            out += ESCAPES.get(nxt, nxt).encode("utf-8", "surrogateescape")
-            i += 2
-    return out.decode("utf-8", "replace")
-
-
-def tokens(text: str):
-    pos = 0
-    while pos < len(text):
-        match = TOKEN.match(text, pos)
-        if not match:
-            raise ValueError(f"unexpected {text[pos:pos + 20]!r} at {pos}")
-        pos = match.end()
-        kind = match.lastgroup
-        if kind != "space":
-            yield kind, match.group()
-    yield "end", ""
-
-
-class Parser:
-    """The Lua table subset WoW writes to SavedVariables."""
-
-    def __init__(self, text: str):
-        self.tokens = list(tokens(text))
-        self.i = 0
-
-    def peek(self, offset=0):
-        return self.tokens[self.i + offset]
-
-    def take(self, value=None):
-        kind, text = self.tokens[self.i]
-        if value is not None and text != value:
-            raise ValueError(f"expected {value!r}, found {text!r}")
-        self.i += 1
-        return kind, text
-
-    def document(self) -> dict:
-        out = {}
-        while self.peek()[0] != "end":
-            _, name = self.take()
-            self.take("=")
-            out[name] = self.value()
-        return out
-
-    def value(self):
-        kind, text = self.take()
-        if kind == "string":
-            return unquote(text)
-        if kind == "number":
-            if "x" in text or "X" in text:
-                return int(text, 16)
-            return float(text) if re.search(r"[.eEni]", text) else int(text)
-        if text in ("true", "false"):
-            return text == "true"
-        if text == "nil":
-            return None
-        if text == "{":
-            return self.table()
-        raise ValueError(f"unexpected {text!r}")
-
-    def table(self):
-        fields, index = {}, 1
-        while self.peek()[1] != "}":
-            if self.peek()[1] == "[":
-                self.take("[")
-                key = self.value()
-                self.take("]")
-                self.take("=")
-                fields[key] = self.value()
-            elif self.peek()[0] == "name" and self.peek(1)[1] == "=":
-                key = self.take()[1]
-                self.take("=")
-                fields[key] = self.value()
-            else:
-                fields[index] = self.value()
-                index += 1
-            if self.peek()[1] in (",", ";"):
-                self.take()
-        self.take("}")
-        if fields and all(isinstance(k, int) for k in fields) and sorted(fields) == list(range(1, len(fields) + 1)):
-            return [fields[k] for k in range(1, len(fields) + 1)]
-        return fields if fields else []
+# Keep Parser available here for existing scripts that import it.
+if __package__:
+    from .saved_variables import Parser, array, load
+else:
+    if sys.flags.isolated:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from saved_variables import Parser, array, load
 
 
 def load_sessions(path: Path) -> list[dict]:
-    saved = Parser(path.read_text(encoding="utf-8", errors="surrogateescape")).document()
+    saved = load(path, "HighgroundDB", "bgProfiles")
     db = saved.get("HighgroundDB")
     sessions = db.get("bgProfiles") if isinstance(db, dict) else None
-    return [s for s in sessions or [] if isinstance(s, dict)]
+    kept = []
+    for session in array(sessions):
+        if not isinstance(session, dict):
+            continue
+        for key in ("rows", "errors"):
+            if key in session:
+                session[key] = array(session[key])
+        kept.append(session)
+    return kept
 
 
 ROW = re.compile(r"^(-?\d+(?:\.\d+)?) (\S+) ?(.*)$")
@@ -141,10 +51,10 @@ FIELD = re.compile(r"(\w+)=(\S+)")
 
 
 def rows(session: dict):
-    for row in session.get("rows") or []:
+    for row in array(session.get("rows")):
         match = ROW.match(row) if isinstance(row, str) else None
-        if match:
-            yield float(match.group(1)), match.group(2), match.group(3)
+        if match and (time := number(match.group(1))) is not None and time >= 0:
+            yield time, match.group(2), match.group(3)
 
 
 def fields(text: str) -> dict:
@@ -157,9 +67,19 @@ def fields(text: str) -> dict:
 
 def number(value):
     try:
-        return float(value)
-    except (TypeError, ValueError):
+        n = float(value)
+        return n if not isinstance(value, bool) and math.isfinite(n) else None
+    except (TypeError, ValueError, OverflowError):
         return None
+
+
+def counter(value):
+    n = number(value)
+    return int(n) if n is not None and n >= 0 and n.is_integer() else None
+
+
+def mapping(value) -> dict:
+    return value if isinstance(value, dict) else {}
 
 
 def clock(seconds: float) -> str:
@@ -308,30 +228,37 @@ def world(session: dict) -> list[str]:
 
 
 def performance(session: dict) -> list[str]:
-    stages = session.get("stages") or {}
+    stages = mapping(session.get("stages"))
     out = ["Highground stage time (guarded callbacks)"]
-    ranked = sorted(((name, row) for name, row in stages.items() if isinstance(row, dict)),
-                    key=lambda item: -(item[1].get("ms") or 0))
-    for name, row in ranked[:12]:
-        calls, ms = row.get("calls") or 0, row.get("ms") or 0
-        out.append(f"  {name:40.40s} {ms:9.1f} ms  {calls:7d} calls  avg {ms / max(calls, 1):.3f}  max {row.get('maxMS') or 0:.1f}")
-    errors = session.get("errors") or []
+    ranked = []
+    for name, row in stages.items():
+        if not isinstance(name, str) or not isinstance(row, dict):
+            continue
+        calls = counter(row.get("calls"))
+        ms, peak = number(row.get("ms")), number(row.get("maxMS"))
+        if calls is not None and ms is not None and ms >= 0 and peak is not None and peak >= 0:
+            ranked.append((name, calls, ms, peak))
+    for name, calls, ms, peak in sorted(ranked, key=lambda item: -item[2])[:12]:
+        out.append(f"  {name:40.40s} {ms:9.1f} ms  {calls:7d} calls  avg {ms / max(calls, 1):.3f}  max {peak:.1f}")
+    errors = [e for e in array(session.get("errors")) if isinstance(e, str)]
     out.append(f"Errors: {len(errors)}")
     out.extend(f"  {e}" for e in errors)
     return out
 
 
 def header(session: dict, number_: int) -> list[str]:
-    m = session.get("map") or {}
-    counts = session.get("counts") or {}
-    duration = session.get("duration")
-    kinds = ", ".join(f"{k} {v}" for k, v in sorted(counts.items(), key=lambda kv: -kv[1]))
+    m = mapping(session.get("map"))
+    counts = mapping(session.get("counts"))
+    duration = number(session.get("duration"))
+    length = clock(duration) if duration is not None and duration >= 0 else "open"
+    entries = [(k, v) for k, count in counts.items() if isinstance(k, str) and (v := counter(count)) is not None]
+    kinds = ", ".join(f"{k} {v}" for k, v in sorted(entries, key=lambda kv: -kv[1]))
     return [f"Session {number_}: {m.get('name', '?')} ({m.get('id', '?')}, {m.get('kind', '?')}, {m.get('mode', '?')}) "
             f"{session.get('date', '?')}",
             f"  {session.get('game')}/{session.get('client')} {session.get('locale')} build {session.get('build')} "
             f"Highground {session.get('addon')}",
-            f"  length {clock(duration) if isinstance(duration, (int, float)) else 'open'}, stopped: {session.get('stop', 'still open')}, "
-            f"rows {len(session.get('rows') or [])}, dropped {session.get('dropped', 0)}",
+            f"  length {length}, stopped: {session.get('stop', 'still open')}, "
+            f"rows {len(array(session.get('rows')))}, dropped {counter(session.get('dropped')) or 0}",
             f"  rows by kind: {kinds}"]
 
 
@@ -352,7 +279,12 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     if not args.path:
         parser.error("give the SavedVariables file or set HIGHGROUND_SAVED")
-    sessions = load_sessions(Path(args.path))
+    try:
+        sessions = load_sessions(Path(args.path))
+    except (OSError, ValueError) as exc:
+        detail = exc.strerror if isinstance(exc, OSError) else str(exc)
+        print(f"Cannot read {args.path}: {detail}", file=sys.stderr)
+        return 1
     if not sessions:
         print("No battleground recordings. Record one with /hg bg profiler start, then /reload.", file=sys.stderr)
         return 1
@@ -360,9 +292,9 @@ def main(argv=None) -> int:
         parser.error(f"--session must be 0..{len(sessions)}")
     chosen = list(enumerate(sessions, 1)) if args.session == 0 else [(args.session, sessions[args.session - 1])]
     if args.json:
-        print(json.dumps([s for _, s in chosen], indent=1, ensure_ascii=False))
+        print(json.dumps([s for _, s in chosen], indent=1, ensure_ascii=False, allow_nan=False))
         return 0
-    kinds = set(args.kinds.split(",")) if args.kinds else None
+    kinds = {kind.strip() for kind in (args.kinds or "").split(",") if kind.strip()}
     for index, session in chosen:
         if args.timeline:
             for t, kind, text in rows(session):

@@ -4,6 +4,8 @@ local Hex = ns.Theme.TipHex -- chat
 -- Command syntax shown as text: chat reads "|r" in "s|i|raid" as an escape.
 local function Syntax(text) return (text:gsub("|", "||")) end
 
+local Literal = ns.Util.ErrorLine
+
 function Commands.why(arg, msg, say)
   local cfg = (Core.me.range or ns.RangeBands[Core.me.class])
   local reach = cfg and (cfg.reachYards or cfg.attackYards) or 40
@@ -30,7 +32,7 @@ function Commands.why(arg, msg, say)
     say(ns.Locale:Format("highground.diagnostics.value1_i_value3_live_value4_where_value6.aee270", { value1 = string.format("%s", e == Core.killNow and Hex("kill") or ""), i = string.format("%d", i), value3 = string.format("%s", e.display:match("^[^-]+")), value4 = string.format("%.0f", e.live or 0), where = string.format("%s", where), value6 = string.format("%s", table.concat(parts, " ")), value7 = string.format("%s", e == Core.killNow and "|r" or "") }))
   end
   local a = Core.db.liveStats and Core.db.liveStats.auras
-  say(ns.Locale:Format("highground.diagnostics.aura_reads_plain_value1_secret_value2_error.7c85cf", { value1 = string.format("%d", a and a.plain or 0), value2 = string.format("%d", a and a.secret or 0), value3 = string.format("%d", a and a.error or 0), value4 = string.format("%s", Core.db.auraErr and (" (" .. Core.db.auraErr .. ")") or "") }))
+  say(ns.Locale:Format("highground.diagnostics.aura_reads_plain_value1_secret_value2_error.7c85cf", { value1 = string.format("%d", a and a.plain or 0), value2 = string.format("%d", a and a.secret or 0), value3 = string.format("%d", a and a.error or 0), value4 = string.format("%s", Core.db.auraErr and (" (" .. Literal(Core.db.auraErr) .. ")") or "") }))
 end
 
 function Commands.kit(arg, msg, say)
@@ -52,33 +54,68 @@ function Commands.kit(arg, msg, say)
   end
 end
 
-function Commands.err(arg, msg, say)
-  if Core.db.apiMissing and #Core.db.apiMissing > 0 then
-    say(ns.Locale:Format("highground.diagnostics.missing_on_this_client_value2.ded54b", { value2 = table.concat(Core.db.apiMissing, ", ") }))
-  end
-  local n, dropped = 0, tonumber(Core.db.errorsDropped) or 0
-  for key, rec in pairs(type(Core.db.errors) == "table" and Core.db.errors or {}) do
-    if type(rec) == "table" then
-      n = n + 1
-      say(ns.Locale:Format("highground.diagnostics.value1_key_r_x_rec_count_since.e8bb92", { value1 = string.format("%s", Hex("danger")), key = string.format("%s", tostring(key)), rec_count = string.format("%d", tonumber(rec.count) or 0), rec_first = tostring(rec.first) .. (rec.version and (" · v" .. tostring(rec.version)) or "") }))
-    end
-  end
-  if dropped > 0 then say(ns.Locale:Format("commands.err.dropped", { count = dropped, limit = 64 })) end
-  say(n == 0 and ns.Locale:Get("highground.diagnostics.no_errors_recorded.5d8bc4") or ns.Locale:Get("highground.diagnostics.full_traces_saved_reload_so_they_can.c86cf3"))
-  for group, g in pairs(Core.db.liveStats or {}) do
-    if type(g) == "table" then
+local function Counters(stats, say)
+  if type(stats) ~= "table" then return end
+  local groups = {}
+  for group, values in pairs(stats) do
+    if type(group) == "string" and type(values) == "table" then
       local parts = {}
-      for k, v in pairs(g) do
-        parts[#parts + 1] = k .. "=" .. v
+      for k, v in pairs(values) do
+        local n = ns.Util.Number(v)
+        if (type(k) == "string" or type(k) == "number") and n then
+          parts[#parts + 1] = Literal(k, 80) .. "=" .. n
+        end
       end
-      say(group .. ": " .. table.concat(parts, " "))
+      if #parts > 0 then
+        table.sort(parts)
+        groups[#groups + 1] = Literal(group, 80) .. ": " .. table.concat(parts, " ")
+      end
     end
   end
-  if Core.db.liveStats and Core.db.liveStats.maxVisible then
-    say(ns.Locale:Format("highground.diagnostics.most_enemies_visible_at_once_core_db.2f1511", { Core_db_liveStats_maxVisible = Core.db.liveStats.maxVisible }))
+  table.sort(groups)
+  for _, line in ipairs(groups) do say(line) end
+  local visible = ns.Util.Number(stats.maxVisible)
+  if visible then
+    say(ns.Locale:Format("highground.diagnostics.most_enemies_visible_at_once_core_db.2f1511", { Core_db_liveStats_maxVisible = visible }))
   end
-  if Core.db.healthErr then
-    say(ns.Locale:Format("highground.diagnostics.health_error_core_db_healtherr.ed44ab", { Core_db_healthErr = Core.db.healthErr }))
+end
+
+function Commands.err(arg, msg, say)
+  local db, U = Core.db, ns.Util
+  local missing = {}
+  for _, name in ipairs(type(db.apiMissing) == "table" and db.apiMissing or {}) do
+    if type(name) == "string" then missing[#missing + 1] = Literal(name, 100) end
+  end
+  if #missing > 0 then
+    say(ns.Locale:Format("highground.diagnostics.missing_on_this_client_value2.ded54b", { value2 = table.concat(missing, ", ") }))
+  end
+  local records, keys = U.ErrorRecords(db), {}
+  for key in pairs(records or {}) do keys[#keys + 1] = key end
+  table.sort(keys)
+  for _, key in ipairs(keys) do
+    local rec = records[key]
+    local first = Literal(rec.first or "?", 64)
+    if rec.version then first = first .. " · v" .. Literal(rec.version, 48) end
+    say(ns.Locale:Format("highground.diagnostics.value1_key_r_x_rec_count_since.e8bb92", {
+      value1 = Hex("danger"), key = Literal(key, 320), rec_count = string.format("%d", rec.count), rec_first = first }))
+  end
+  local dropped = U.Number(db.errorsDropped)
+  if dropped and dropped > 0 then say(ns.Locale:Format("commands.err.dropped", { count = dropped, limit = U.ERROR_LIMIT })) end
+  local pin = ns.MapPins and ns.MapPins.stats and ns.MapPins.stats.lastError
+  if #keys > 0 then
+    say(ns.Locale:Get("highground.diagnostics.full_traces_saved_reload_so_they_can.c86cf3"))
+  elseif not (dropped and dropped > 0 or db.healthErr or db.auraErr or db.intelErr or db.pressureError or pin) then
+    say(ns.Locale:Get("highground.diagnostics.no_errors_recorded.5d8bc4"))
+  end
+  Counters(db.liveStats, say)
+  if type(db.healthErr) == "string" then
+    say(ns.Locale:Format("highground.diagnostics.health_error_core_db_healtherr.ed44ab", { Core_db_healthErr = Literal(db.healthErr, 320) }))
+  end
+  if type(db.auraErr) == "string" then say(ns.Locale:Format("commands.err.aura", { message = Literal(db.auraErr) })) end
+  if type(db.intelErr) == "string" then say(ns.Locale:Format("commands.err.intel", { message = Literal(db.intelErr) })) end
+  if type(pin) == "string" then say(ns.Locale:Format("commands.err.pin", { message = Literal(pin) })) end
+  if type(db.pressureError) == "string" then
+    say(ns.Locale:Format("highground.focus.last_marker_error_db_pressureerror.1831e9", { db_pressureError = Literal(db.pressureError) }))
   end
   say(ns.Locale:Format("highground.diagnostics.roster_value2_value3.57dd22", { value2 = (Core.rosterStatus or ns.Locale:Get("battlegrounds.roster.ok")), value3 = ns.Locale:Format("highground.diagnostics.active_value1_enemies_value2_allyfaction_value3.3171ed", { value1 = string.format("%s", tostring(Core.active)), value2 = string.format("%d", (function() local c = 0 for _ in pairs(Core.enemies) do c = c + 1 end return c end)()), value3 = string.format("%s", tostring(Core.allyFaction)) }) }))
 end
@@ -86,6 +123,10 @@ end
 function Commands.clearerr(arg, msg, say)
   if arg ~= "" then return say(ns.CommandCatalog.Usage("clearerr")) end
   ns.Util.ClearErrors()
+  local db = Core.db
+  db.healthErr, db.auraErr, db.intelErr, db.pressureError = nil, nil, nil, nil
+  if ns.Intel and ns.Intel.stats then ns.Intel.stats.lastError = nil end
+  if ns.MapPins and ns.MapPins.stats then ns.MapPins.stats.lastError = nil end
   say(ns.Locale:Get("highground.diagnostics.errors_cleared.9d8a45"))
 end
 

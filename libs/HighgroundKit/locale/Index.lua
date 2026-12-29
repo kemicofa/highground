@@ -3,7 +3,7 @@
 local _, ns = ...
 ns.LocaleIndex = {
   -- Source messages each catalog translates.
-  coverage = { enUS = 5225, deDE = 5225, esES = 5225, esMX = 5225, frFR = 5225, itIT = 5225, koKR = 5225, ptBR = 5225, ruRU = 5225, zhCN = 5225, zhTW = 5225 },
+  coverage = { enUS = 5232, deDE = 5232, esES = 5232, esMX = 5232, frFR = 5232, itIT = 5232, koKR = 5232, ptBR = 5232, ruRU = 5232, zhCN = 5232, zhTW = 5232 },
   -- Every catalog's text for the keys runtime code passes to Locale:Variants.
   variants = {
     ["battlegrounds.graveyards.graveyard.2b11fa"] = { "graveyard", "Friedhof", "cementerio", "Cimetière", "Cimitero", "묘지", "cemitério", "кладбище", "墓地" },

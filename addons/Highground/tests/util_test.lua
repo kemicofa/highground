@@ -134,6 +134,15 @@ equal(errDb.errors, nil, "clear empties the saved errors")
 equal(errDb.errorsDropped, nil, "and the dropped count")
 ns.Core = { db = db }
 
+-- Unusable entries left by an older save cannot occupy all 64 slots.
+local corrupt = { errors = {} }
+for i = 1, 64 do corrupt.errors["invalid " .. i] = { count = 0 / 0 } end
+ns.Core = { db = corrupt }
+Util.RecordError("first", "new failure")
+assert(corrupt.errors["first: new failure"], "damaged counts blocked the next real error")
+equal(corrupt.errorsDropped, nil, "invalid entries do not count as dropped failures")
+ns.Core = { db = db }
+
 -- Events
 local seen = {}
 local f = Util.Events({

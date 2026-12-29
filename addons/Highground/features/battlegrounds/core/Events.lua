@@ -53,7 +53,7 @@ local function OnScore()
       Core.rosterDirty = true
     end
   end
-  if C_PvP.IsMatchComplete and C_PvP.IsMatchComplete() then
+  if ns.Util.read(C_PvP and C_PvP.IsMatchComplete) == true then
     Core.HarvestHistory()
   end
 end

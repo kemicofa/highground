@@ -83,6 +83,26 @@ local function MigrateSniper(db)
   end
 end
 
+-- Counters feed both the scan and /hg err. Keep healthy values without
+-- trusting a saved table alias or validating on every unit update.
+local function Counter(n)
+  return type(n) == "number" and n >= 0 and n % 1 == 0 and n or nil
+end
+local function ReadStats(raw, db)
+  if type(raw) ~= "table" or raw == db then return end
+  local stats = { maxVisible = Counter(raw.maxVisible) }
+  for group, values in pairs(raw) do
+    if type(group) == "string" and group ~= "maxVisible" and type(values) == "table" and values ~= raw and values ~= db then
+      local kept = {}
+      for key, n in pairs(values) do
+        if type(key) == "string" or type(key) == "number" then kept[key] = Counter(n) end
+      end
+      if next(kept) then stats[group] = kept end
+    end
+  end
+  return stats
+end
+
 function Core.LoadSaved()
   Core.firstInstall = type(_G[ACCOUNT]) ~= "table"
   local db = type(_G[ACCOUNT]) == "table" and _G[ACCOUNT] or {}
@@ -107,6 +127,8 @@ function Core.LoadSaved()
     end
   end
   Core.ValidateSaved(db)
+  db.liveStats = ReadStats(db.liveStats, db)
+  if type(db.auraErr) ~= "string" then db.auraErr = nil end
   ns.InitializeUIScale()
   for _, profile in pairs(type(db.profiles) == "table" and db.profiles or {}) do
     if type(profile) == "table" and type(profile.points) == "table" then ns.NormalizePointSettings(profile.points) end

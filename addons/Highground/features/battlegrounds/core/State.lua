@@ -60,7 +60,7 @@ end
 -- up at once instead of as an error deep in a match. "C_X.Name": the
 -- namespaced function or its older global (ns.Api.Fn).
 Core.API_USED = {
-  "GetNumBattlefieldScores", "GetBattlefieldScore", "SetBattlefieldScoreFaction", "C_PvP.RequestBattlefieldScoreData",
+  "GetNumBattlefieldScores", "C_PvP.GetScoreInfo", "SetBattlefieldScoreFaction", "C_PvP.RequestBattlefieldScoreData",
   "GetBattlefieldInstanceRunTime", "GetBattlefieldArenaFaction", "GetNumGroupMembers", "GetRaidRosterInfo",
   "IsInRaid", "UnitName", "UnitExists", "UnitIsDeadOrGhost", "UnitHealth", "UnitHealthMax", "UnitPowerMax",
   "UnitIsUnit", "GetRaidTargetIndex", "UnitClass", "UnitLevel", "UnitFactionGroup", "IsInInstance", "GetInstanceInfo",
@@ -78,7 +78,12 @@ function Core.MissingAPI()
     for _, path in ipairs(list) do
       local space, name = path:match("^([^.]+)%.(.+)$")
       local found
-      if space then found = ns.Api.Fn(space, name) else found = type(_G[path]) == "function" end
+      if space then
+        local legacy = path == "C_PvP.GetScoreInfo" and "GetBattlefieldScore" or nil
+        found = ns.Api.Fn(space, name, legacy)
+      else
+        found = type(_G[path]) == "function"
+      end
       if not found then missing[#missing + 1] = path end
     end
   end

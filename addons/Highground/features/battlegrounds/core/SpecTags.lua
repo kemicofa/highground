@@ -50,7 +50,7 @@ end
 -- shows it mid-match without letting addons read it.
 local function GameShows(e)
   local spec = e.specLive
-  if spec == nil then return false end
+  if type(spec) == "nil" then return false end
   if Core.plain(spec) then return spec ~= "" end
   return true
 end

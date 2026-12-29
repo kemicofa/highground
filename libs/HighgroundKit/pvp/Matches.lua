@@ -212,25 +212,20 @@ end
 
 -- Your own scoreboard row. Runs on every score event: read by your GUID
 -- where the client can; otherwise other rows are only compared by name.
+local legacyScore = {}
 function H.Scores()
   local current = H.current
   if not current then return end
   local byGuid = C_PvP and C_PvP.GetScoreInfoByPlayerGuid
   local guid = byGuid and U.read(UnitGUID, "player")
   local own = guid and U.call(byGuid, guid)
-  if type(own) == "table" then Record(current, own); return end
-  local count, me = U.read(GetNumBattlefieldScores) or 0, Me()
+  if U.plain(own) and type(own) == "table" then Record(current, own); return end
+  -- At match end a second row can supply stats still missing on the
+  -- first. Record merges readable fields and preserves earlier values.
+  local count, me = ns.Api.ScoreCount(), Me()
   for i = 1, count do
-    if C_PvP and C_PvP.GetScoreInfo then
-      local info = U.call(C_PvP.GetScoreInfo, i)
-      if type(info) == "table" and Mine(info.name, me) then Record(current, info) end
-    elseif GetBattlefieldScore then
-      local name, kills, honorKills, deaths, honor, faction, _, _, _, damage, healing = U.call(GetBattlefieldScore, i)
-      if Mine(name, me) then
-        Record(current, { killingBlows = kills, honorableKills = honorKills, deaths = deaths, honorGained = honor,
-          faction = faction, damageDone = damage, healingDone = healing })
-      end
-    end
+    local row = ns.Api.ScoreInfo(i, legacyScore)
+    if row and Mine(row.name, me) then Record(current, row) end
   end
 end
 

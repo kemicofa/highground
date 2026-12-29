@@ -152,12 +152,14 @@ test("completed match history saves result, personal stats and observed timeline
   sim.env.C_PvP.GetActiveMatchWinner = function() return 1 end
   sim.env.C_PvP.GetActiveMatchDuration = function() return 123 end
   sim:join()
+  sim.scores[1].honorableKills = 17
   sim.scores[#sim.scores + 1] = { name = "Me-Realm", faction = 1, killingBlows = 4, deaths = 2, damageDone = 12000, ratingChange = 10 }
   sim:event("CHAT_MSG_BG_SYSTEM_ALLIANCE", "The Alliance has taken the stables!")
   sim:event("PVP_MATCH_COMPLETE")
   local H = sim.ns.MatchHistory
   equal(#H.All(), 1); equal(H.All()[1].result, "Win")
   equal(H.All()[1].duration, 123); equal(H.All()[1].stats.killingBlows, 4)
+  equal(H.All()[1].stats.honorableKills, 17, "retain earlier fields when a second row adds final stats")
   equal(H.All()[1].stats.ratingChange, 10); assert(#H.All()[1].events > 0)
   sim:event("PVP_MATCH_COMPLETE"); sim:leave()
   equal(#H.All(), 1, "no duplicate result on exit")

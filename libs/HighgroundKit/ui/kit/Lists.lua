@@ -236,7 +236,8 @@ end
 function D.Select(i, hover)
   local l = list
   if not (l and l.items) then return end
-  if not l.items[i] then return end
+  -- Minimap and panel menus clear the hover highlight with Select(0, true).
+  if not l.items[i] and not (i == 0 and hover and l.onPick) then return end
   l.selected = i
   if not hover then
     if i <= l.offset then l.offset = i - 1

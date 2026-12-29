@@ -13,16 +13,22 @@ local labels = { ["macro builder"] = "macros", ["player reputation"] = "reputati
   ["enemy journal"] = "journal", ["match history"] = "history" }
 for key, target in pairs(workspaces) do aliases[key] = target end
 for label, key in pairs(labels) do aliases[label] = workspaces[key] end
+local function Label(item)
+  return item.labelKey and ns.Locale:Get(item.labelKey) or item.label
+end
+
 local function Find(w, key)
   key = type(key) == "string" and (aliases[key:lower()] or key) or key
   local want = type(key) == "string" and key:lower()
   if not want then return end
   for _, b in ipairs(w.nav) do if b.section.key == key then return b end end
   for _, b in ipairs(w.nav) do if b.section.key:lower() == want then return b end end
+  local title = ns.Text.Upper(key)
   for _, b in ipairs(w.nav) do
     local s = b.section
     local page = ns.OptionsConfig.pages[s.key]
-    if s.key:lower() == want or s.label:lower() == want or (page and page.name:lower() == want) then return b end
+    if s.label:lower() == want or ns.Text.Upper(Label(s)) == title
+        or (page and ns.Text.Upper(page.name) == title) then return b end
   end
 end
 
@@ -32,11 +38,12 @@ local function Enter(section, to)
   if owner and not ns.Modules.Active(owner) then
     section = { key = "module-" .. owner, frame = function() return Hub.BuildModules(owner) end }
   end
-  -- Resolve the lazy component before releasing the current one. A missing
-  -- optional feature must not change the selection or create a history entry.
+  -- Build lazy dialogs before the window router locks its registry.
+  -- Reparent pages only once the outgoing dialog agrees to leave.
   local frame = section.frame and section.frame(to)
   if not frame then return false, ns.Locale:Format("highground.routes.page_is_unavailable_section_key.fdf871", { section_key = section.key }) end
-  Kit.Windows.Show(Hub.win, function()
+  local shown, failure = Kit.Windows.Show(Hub.win, function()
+    if Hub.ended and not Hub.win:IsShown() then Hub.ResetNav(Hub.win) end
     if frame == Hub.home then
       Hub.Return()
       frame:Show()
@@ -46,6 +53,7 @@ local function Enter(section, to)
       Hub.Borrow(frame)
     end
   end)
+  if shown == false then return false, failure.message end
   -- OnShow can run after the host becomes visible. The host/content owns
   -- the transition, so an embedded dialog must not add a second fade.
   ns.Motion.Stop(frame, 1)
@@ -65,9 +73,18 @@ local function Register(router, name, opts)
   assert(opts.label == nil or type(opts.label) == "string", "A hub route label must be a string")
   assert(type(opts.frame) == "function" or opts.redirect ~= nil, "A hub route needs a lazy frame factory or redirect")
   local section = { key = name, label = opts.label or name, frame = opts.frame }
-  return router:Register(name, { meta = { label = section.label }, redirect = opts.redirect,
+  return router:Register(name, { meta = { label = section.label, labelKey = opts.labelKey }, redirect = opts.redirect,
     beforeEnter = opts.beforeEnter, beforeLeave = opts.beforeLeave, capture = opts.capture,
     enter = function(to) return Enter(section, to) end })
+end
+
+local function Subtitle(to)
+  if not to then return end
+  local parts, version = {}, Hub.Version()
+  if version ~= "" then parts[1] = "V" .. version end
+  parts[#parts + 1] = (ns.Games[ns.GAME] or ns.Games.retail).label
+  parts[#parts + 1] = ns.Text.Upper(to.meta and Label(to.meta) or to.name)
+  Hub.win:SetSub(table.concat(parts, "  ·  "))
 end
 
 local function Changed(event)
@@ -79,11 +96,7 @@ local function Changed(event)
   for _, b in ipairs(w.nav) do Kit.Paint(b, b == selected and "selected" or "panel") end
   Hub.LayoutNav(w)
   if changed then ns.Motion.Reveal(Hub.content, "page", Theme.Alpha("pageEnter")) end
-  local parts, version = {}, Hub.Version()
-  if version ~= "" then parts[1] = "V" .. version end
-  parts[#parts + 1] = (ns.Games[ns.GAME] or ns.Games.retail).label
-  parts[#parts + 1] = ns.Text.Upper(event.to.meta and event.to.meta.label or key)
-  w:SetSub(table.concat(parts, "  ·  "))
+  Subtitle(event.to)
 end
 
 function Hub.BuildRoutes(w)
@@ -98,11 +111,11 @@ function Hub.BuildRoutes(w)
   for key, target in pairs(workspaces) do Register(router, key, { redirect = target }) end
   router:On("change", Changed)
   router:On("cancel", function(event) Hub.refusal = event.stage end)
-  w.back = ns.Localization.Bind(Kit.Button(w, ns.Locale:Get("highground.coachview.back.b52b36"), 80, Theme.Size("control"), { onClick = function() Hub.Back() end }), "highground.coachview.back.b52b36")
-  w.forward = ns.Localization.Bind(Kit.Button(w, ns.Locale:Get("highground.routes.forward.ba4e72"), 100, Theme.Size("control"), { onClick = function() Hub.Forward() end }), "highground.routes.forward.ba4e72")
-  Kit.Tooltip(w.back, function() return { "Back", ns.Locale:Get("highground.routes.return_to_the_previous_page_in_this.0afe99") } end)
-  Kit.Tooltip(w.forward, function() return { "Forward", ns.Locale:Get("highground.routes.revisit_the_page_you_went_back_from.d62d81") } end)
+  w.back, w.forward = Kit.HistoryButtons(w, Hub.Back, Hub.Forward)
+  Kit.Tooltip(w.back, function() return { ns.Locale:Get("highground.coachview.back.b52b36"), ns.Locale:Get("highground.routes.return_to_the_previous_page_in_this.0afe99") } end)
+  Kit.Tooltip(w.forward, function() return { ns.Locale:Get("highground.routes.forward.ba4e72"), ns.Locale:Get("highground.routes.revisit_the_page_you_went_back_from.d62d81") } end)
   w.header:SetActions({ w.back, w.forward })
+  Kit.OnLocale(w, function() Subtitle(router:Current()) end)
   function Hub.UpdateHistory()
     local child = Hub.activeFrame and Hub.activeFrame.navigation
     w.back:SetEnabled(router:CanGo(-1) or child and child:CanGo(-1))
@@ -120,13 +133,16 @@ function Hub.RegisterRoute(name, opts) return Register(Hub.GetRouter(), name, op
 local function Go(target, opts)
   local router = Hub.GetRouter()
   if Hub.ended and not Hub.win:IsShown() then
-    Hub.visit = Hub.visit + 1
-    Hub.ResetNav(Hub.win)
+    local previous = Hub.visit
+    Hub.visit = previous + 1
     Hub.refusal = nil
     local ok, failure = router:Reset(target)
     -- A page that refuses to leave (an unsaved draft) reopens instead.
-    if ok or Hub.refusal ~= "guard" or not router:Current() then return ok, failure end
-    target = router:Current()
+    if not ok and Hub.refusal == "guard" and router:Current() then
+      ok, failure = router:Navigate(router:Current(), opts)
+    end
+    if not ok then Hub.visit = previous end
+    return ok, failure
   end
   return router:Navigate(target, opts)
 end
@@ -134,7 +150,8 @@ end
 function Hub.Navigate(target, opts)
   local w = Hub.Build()
   opts = opts or {}
-  return Go(target, { replace = opts.replace, refresh = opts.refresh or not w:IsShown() })
+  return Go(target, { replace = opts.replace, restoreState = opts.restoreState,
+    refresh = opts.refresh or not w:IsShown() })
 end
 function Hub.Redirect(target) return Hub.Navigate(target, { replace = true }) end
 function Hub.Back()

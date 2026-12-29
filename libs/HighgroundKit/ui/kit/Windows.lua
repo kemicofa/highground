@@ -27,15 +27,23 @@ local function Switching(run)
 end
 
 local function HideOthers(root)
-  local changed = true
+  -- OnHide can expose a different root. It can also reopen the dialog
+  -- we just hid. Bound the number of handoffs, including pairs of windows
+  -- that reopen one another.
+  local changed, remaining = true, Windows.serial
   while changed do
     changed = false
     for other in pairs(Windows.entries) do
       if other ~= root and Root(other) == other and other:IsVisible() then
-        other:Hide(); changed = true
+        if remaining == 0 then return false end
+        remaining = remaining - 1
+        other:Hide()
+        if other:IsVisible() and Root(other) == other then return false end
+        changed = true
       end
     end
   end
+  return true
 end
 
 local function Location(frame)
@@ -46,30 +54,42 @@ local function Present(to, _, action)
   local frame = Windows.frames[to.name]
   local root = Windows.frames[to.params.root] or frame
   if not frame or not root then return false, ns.Locale:Get("shared.windows.window_is_unavailable.fbe169") end
+  local shown
   Switching(function()
-    local returning = action == "POP" or action == "REFRESH"
     local rootEntry, leafEntry = Windows.entries[root], Windows.entries[frame]
+    local prepare = leafEntry.prepare
+    if prepare then
+      leafEntry.prepare = nil
+      if Windows.activeRoot ~= root and not HideOthers(root) then return end
+      prepare()
+    end
+    local returning = not prepare and (action == "POP" or action == "REFRESH")
     if returning and not root:IsVisible() and rootEntry.resume then rootEntry.resume(root) else root:Show() end
     if frame ~= root and not frame:IsVisible() then
       if returning and leafEntry.resume then leafEntry.resume(frame) else frame:Show() end
     end
     -- Returning a borrowed page can reparent it during OnHide; recheck roots.
-    HideOthers(root)
+    shown = HideOthers(root)
   end)
+  if not shown then return false, ns.Locale:Get("shared.windows.window_is_unavailable.fbe169") end
   Windows.active, Windows.activeRoot = frame, root
   return true
 end
 
 Windows.router:Register("closed", { enter = function()
-  Switching(function() HideOthers(nil) end)
+  local closed
+  Switching(function() closed = HideOthers(nil) end)
+  if not closed then return false, ns.Locale:Get("shared.windows.window_is_unavailable.fbe169") end
   Windows.active, Windows.activeRoot = nil, nil
 end })
 
-local function Activate(frame)
-  if Windows.switching or not frame:IsVisible() then return end
+local function Activate(frame, prepare)
+  if Windows.switching or not prepare and not frame:IsVisible() then return end
   local root, entry, previous = Root(frame), Windows.entries[frame], Windows.active
   local opener = previous and Root(previous)
   local target, router = Location(frame), Windows.router
+  if entry.prepare then return false, ns.Router._Failure("busy") end
+  entry.prepare = prepare
   local ok, failure
   if root ~= frame then
     ok, failure = router:Replace(target) -- hosted pages occupy their owner's slot
@@ -80,6 +100,13 @@ local function Activate(frame)
     ok, failure = router:Navigate(target, { refresh = true })
   else
     ok, failure = router:Reset(target) -- a new primary tool abandons old editors
+  end
+  if entry.prepare then
+    -- A guard refused or redirected. Let the host know its page did
+    -- not mount without overriding a new destination.
+    entry.prepare = nil
+    if ok then return false, ns.Router._Failure("blocked", ns.Locale:Get("shared.windows.window_is_unavailable.fbe169")) end
+    return false, failure
   end
   if not ok then
     if frame ~= previous then Switching(function() frame:Hide() end) end
@@ -122,7 +149,7 @@ function Windows.Register(frame, opts)
   Windows.frames[name] = frame
   Windows.router:Register(name, { enter = Present, beforeEnter = opts.beforeEnter, beforeLeave = opts.beforeLeave,
     meta = { label = opts.title or (frame.GetName and frame:GetName()) or name } })
-  frame:HookScript("OnShow", Activate)
+  frame:HookScript("OnShow", function(self) Activate(self) end)
   frame:HookScript("OnHide", Closed)
 end
 
@@ -131,6 +158,9 @@ function Windows.SetResume(frame, resume) Windows.entries[frame].resume = resume
 -- Legacy Show/Hide and Escape use the same routes as explicit window opens.
 function Windows.Show(frame, prepare)
   local switching = Windows.switching
+  -- A host lends its content area to the new page. Check dialog guards
+  -- before changing parents, releasing the current page or showing it.
+  if prepare and not switching and Windows.entries[frame].host then return Activate(frame, prepare) end
   Switching(function()
     if prepare then prepare() end
     local root = Root(frame)

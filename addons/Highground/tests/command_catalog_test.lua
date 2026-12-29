@@ -76,6 +76,30 @@ for _, client in ipairs({ "cata", "retail", "forever" }) do
     t.equal(C.Owner("cap invalid"), "battlegrounds", "invalid args cannot bypass owner")
     s:assertHealthy()
   end)
+  t.test(client .. " stopping a shared guide works from the catalog, aliases and walkthrough", function()
+    local s = make(client)
+    local n, O = s.ns, s.ns.Onboarding
+    local C = O.Coach
+    local _, row = n.CommandCatalog.Resolve("checklist stop")
+    t.equal(row, n.CommandCatalog.byId["guide stop"], "shared alias")
+    t.equal(row.owner, "shared")
+    click(control(s, "guide stop"))
+    assert(not C.running and not O.win)
+    assert(s.messages[#s.messages]:find(n.Locale:Get("commands.guide.stop.none"), 1, true))
+    click(control(s, "guide users"))
+    assert(C.running and n.Hub.users.sample)
+    C.win.close:Click()
+    assert(not C.running and not n.Hub.users.sample)
+    t.equal(n.Hub.current, "tools", "returns to the launching page")
+    for _, command in ipairs({ "guide stop", "checklist stop" }) do
+      click(control(s, "guide users"))
+      assert(C.running and n.Hub.users.sample)
+      s:command(command)
+      assert(not C.running and not n.Hub.users.sample)
+      t.equal(n.Hub.current, "tools", "same return via command")
+    end
+    s:assertHealthy()
+  end)
   t.test(client .. " battleground guide commands and controls reach the same grouped walkthroughs", function()
     local s = make(client)
     local O, C, catalog = s.ns.Onboarding, s.ns.Onboarding.Coach, s.ns.CommandCatalog

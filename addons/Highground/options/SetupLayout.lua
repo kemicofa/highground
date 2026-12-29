@@ -153,6 +153,7 @@ function S.EndPlacement(done, keepBackup)
   StopPreviews()
   Core.ApplyStyle("frameless"); Core.ApplyKillOrder()
   S.layoutBar:Hide()
+  ns.Onboarding.ScheduleOffer()
 end
 
 ns.Util.Events({

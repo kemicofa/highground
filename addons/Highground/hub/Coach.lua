@@ -146,13 +146,20 @@ local function Skipped(step) return step.skip ~= nil and step.skip() == true end
 -- Stopping records "completed" after the last step, otherwise "aborted".
 C.status = "idle"
 
+local activation
+local function CancelAction()
+  C.pendingAction = nil
+  if activation then activation.Stop() end
+end
+
 function C.Stop()
   if C.router then C.router:Reset("stopped") end
   if C.running then C.status = C.finishing and "completed" or "aborted" end
   C.finishing = nil
   C.running, C.target, C.steps, C.key = nil, nil, nil, nil
   C.feature, C.sound = nil, nil
-  C.entering, C.lastX, C.lastY, C.pendingAction = nil, nil, nil, nil
+  C.entering, C.lastX, C.lastY = nil, nil, nil
+  CancelAction()
   if C.BountySample then C.BountySample.Stop() end
   if C.ReputationSample then C.ReputationSample.Stop() end
   ns.Hub.StopUsersSample()
@@ -242,7 +249,7 @@ end
 local function Enter(index, state)
   if not C.running or not C.steps[index] then return end
   C.entering, C.status = true, "entering"
-  C.pendingAction = nil
+  CancelAction()
   C.index, C.observed = index, state and state.observed
   C.animateTarget = true
   C.win.scroll:Scroll(0)
@@ -265,7 +272,7 @@ end
 
 function C.Step(delta)
   if not C.running then return end
-  C.pendingAction = nil
+  CancelAction()
   if delta < 0 then
     if C.router:CanGo(-1) then return C.router:Back() end
     if C.index == 1 then return O.Return() end
@@ -304,7 +311,7 @@ function C.Continue()
   if not button.highgroundCoachAction then
     button.highgroundCoachAction = true
     button:HookScript("OnClick", function()
-      if C.pendingAction and C.pendingAction.button == button then C.pendingAction = nil end
+      if C.pendingAction and C.pendingAction.button == button then CancelAction() end
     end)
   end
   local pending = { button = button }; C.pendingAction = pending
@@ -319,12 +326,13 @@ function C.Continue()
   end
   if Core.ReducedMotion() then return Activate() end
   C.PointAt(button, C.win.next)
-  C_Timer.After(0.55, Activate)
+  activation = activation or ns.Util.Delay("guide sample action", true)
+  activation.Start(0.55, Activate)
 end
 
 function C.Replay()
   if not C.running then return end
-  C.pendingAction = nil
+  CancelAction()
   C.observed = nil
   return C.router:Refresh()
 end

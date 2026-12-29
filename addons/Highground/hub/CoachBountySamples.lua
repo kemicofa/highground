@@ -71,7 +71,7 @@ function S.Ensure(role)
   if state.coachRole == role then return end
   state.coachRole, state.kills, state.approved, D.claims = role, 0, 0, {}
   local row, bounty = D.Sample(role == "hunt" and "shared" or "create")
-  local name = (ns.Caps.hideRealmNames and ns.Locale:Get("highground.coachbountysamples.nightshade_vale.0d981c") or "Nightshade-") .. (ns.Core.myRealm or "Realm")
+  local name = (ns.Caps.hideRealmNames and "Nightshade Vale" or "Nightshade") .. "-" .. D.Realm()
   row.name, bounty.name = name, name
   bounty.killsRequired, bounty.killMethods = 1, ""
   if role == "hunt" then
@@ -118,7 +118,7 @@ function S.MakeClaim(manage)
   local proof = D.state.coachKill or { at = now, evidence = ns.Caps.combatLog and "observed killing blow" or "honor credit",
     cause = ns.Caps.combatLog and { event = "SPELL_DAMAGE", spellID = 5308, spellName = "Execute" } or nil }
   local claim = B.Terms.Copy({ id = "preview-guide-" .. D.state.coachRole, pledge = offer.id,
-    name = b.name, gold = offer.gold, by = offer.by, claimant = manage and ("HunterPreview-" .. (ns.Core.myRealm or "Realm")) or B.Me(),
+    name = b.name, gold = offer.gold, by = offer.by, claimant = manage and ("HunterPreview-" .. D.Realm()) or B.Me(),
     public = true, previewManage = manage, received = true, state = "claimed", claimedAt = now, killedAt = proof.at,
     evidence = proof.evidence, cause = B.Public.Copy(proof.cause) }, offer)
   D.claims, D.state.kills = { claim }, 1

@@ -99,9 +99,11 @@ function P.Encounter(target)
   return R.data.encounter
 end
 function P.Disable() R.data.community.enabled = false; P.Changed() end
+local sync
 function P.RequestSync()
   local data, request = R.data, {}
-  C_Timer.After(0.6, function()
+  sync = sync or ns.Util.Delay("guide reputation updates", true)
+  sync.Start(0.6, function()
     if R.data == data then request.completed = true end
   end)
   return request
@@ -174,14 +176,26 @@ end
 function P.OpenDetails(c, row) return W.OpenDetails(c, row, P) end
 function P.OpenReason(c, target, kind) return W.OpenReason(c, target, kind, P) end
 function R.Stop()
+  if sync then sync.Stop() end
   W.UI.CloseDialogs(P)
-  if U.window then K.Windows.Forget(U.window); U.window:Hide() end
+  local f = U.window
+  if f then
+    -- BusyButton can refresh the overview when a check ends. Retire
+    -- it while the sample organization still exists.
+    if R.data then
+      f.updateMessage = nil
+      if f.updateCheck:Cancel() or f.sync.busy then f.sync:RefreshBusy() end
+    end
+    K.Windows.Forget(f)
+    f:Hide()
+  end
   R.data = nil
 end
 function R.Ensure()
   if R.data then return end
   R.data = { community = { id = "guild:sample@guide", enabled = false, activated = true, synced = true }, submissions = 0, decisions = 0,
-    target = assert(W.Target(ns.Caps.hideRealmNames and ns.Locale:Get("highground.coachrecords.practice_player.b18360") or "PracticePlayer", "Example")) }
+    -- This sample is a player identity. Forever requires both names.
+    target = assert(W.Target(ns.Caps.hideRealmNames and "Practice Player" or "PracticePlayer", "Example")) }
   P.db = { settings = {} }
   U.mode, U.page = "organizations", 1
   if U.router then U.router:Reset({ name = "organizations" }) end

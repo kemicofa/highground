@@ -3,13 +3,9 @@ local Core, Kit, Theme = ns.Core, ns.Kit, ns.Theme
 local Community = {}
 ns.Community = Community
 
-local function OfferGuide()
-  C_Timer.After(2, function() if ns.Onboarding then ns.Onboarding.TryOffer() end end)
-end
-
 function Community.Join()
   if not Community.copy then
-    Community.copy = Kit.CopyBox("HighgroundCommunityLink", { width = 660, height = 360, header = 80, onClose = OfferGuide })
+    Community.copy = Kit.CopyBox("HighgroundCommunityLink", { width = 660, height = 360, header = 80 })
     Community.copy.status:SetHeight(72)
     Community.copy.status:SetJustifyV("TOP"); Community.copy.status:SetWordWrap(true)
     Community.copy.well:ClearAllPoints()
@@ -27,7 +23,7 @@ end
 function Community.Build()
   if Community.win then return Community.win end
   local w = ns.Localization.BindWidget(Kit.Dialog("HighgroundCommunityInvite", { title = ns.Locale:Get("highground.community.highground_discord.548bc6"), crest = true,
-    titleRole = "title", width = 620, height = 364, header = 80, child = true, onClose = OfferGuide }), { title = "highground.community.highground_discord.548bc6" })
+    titleRole = "title", width = 620, height = 364, header = 80, child = true }), { title = "highground.community.highground_discord.548bc6" })
   Community.win = w
   w.description = Theme.Text(w.content, "body", "text")
   w.description:SetPoint("TOPLEFT"); w.description:SetPoint("RIGHT")
@@ -56,39 +52,12 @@ function Community.Open()
   return true
 end
 
-local function Pending()
+function Community.Pending()
   -- Home works on every client; retain Forever's existing automatic offer.
   return ns.GAME == "forever" and Core.pos and not Core.pos.highgroundCommunityOffered
 end
 
-function Community.TryOffer()
-  if not Pending() then return end
-  if InCombatLockdown() or IsInInstance() then return end
-  local active = Kit.Windows.Active()
-  if active and active:IsVisible() then return end
-  Community.Open()
-end
-
-local scheduled
-local function ScheduleOffer()
-  if scheduled or not Pending() then return end
-  scheduled = true
-  C_Timer.After(2, function() scheduled = nil; Community.TryOffer() end)
-end
-
-local function HideOffer()
+function Community.HideOffer()
   if Community.copy then Community.copy:Hide() end
   if Community.win then Community.win:Hide() end
 end
-
--- Closing a busy tool retries a deferred offer without polling during play.
-Kit.Windows.router:On("change", ScheduleOffer)
-ns.Util.Events({
-  PLAYER_LOGIN = ScheduleOffer,
-  PLAYER_ENTERING_WORLD = function()
-    if IsInInstance() then HideOffer() end
-    ScheduleOffer()
-  end,
-  PLAYER_REGEN_ENABLED = ScheduleOffer,
-  PLAYER_REGEN_DISABLED = HideOffer,
-}, "Highground community invitation")

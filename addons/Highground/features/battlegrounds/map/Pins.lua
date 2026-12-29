@@ -99,9 +99,9 @@ function PinMixin:OnMouseEnter()
     return
   end
   GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-  if Util.Guard("map pin tooltip", item.tooltip, GameTooltip, item) then
-    GameTooltip:Show()
-  end
+  -- A timer may have ended since this pin was painted.
+  local ok, show = Util.Guard("map pin tooltip", item.tooltip, GameTooltip, item)
+  if ok and show ~= false then GameTooltip:Show() else GameTooltip_Hide() end
 end
 
 function PinMixin:OnMouseLeave()

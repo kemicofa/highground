@@ -88,6 +88,7 @@ local function Remember(unit, me)
   if Core.ActiveCapture(name, start, finish, spell) then
     local c = Core.allyCaps[key] or { name = key:match("^[^-]+") }
     c.start, c.finish, c.me, c.seen = start, finish, me or (c.seen and c.me), true
+    c.unit = unit
     Core.allyCaps[key] = c
   end
 end
@@ -100,6 +101,7 @@ local function Capture(key, c)
   entries[#captures + 1] = e
   local name = c.name or key:match("^[^-]+")
   e.name, e.key, e.start, e.finish, e.me, e.node = name, key, c.start, c.finish, c.me, c.node
+  e.unit, e.est = c.unit, c.est
   local first = names[name]
   if first then first.name, e.name = first.key, key else names[name] = e end
   captures[#captures + 1] = e
@@ -228,7 +230,7 @@ function Core.CaptureFromLog(sub, srcName, spellId, spellName)
       elseif not e and not Core.IsMe(key) then
         local c = Core.logCaps[key]
         if not (c and c.shared and c.finish > now) then
-          Core.logCaps[key] = { start = now, finish = now + secs }
+          Core.logCaps[key] = { start = now, finish = now + secs, est = true }
         end
       end
     end

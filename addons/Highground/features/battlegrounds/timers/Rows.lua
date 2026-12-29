@@ -26,6 +26,7 @@ function Pool:New()
   row.tag, row.color, row.text, row.detail, row.time = nil, nil, nil, nil, nil
   row.left, row.total, row.frac, row.est, row.die, row.waveSource = nil, nil, nil, nil, nil, nil
   row.kind, row.team, row.node, row.icon, row.place, row.who = nil, nil, nil, nil, nil, nil
+  row.deadline, row.graveyard, row.enemy, row.ally = nil, nil, nil, nil
   return row
 end
 function Pool:Add()
@@ -77,6 +78,15 @@ local function Item(g, nw, est, source, rank)
   return it
 end
 local function ByRank(a, b) return a.rank > b.rank end
+
+-- A row or pin can outlive its graveyard until the next display update.
+function Timers.CurrentGraveyard(g)
+  if g.stale then return false end
+  for _, current in ipairs(Timers.gys) do
+    if current == g then return Timers.Available(g) end
+  end
+  return false
+end
 
 function Timers.LiveGYs(mapID, now, withUnlocated)
   Timers.UpdateNodePhases(now)
@@ -177,6 +187,7 @@ function Timers.Rows(now)
     local row = pool:Add()
     Timers.Tag(row, g == myG and "YOU" or ours and "OURS" or "THEIRS")
     row.color, row.team = Timers.TeamColor(g.team), g.team
+    row.graveyard, row.deadline = g, it.nw
     row.left, row.total, row.est, row.waveSource = it.nw and it.nw - now, Timers.WaveCycle(), it.est, it.source
     local name = Timers.GYName(g)
     row.place = name ~= "" and name or nil

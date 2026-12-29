@@ -329,7 +329,7 @@ function Timers.RowFrame(w, i)
     elseif not row.time and not row.frac then
       Timers.TipLine(GameTooltip, ns.Locale:Get("shared.windows.countdown_not_observed_yet.dc953b"), "textMuted")
     end
-    if w.chatText and w.chatText(row) then Timers.TipLine(GameTooltip, Core.TimerShareHint(), "textMuted") end
+    if w.chatText and Timers.CanReport(w) and w.chatText(row) then Timers.TipLine(GameTooltip, Core.TimerShareHint(), "textMuted") end
     GameTooltip:Show()
   end
   r:SetScript("OnEnter", r.ShowTip)
@@ -341,9 +341,8 @@ end
 local BAR_LIVE, BAR_EST = 0.85, 0.45 -- progress line alpha: observed, estimated
 local CREST_TAGS = { OURS = true, THEIRS = true }
 
--- A row whose tag is newer than the last update (a capture starting, a
--- graveyard changing hands) flashes once. Counting tags survives reordering
--- and changing scores; opening the window flashes nothing.
+-- Flash new captures and graveyard changes once. Count tags so opening
+-- the window, changing a score or just reordering rows never flashes.
 local function Fresh(w, tag, opening)
   local seen, counts = w.tagSeen, w.tagCounts
   local n = (counts[tag] or 0) + 1
@@ -354,6 +353,7 @@ end
 -- row = { tag, color, text, left + total (bar fills as it runs out) |
 --         frac (bar as given), time (text, else from left), est, die, icon }
 function Timers.ShowRows(w, rows, info)
+  w.reportMatch, w.reportPreview = ns.MatchSerial, Timers.previewing
   local opening = not w:IsShown()
   if not w.tagSeen then w.tagSeen, w.tagCounts = {}, {} end
   for tag in pairs(w.tagCounts) do w.tagCounts[tag] = nil end

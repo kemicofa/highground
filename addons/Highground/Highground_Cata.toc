@@ -289,6 +289,7 @@ libs/world/History.lua
 libs/world/Journal.lua
 libs/world/Tracking.lua
 libs/world/Marks.lua
+libs/world/MarkPins.lua
 libs/world/Calls.lua
 libs/world/Feed.lua
 libs/world/Activity.lua

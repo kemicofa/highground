@@ -156,6 +156,8 @@ Run `luajit tests/active_reports_test.lua` to click between a game event and a p
 
 `luajit tests/teammate_names_test.lua` exercises ambiguous names, Forever surnames, quoted icons, role changes, delayed names, roster moves and both command pages. Run `luajit tests/simulation_test.lua teamhealers` for late, missing, cancelled or rejected inspections and to check that opening WoW’s Inspect window takes priority.
 
+`luajit tests/world_marks_test.lua` checks map clicks before navigation, the older mouse-event fallback, preview placement and clearing, the key binding, two-client updates, expiry, blocked messages and per-channel retries. Run `luajit tests/world_maps_test.lua` for map types and translations between zones and continents.
+
 `tests/battleground_observers_test.lua` checks both map views after group changes, cross-realm namesakes, Forever surnames, contested base announcements, teammate areas and which sightings can be shared.
 
 `tests/profile_identity_test.lua` exercises delayed or restricted character details, realm and surname collisions, recovery of old size layouts and sparse imports, stale confirmations, command availability, invalid codes and the work done during profile browsing.

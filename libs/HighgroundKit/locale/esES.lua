@@ -1750,7 +1750,7 @@ assert((ns.Locale or HighgroundLocale):Register("esES", {
   ["battlegrounds.preview.stables.4f2cd9"] = "Establos",
   ["battlegrounds.preview.farm.c3215b"] = "Granja",
   ["battlegrounds.preview.blacksmith.191a40"] = "Herrería",
-  ["battlegrounds.preview.vexa_gold_mine.895476"] = "Vexa  Mina de oro",
+  ["battlegrounds.preview.gold_mine"] = "Mina de oro",
   ["battlegrounds.quickcallmessages.all_clear_area.bff079"] = "Despejado — {area}",
   ["battlegrounds.quickcallmessages.need_help_area_enemies.355721"] = "Necesito ayuda — {area}{enemies}",
   ["battlegrounds.quickcallmessages.count_value2_going_to_destination.b2c232"] = "{count}{value2} van a {destination}",

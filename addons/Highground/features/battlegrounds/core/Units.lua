@@ -341,16 +341,8 @@ function Core.ScanUnits()
       end
       -- Cast bar (plain on Cata; secret values on retail are skipped).
       e.cast = nil
-      local okC, cName, _, cIcon, cStart, cEnd, _, _, cNoInt, cSpell = pcall(UnitCastingInfo, unit)
-      local channel = false
-      if not (okC and Core.plain(cName)) then
-        okC, cName, _, cIcon, cStart, cEnd, _, cNoInt, cSpell = pcall(UnitChannelInfo, unit)
-        channel = true
-      end
-      if okC and Core.plain(cName) and Core.plain(cStart) and Core.plain(cEnd) then
-        e.cast = CastInfo(e, cName, cIcon, cStart / 1000, cEnd / 1000, channel,
-          not (Core.plain(cNoInt) and cNoInt), Core.plain(cSpell) and cSpell or nil)
-      end
+      local name, start, finish, spell, icon, channel, kickable = Core.ReadUnitCast(unit)
+      if finish then e.cast = CastInfo(e, name, icon, start, finish, channel, kickable, spell) end
       Core.UpdateCapture(e, unit)
       e.lastSeen = GetTime()
       e.wasVisible = true

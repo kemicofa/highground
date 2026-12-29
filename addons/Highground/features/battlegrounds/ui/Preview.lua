@@ -27,11 +27,11 @@ local function ResurrectionRows(me, them)
 end
 
 local function ObjectiveRows(me, them)
-  local capping = ns.Locale:Get("battlegrounds.preview.vexa_gold_mine.895476")
+  local mine = ns.Locale:Get("battlegrounds.preview.gold_mine")
   return {
     Row({ team = them, color = Timers.TeamColor(them), text = ns.Locale:Get("battlegrounds.arathibasin.lumber_mill.c02615"), left = 38, total = 60 }, "CAP"),
     Timers.Tag({ color = Theme.Rgb("white"), text = ns.Locale:Get("battlegrounds.objectives.respawn.1b63d8"), left = 8, total = 11, icon = Timers.FLAG_ICON }, "FLAG"),
-    Timers.Tag({ team = them, color = Timers.TeamColor(them), text = capping, who = "Vexa", place = capping:match("^Vexa%s+(.+)$"), left = 4, total = 8 }, "CAPPING"),
+    Timers.Tag({ team = them, color = Timers.TeamColor(them), text = "Vexa  " .. mine, who = "Vexa", place = mine, left = 4, total = 8 }, "CAPPING"),
   }
 end
 

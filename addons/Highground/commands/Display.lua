@@ -177,14 +177,17 @@ end
 function Commands.cap(arg, msg, say)
   if arg == "probe" then return CapProbe(say) end
   if arg == "clear" then
+    Core.ClearCapProbe()
+    wipe(Core.recentCasts)
     Core.db.capLog, Core.db.capDiag, Core.db.capProbe = nil, nil, nil
     return say(ns.Locale:Get("highground.display.capture_diagnostics_cleared_learned_capture_spell_kept.437826"))
   end
   if arg ~= "why" then return Commands.help(arg, msg, say) end
   local learned = {}
   for spell, l in pairs(Core.db.capSpells or {}) do
-    if Core.IsCaptureCast(spell, nil) then learned[#learned + 1] = ns.Locale:Format("highground.display.value1_value2_s.63dbc1", { value1 = string.format("%s", tostring(l.name)), value2 = string.format("%s", tostring(l.secs)) }) end
+    if Core.IsCaptureCast(spell, nil) then learned[#learned + 1] = ns.Locale:Format("highground.display.value1_value2_s.63dbc1", { value1 = string.format("%s", tostring(l.name or spell)), value2 = string.format("%s", tostring(l.secs)) }) end
   end
+  table.sort(learned)
   say(ns.Locale:Format("highground.display.capture_spells_learned_value2.ce4834", { value2 = (#learned > 0 and table.concat(learned, ", ") or ns.Locale:Get("highground.display.none_yet_cap_a_base_yourself.4ec723")) }))
   local log = Core.db.capLog or {}
   say(ns.Locale:Format("highground.display.combat_log_capture_events_seen_value2.911a2c", { value2 = #log }))
@@ -192,20 +195,27 @@ function Commands.cap(arg, msg, say)
     local l = log[i]
     say(ns.Locale:Format("highground.display.l_t_value2_l_sub_value4.8ec54c", { l_t = string.format("%s", l.t), value2 = string.format("%s", tostring(l.who)), l_sub = string.format("%s", l.sub), value4 = string.format("%s", tostring(l.name or l.spell)) }))
   end
-  if not UnitExists("target") then say(ns.Locale:Get("highground.display.for_a_live_check_target_the_player.186f0d")) return end
-  -- Casts can be secret (WoW Forever): only readable values are shown or counted.
-  local U = ns.Util
-  local name, _, _, start, finish, _, _, _, spell = U.call(UnitCastingInfo, "target")
-  if type(name) == "nil" then name, _, _, start, finish, _, _, spell = U.call(UnitChannelInfo, "target") end
-  name, start, finish, spell = U.value(name), U.value(start), U.value(finish), U.value(spell)
-  local timed = type(start) == "number" and type(finish) == "number"
-  say(ns.Locale:Format("highground.display.target_cast_value1_spell_value2_value3.06b4b3", { value1 = string.format("%s", tostring(name)), value2 = string.format("%s", tostring(spell)), value3 = string.format("%s", timed and string.format("%.1fs", (finish - start) / 1000) or ns.Locale:Get("highground.display.no_timing.b2b86d")) }))
-  say(ns.Locale:Format("highground.display.counts_as_a_capture_value2.397fc3", { value2 = tostring(name ~= nil and Core.IsCaptureCast(spell, name) or false) }))
+  if not ns.Util.read(UnitExists, "target") then
+    say(ns.Locale:Get("highground.display.for_a_live_check_target_the_player.186f0d"))
+    return
+  end
+  local name, start, finish, spell = Core.ReadUnitCast("target")
+  local unknown = ns.Locale:Get("shared.exchange.unknown.bc7819")
+  local timing = finish and string.format("%.1fs", finish - start) or ns.Locale:Get("highground.display.no_timing.b2b86d")
+  say(ns.Locale:Format("highground.display.target_cast_value1_spell_value2_value3.06b4b3", {
+    value1 = name or unknown, value2 = spell and tostring(spell) or unknown, value3 = timing }))
+  local active = Core.ActiveCapture(name, start, finish, spell)
+  say(ns.Locale:Format("highground.display.counts_as_a_capture_value2.397fc3", {
+    value2 = ns.Locale:Get(active and "battlegrounds.map.yes" or "battlegrounds.map.no") }))
   local e = Core.enemies[Core.CanonUnit("target") or ""]
   if not e then say(ns.Locale:Get("highground.display.not_in_the_enemy_roster_a_teammate.350840")) return end
   local cap = Core.Capping(e)
-  say(ns.Locale:Format("highground.display.tracked_capture_value2.8d9d76", { value2 = (cap and ns.Locale:Format("highground.display.value1_s_left.2179fb", { value1 = string.format("%.1f", cap.finish - GetTime()) }) or "none") }))
-  say(ns.Locale:Format("highground.display.nameplate_value2_nameplate_bars_value4.6a339f", { value2 = tostring(e.plateUnit or ns.Locale:Get("highground.display.none_enemy_nameplates_off_or_out_of.5c63e2")), value4 = (Core.db.capPlates ~= false and "on" or "off") }))
+  local left = cap and ns.Locale:Format("highground.display.value1_s_left.2179fb", { value1 = string.format("%.1f", cap.finish - GetTime()) })
+  say(ns.Locale:Format("highground.display.tracked_capture_value2.8d9d76", { value2 = left or ns.Locale:Get("shared.copy.none.71f8e7") }))
+  local bars = Core.On("timers") and Core.On("capPlates")
+  say(ns.Locale:Format("highground.display.nameplate_value2_nameplate_bars_value4.6a339f", {
+    value2 = e.plateUnit or ns.Locale:Get("highground.display.none_enemy_nameplates_off_or_out_of.5c63e2"),
+    value4 = ns.Locale:Get(bars and "shared.copy.on.db3d40" or "shared.copy.off.ad5048") }))
 end
 
 function Commands.sniper(arg, msg, say)

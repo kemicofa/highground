@@ -116,7 +116,8 @@ local function client(flavor)
   -- The shared combat-log read (libs/pvp/Events.lua), outside a dispatch.
   ns.PvPEvents = { Log = function() return env.CombatLogGetCurrentEventInfo() end }
   assert(loadfile("libs/ui/Theme.lua"))("Highground", ns) -- colours for alerts
-  for _, name in ipairs({ "Specs", "Objectives", "Cooldowns", "Scoring", "Roster", "Auras", "Units", "Capping", "SapCall", "Targeting", "CombatLog" }) do
+  for _, name in ipairs({ "Specs", "Objectives", "Cooldowns", "Scoring", "Roster", "Auras", "Units",
+    "CaptureData", "Capping", "SapCall", "Targeting", "CombatLog" }) do
     -- Scoring and Targeting are Highground's own; the rest is the battleground engine.
     local own = name == "Scoring" or name == "Targeting"
     local chunk = assert(loadfile((own and "core/" or "features/battlegrounds/core/") .. name .. ".lua"))

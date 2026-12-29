@@ -1750,7 +1750,7 @@ assert((ns.Locale or HighgroundLocale):Register("koKR", {
   ["battlegrounds.preview.stables.4f2cd9"] = "스테이블",
   ["battlegrounds.preview.farm.c3215b"] = "농장",
   ["battlegrounds.preview.blacksmith.191a40"] = "대장장이",
-  ["battlegrounds.preview.vexa_gold_mine.895476"] = "베크사 금광",
+  ["battlegrounds.preview.gold_mine"] = "금광",
   ["battlegrounds.quickcallmessages.all_clear_area.bff079"] = "모두 깨끗합니다 . {area}",
   ["battlegrounds.quickcallmessages.need_help_area_enemies.355721"] = "도움이 필요합니다 — {area}{enemies}",
   ["battlegrounds.quickcallmessages.count_value2_going_to_destination.b2c232"] = "{count}{value2} 가는 {destination}",

@@ -197,7 +197,7 @@ t.test("/hg cap why reports learned spells, recent events and the target's cast"
   assert(has(out, "target the player who is capping"), "no target")
   sim.units.target = { name = "Teammate" }
   out = run(sim, "cap why")
-  assert(has(out, "counts as a capture: false"), "not casting")
+  assert(has(out, "counts as a capture: no"), "not casting")
   assert(has(out, "not in the enemy roster"), "teammate")
   local enemy, token = sim:enemy("Capper")
   sim:join()
@@ -209,7 +209,7 @@ t.test("/hg cap why reports learned spells, recent events and the target's cast"
   sim:advance(1)
   out = run(sim, "cap why")
   assert(has(out, "target cast: Opening (spell 21651, 7.0s)"), "cast length read: " .. out)
-  assert(has(out, "counts as a capture: true"), "learned capture")
+  assert(has(out, "counts as a capture: yes"), "learned capture")
   assert(has(out, "tracked capture: 6.0s left"), "tracked on the roster: " .. out)
   assert(has(out, "nameplate: " .. token .. " | nameplate bars on"), "plate and bars")
 end)
@@ -220,8 +220,8 @@ t.test("/hg cap why shows a secret cast without reading it", function()
   sim.units.target = { name = "Somebody" }
   sim.env.UnitCastingInfo = function() return secret, nil, nil, secret, secret, false, nil, false, secret end
   local out = run(sim, "cap why")
-  assert(has(out, "target cast: nil (spell nil, no timing)"), "no arithmetic on a secret: " .. out)
-  assert(has(out, "counts as a capture: false"), "a secret cast is no capture")
+  assert(has(out, "target cast: Unknown (spell Unknown, no timing)"), "no arithmetic on a secret: " .. out)
+  assert(has(out, "counts as a capture: no"), "a secret cast is no capture")
   sim:assertHealthy()
 end)
 

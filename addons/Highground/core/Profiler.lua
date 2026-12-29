@@ -232,24 +232,46 @@ local RELOAD, NOT_NOW = "highground.profiler.reload_now.dfacbf", "highground.com
 local pending
 local regen = U.Events({}, "bg profiler reload", "battlegrounds")
 
+local function Layout(w)
+  local Kit = ns.Kit
+  local buttons = Kit.FitButton(w.later, 140) + Kit.FitButton(w.reload, 180)
+  w:SetWidth(math.max(520, buttons + 64))
+  w:LayoutHeader()
+  local function Height(text)
+    text:SetWidth(w:GetWidth() - 48)
+    text:SetHeight(0)
+    local height = math.ceil(text:GetStringHeight()) + 2
+    text:SetHeight(height)
+    return height
+  end
+  local top = w.head:GetHeight() + 16
+  Kit.Place(w.body, "TOPLEFT", w, "TOPLEFT", 24, -top)
+  w:SetHeight(math.max(246, top + Height(w.body) + 10 + Height(w.status) + 68))
+end
+
 local function Build()
   if P.win then return P.win end
-  local Kit, Theme, L = ns.Kit, ns.Theme, ns.Localization
+  local Kit, L = ns.Kit, ns.Localization
   local w = L.BindWidget(Kit.Dialog("HighgroundProfilerReload", { title = ns.Locale:Get(TITLE), width = 520, height = 250,
-    child = true }), { title = TITLE })
+    titleRole = "title", wrapTitle = true, child = true }), { title = TITLE })
   P.win = w
-  w.body = Theme.Text(w.content, "body", "text")
-  w.body:SetPoint("TOPLEFT"); w.body:SetPoint("RIGHT"); w.body:SetHeight(90)
-  w.body:SetJustifyH("LEFT"); w.body:SetJustifyV("TOP"); w.body:SetWordWrap(true)
-  w.status = Theme.Text(w, "body", "warning")
-  w.status:SetPoint("BOTTOMLEFT", 24, 64); w.status:SetPoint("RIGHT", -24, 0); w.status:SetJustifyH("LEFT")
+  w.body = Kit.Paragraph(w, "body", "text", { nonSpaceWrap = true })
+  w.status = Kit.Paragraph(w, "body", "warning")
+  w.status:SetPoint("BOTTOMLEFT", 24, 68)
   w.later = L.Bind(Kit.Button(w, ns.Locale:Get(NOT_NOW), 140, 32, { onClick = function() w:Hide() end }), NOT_NOW)
   w.later:SetPoint("BOTTOMLEFT", 24, 24)
   w.reload = L.Bind(Kit.Button(w, ns.Locale:Get(RELOAD), 180, 32, { tone = "accent", onClick = function()
-    local ok, problem = ns.Modules.Reload()
-    if not ok then w.status:SetText(problem or "") end
+    local ok, problem, key = ns.Modules.Reload()
+    if not ok then
+      if key then L.Bind(w.status, key) else w.status:SetText(problem or "") end
+      Layout(w)
+    end
   end }), RELOAD)
   w.reload:SetPoint("BOTTOMRIGHT", -24, 24)
+  w:HookScript("OnShow", Layout)
+  local function Refresh() if w:IsVisible() then Layout(w) end end
+  Kit.OnLocale(w, Refresh)
+  Core.OnFontScaleChange(Refresh)
   return w
 end
 
@@ -263,6 +285,7 @@ function P.Offer(count, map)
   local w = Build()
   ns.Localization.Bind(w.body, BODY, { count = count, map = map or "?" })
   w.status:SetText("")
+  if w:IsVisible() then Layout(w) end
   ns.Kit.Windows.Show(w)
 end
 

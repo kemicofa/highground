@@ -174,4 +174,40 @@ t.test("malformed aliases cannot clear the host settings or other recording fiel
   s:assertHealthy()
 end)
 
+t.test("reload prompt sizes follow the recording, locale, font and combat status", function()
+  local s = new("retail", {}, function(sim)
+    dofile("../../tools/wowsim/geometry.lua")(sim)
+  end)
+  local ns = s.ns
+  local function check()
+    local w = ns.Profiler.win
+    assert(w:IsVisible() and w.body:GetText():find("Warsong Gulch", 1, true))
+    assert(w.title:GetHeight() >= w.title:GetStringHeight(), "title fits")
+    assert(w.body:GetHeight() >= w.body:GetStringHeight(), "body fits")
+    assert(w.status:GetHeight() >= w.status:GetStringHeight(), "status fits")
+    assert(w:GetWidth() >= w.reload:GetWidth() + w.later:GetWidth() + 56, "button gap")
+    for _, button in ipairs({ w.reload, w.later }) do
+      assert(button:GetWidth() >= button.label:GetUnboundedStringWidth() + 20, "label fits")
+    end
+  end
+  ns.Profiler.Offer(4001, "Warsong Gulch")
+  local w = ns.Profiler.win
+  check()
+  ns.Core.SetFontScale(1.5)
+  ns.Localization.SetPreference("frFR")
+  check()
+  s:setCombat(true)
+  w.reload:Click()
+  ns.Localization.SetPreference("ruRU")
+  check()
+  t.equal(w.status:GetText(), ns.Locale:Get("highground.modules.reload_after_combat.470c90"), "live status")
+  s:setCombat(false)
+  w.later:Click()
+  ns.Profiler.Offer(5, "Warsong Gulch")
+  ns.Localization.SetPreference("enUS")
+  t.equal(w.status:GetText(), "", "old failure does not return")
+  check()
+  s:assertHealthy()
+end)
+
 t.finish("Profiler recovery: " .. t.tests .. " tests, " .. t.checks .. " checks")

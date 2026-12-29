@@ -1,6 +1,5 @@
 local _, ns = ...
 local C = ns.CommandCatalog
--- Retained standalone hosts have their own slash entry points.
 if not C then return end
 C.Register("reputation", "highground.modules.reputation.5f2160", {
   C.Tool("reputation", "reputation.commands.reports_moderation_and_chat_filtering_for_guilds.a1c183", "reputation", "highground.toursteps.open_player_reputation.37164b"),

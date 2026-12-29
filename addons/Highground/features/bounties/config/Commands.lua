@@ -1,6 +1,5 @@
 local _, ns = ...
 local C = ns.CommandCatalog
--- Retained standalone hosts have their own slash entry points.
 if not C then return end
 local A, L = C.Action, C.Link
 C.Register("bounties", "highground.modules.bounties.eba0bf", {

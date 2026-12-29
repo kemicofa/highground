@@ -32,7 +32,7 @@ Build and publication commands reject deprecated standalone names. The supported
 | `dist/Highground/SHA256SUMS` | ZIP checksum |
 | `dist/Highground/RELEASE_NOTES.md` | First version section of Highground's `CHANGELOG.md` |
 
-The ZIP contains the TOCs, their Lua/XML dependencies and `X-Package-Files`. Linked library and feature files are copied into it. Builds are reproducible; tests, build scripts and repository-level documentation are excluded. Highground's `docs/*.md` guides ship inside the ZIP. Links to repository files require a source checkout or the online repository.
+The ZIP contains the TOCs, their Lua/XML dependencies and `X-Package-Files`. The builder copies the owned feature files and follows the `libs/` link to package HighgroundKit as ordinary files. Reproducible builds exclude tests, build scripts and repository-level documentation. Highground's `docs/*.md` guides ship inside the ZIP. Links to repository files require a source checkout or the online repository.
 
 **Only assets used in the addon may reach CurseForge.** Stream banners, promotional images/videos, editable artwork, source scenes and unrelated release attachments must never be uploaded to CurseForge, either separately or inside an addon ZIP. Separate GitHub attachments do not become CurseForge uploads.
 

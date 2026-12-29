@@ -50,7 +50,7 @@ ns.Theme = nil
 -- Guard
 local db = {}
 ns.Core = { db = db }
-ns.Api = { AddOnMetadata = function(name, field) return name == "Highground" and field == "Version" and "3.2.1" or nil end }
+ns.Api = { AddOnVersion = function(name) return name == "Highground" and "3.2.1" or nil end }
 local ok, a, b, c = Util.Guard("sum", function(x, y, z) return x + y, nil, z end, 1, 2, "z")
 equal(ok, true, "Guard ok")
 equal(a, 3, "Guard passes args and returns results")

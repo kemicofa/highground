@@ -81,9 +81,11 @@ for _, def in ipairs(ns.Modules.list) do
   OWN["module-" .. def.key] = function() return Hub.BuildModules(def.key) end
 end
 
--- Addon version from the TOC, "" when unknown.
+-- Full installed build from the TOC, "" when unknown.
+local build
 function Hub.Version()
-  return ns.Api.AddOnMetadata(ADDON, "Version") or ""
+  if not build then build = ns.Api.AddOnVersion(ADDON) end
+  return build or ""
 end
 
 local function PageName(key)

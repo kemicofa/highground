@@ -212,7 +212,7 @@ local function Begin(how)
   session = { v = P.VERSION, started = time(), date = date("%Y-%m-%d %H:%M:%S"), t0 = GetTime(),
     rows = {}, counts = {}, dropped = 0, stages = {}, stageKeys = 0, errors = {}, map = { name = name, inst = inst },
     game = ns.GAME, client = ns.CLIENT, locale = U.read(GetLocale), build = (U.call(GetBuildInfo)),
-    addon = U.value(ns.Api.AddOnMetadata("Highground", "Version")) }
+    addon = ns.Api.AddOnVersion("Highground") }
   table.insert(list, 1, session)
   while #list > P.KEEP do table.remove(list) end
   wipe(death)

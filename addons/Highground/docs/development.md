@@ -195,7 +195,7 @@ Arena and Nearby keep their own panel geometry in `style.scales`, `style.layouts
 | `Util.Ticker(seconds, fn[, name, module])` | Same handle, initially stopped. Use for a window or feature that starts later. Pass a stage name for profiling. Leave it out only for a composite tick that times its own stages. |
 | `PvPEvents.Listen(handlers, stage, live[, module])`, `PvPEvents.Every(seconds, fn, stage, live[, module, idle])` | Battleground and arena work: events register and tickers run only while `live()` passes; dispatch allocates nothing per event. Call `PvPEvents.Refresh()` after changing what `live()` reads; a one-second check runs in PvP instances |
 | `PvPEvents.Call(stage, fn, ...)` | `Util.Guard` for hot paths: up to six arguments, returns success and the first result without packing tables |
-| `Util.Delay(name[, cancellable])` | One pending callback per handle. `Start(seconds, fn)` replaces it and `Stop()` retires it. Prefer `NewTimer` for cancellable work, `After` otherwise. A rejected schedule tries the other API, then a reusable frame. |
+| `Util.Delay(name[, cancellable])` | One pending callback per handle. `Start(seconds, fn)` replaces it and `Stop()` retires it. Prefer `NewTimer` for cancellable work, `After` otherwise. A rejected or synchronous schedule tries the other API, then a reusable frame. In isolated hosts with neither a timer nor a frame, `Start` returns `false`. |
 | `Util.secret(v)`, `Util.plain(v)`, `Util.value(v)` | Secret values on Retail and Forever: test, readable boolean, value or nil |
 | `Util.call(fn, ...)`, `Util.read(fn, ...)` | `pcall` returning results; first result when readable |
 | `Util.Clean(s)` | Strip addon-message separators |
@@ -216,7 +216,7 @@ Never compare a secret value or use it as a table key: pass it to `Util.value` f
 
 ### Throttled requests
 
-`ns.Throttle` ([libs/core/Throttle.lua](../../../libs/HighgroundKit/core/Throttle.lua)) bounds work requested by bursty native events: nameplates appearing in a fight, enemies changing targets, roster updates. The first request runs at once; further requests inside the window share one trailing run. Requests allocate nothing.
+`ns.Throttle` ([libs/core/Throttle.lua](../../../libs/HighgroundKit/core/Throttle.lua)) bounds work requested by bursty native events: nameplates appearing in a fight, enemies changing targets, roster updates. The first request runs at once. Further requests inside the window share one trailing alarm without allocating per event.
 
 ```lua
 local refresh = ns.Throttle.New(0.1, Update, "pressure") -- gap, fn, guard stage
@@ -225,7 +225,7 @@ ticker = ns.Util.Every(0.25, function() refresh:Run() end) -- a direct run resta
 handlers.PLAYER_ENTERING_WORLD = function() refresh:Cancel() end
 ```
 
-`fn` runs through `Util.RunGuarded`. A timer left from an earlier window cannot run a later one early. Without `C_Timer` every request runs immediately. Enemy focus markers (`ui/Focus.lua`) use it; `tests/throttle_test.lua` covers the window rules. Prefer it over an independent per-frame poll when an event only invalidates state.
+`fn` runs through `Util.RunGuarded`. A direct run or cancellation retires the previous callback. Late callbacks cannot hold up the next window. A refused timer falls back through `Util.Delay`. Without `C_Timer` every request runs immediately. Nearby redraws and enemy focus markers (`ui/Focus.lua`) use this throttle. `tests/throttle_test.lua` covers the window rules. Prefer it over an independent per-frame poll when an event only invalidates state.
 
 The kit has two small helpers for any frame ([libs/ui/kit/Controls.lua](../../../libs/HighgroundKit/ui/kit/Controls.lua)): `Kit.Tooltip(frame, lines[, opts])` adds a hover tooltip (a list of lines or a function returning one; the first line is the title; calling it again replaces the content), and `Kit.ClassIcon(texture, class)` shows a class icon from the game's atlas and returns whether it has one. Reusable page blocks (cards, labelled values, badges, empty states, toolbars, segmented choices, confirmations and recycled lists) are listed under the design system's [building blocks](design-system.md#building-blocks).
 

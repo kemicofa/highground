@@ -91,7 +91,60 @@ t.test("without timers every request runs", function()
   t.equal(s.runs, 3, "no deferred work without a timer API")
 end)
 
-t.test("requests allocate nothing", function()
+t.test("refused timers leave no stuck refresh or duplicate run", function()
+  for _, mode in ipairs({ "throws", "declines", "early" }) do
+    local s, stale = Fixture(true)
+    local after = s.env.C_Timer.After
+    s.env.C_Timer.After = function(_, fn)
+      stale = fn
+      if mode == "throws" then error("timer denied") end
+      if mode == "early" then fn(); return end
+      return false
+    end
+    s.env.C_Timer.NewTimer = function(delay, fn)
+      after(delay, fn)
+      return { Cancel = function() end }
+    end
+    local throttle = s.throttle
+    throttle:Request()
+    for _ = 1, 200 do throttle:Request() end
+    t.equal(#s.timers, 1, "one fallback timer")
+    t.equal(s.runs, 1, "no immediate duplicate")
+    s:advance(0.5)
+    stale()
+    t.equal(s.runs, 2, "one refresh after a " .. mode .. " timer")
+    s.env.C_Timer.After = after
+    throttle:Request()
+    s:advance(0.5)
+    t.equal(s.runs, 3, "the next burst still runs")
+  end
+end)
+
+t.test("early or lost callbacks preserve the window and cannot block a later request", function()
+  local s = Fixture(true)
+  local throttle = s.throttle
+  throttle:Request()
+  throttle:Request()
+  s.now = s.now + 0.2
+  table.remove(s.timers, 1).fn()
+  t.equal(s.runs, 1, "an early timer waits out the window")
+  t.equal(#s.timers, 1, "only the remaining interval is armed")
+  local late = table.remove(s.timers, 1)
+  s:advance(1)
+  throttle:Request()
+  t.equal(s.runs, 2, "a quiet request need not wait for a lost timer")
+  late.fn()
+  t.equal(s.runs, 2, "an overdue callback cannot repeat a direct refresh")
+end)
+
+t.test("isolated hosts without a usable timer or frame never lose a request", function()
+  local s = Fixture(true)
+  s.env.C_Timer.After = function() return false end
+  for _ = 1, 3 do s.throttle:Request() end
+  t.equal(s.runs, 3, "nothing can be deferred")
+end)
+
+t.test("a burst uses a single bounded timer allocation", function()
   local s = Fixture(true)
   s.throttle:Request()
   local compiling = jit and jit.status()

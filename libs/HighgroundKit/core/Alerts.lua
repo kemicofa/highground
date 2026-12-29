@@ -230,8 +230,10 @@ function A.ApplyPreset(settings, mode)
   return true
 end
 
+local flush = U.Delay("alerts")
 function A.SetMode(mode)
   if not A.ApplyPreset(A.Settings(), mode) then return false end
+  flush.Stop()
   wipe(A.pending)
   return true
 end
@@ -287,19 +289,9 @@ end
 local lastSound, lastPriority = -math.huge, 0
 -- Sounds wait briefly so simultaneous events play only their highest-priority
 -- cue. A flush is scheduled only while something is pending.
-local FLUSH_DELAY, scheduled = 0.15, false
-local function ScheduledFlush()
-  scheduled = false
-  U.RunGuarded("alerts", A.Flush)
-end
-local function Schedule()
-  if scheduled then return end
-  if not (C_Timer and C_Timer.After) then return A.Flush() end
-  scheduled = true
-  C_Timer.After(FLUSH_DELAY, ScheduledFlush)
-end
-
+local FLUSH_DELAY = 0.15
 function A.Flush()
+  flush.Stop()
   local now, best = GetTime(), nil
   for key, item in pairs(A.pending) do
     A.pending[key] = nil
@@ -320,10 +312,10 @@ function A.Emit(category, key, text, sound, show)
   if text and A.Allowed(category, "text") then
     if show then show(text) else U.Say(text) end
   end
-  local priority = 1
-  for _, d in ipairs(A.categories) do if d.key == category then priority = d.priority end end
-  A.pending[key] = { category = category, text = text, sound = sound, show = show, priority = priority }
-  Schedule()
+  if not sound then return true end
+  local definition = Category(category)
+  A.pending[key] = { category = category, sound = sound, priority = definition and definition.priority or 1 }
+  if not flush.pending and flush.Start(FLUSH_DELAY, A.Flush) == false then U.RunGuarded("alerts", A.Flush) end
   return true
 end
 
@@ -341,6 +333,7 @@ function U.Warning(text, tone)
 end
 
 ns.Scope.Listen(function()
+  flush.Stop()
   wipe(A.pending); wipe(A.last)
   lastSound, lastPriority = -math.huge, 0
 end)

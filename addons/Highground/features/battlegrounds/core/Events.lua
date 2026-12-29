@@ -26,18 +26,26 @@ end
 local function OnZone(event)
   local kind = select(2, IsInInstance())
   if Core.testMode and (kind == "pvp" or kind == "arena") then Core.StopTest() end
-  if event == "PLAYER_ENTERING_WORLD" and not Core.testMode then
-    ns.MatchSerial = (ns.MatchSerial or 0) + 1
-    if Core.ClearEarlySpecTags then Core.ClearEarlySpecTags() end
-    Core.ClearMatch()
-    if Core.active then Core.ObjectiveStart() end
-  end
+  local entering = event == "PLAYER_ENTERING_WORLD" and not Core.testMode
+  if entering then ns.MatchSerial = (ns.MatchSerial or 0) + 1 end
   Core.myRealm = (GetNormalizedRealmName and GetNormalizedRealmName()) or Core.myRealm
   if not ns.MapWhere and not ns.mapWarned then
     ns.mapWarned = true
     ns.Util.Say(ns.Locale:Get("battlegrounds.events.intel_map_not_loaded_yet_restart_the.cff3e8"))
   end
-  Core.CheckZone()
+  Core.CheckZone(entering)
+end
+
+local function FinishMatch()
+  if Core.context == "bg" and not Core.matchEnded then
+    Core.matchEnded = true
+    Core.ResetMatchCallbacks()
+    ns.PvPEvents.Refresh()
+    -- The winning capture respawns no flag.
+    ns.flagRespawnAt, Core.flagCapturedAt = nil, nil
+  end
+  -- More specs may become visible on later scoreboard updates.
+  Core.HarvestHistory()
 end
 
 local function OnScore()
@@ -53,9 +61,7 @@ local function OnScore()
       Core.rosterDirty = true
     end
   end
-  if ns.Util.read(C_PvP and C_PvP.IsMatchComplete) == true then
-    Core.HarvestHistory()
-  end
+  if Core.MatchOver() then FinishMatch() end
 end
 
 local function OnObjectiveChat(event, msg)
@@ -90,21 +96,17 @@ local function OnTalents() Core.UpdateMe() end
 -- targeting) shares one trailing refresh per TARGET_GAP instead of a tick
 -- per change.
 local TARGET_GAP = 0.1
-local targetTickAt, targetPending = -math.huge, false
+local target
 local function TargetTick()
-  targetPending = false
-  if not Core.active then return end
-  targetTickAt = GetTime()
-  Core.Tick()
+  if Core.active then Core.Tick() end
+end
+function Core.ResetTargetTick()
+  if target then target:Cancel(); target = nil end
 end
 local function OnTarget()
   if not Core.active then return end
-  if GetTime() - targetTickAt >= TARGET_GAP then
-    TargetTick()
-  elseif not targetPending then
-    targetPending = true
-    C_Timer.After(TARGET_GAP, TargetTick)
-  end
+  target = target or ns.Throttle.New(TARGET_GAP, TargetTick, "target refresh")
+  target:Request()
 end
 
 -- Guarded handlers (errors go to /hg err).
@@ -115,11 +117,7 @@ local handlers = {
   -- Rated and Blitz flags can arrive after entering: the size may change.
   PVP_MATCH_STATE_CHANGED = function() Core.CheckZone() end,
   PVP_MATCH_ACTIVE = function() Core.CheckZone() end,
-  PVP_MATCH_COMPLETE = function()
-    -- The winning capture respawns no flag.
-    ns.flagRespawnAt, Core.flagCapturedAt = nil, nil
-    Core.HarvestHistory()
-  end,
+  PVP_MATCH_COMPLETE = FinishMatch,
   PLAYER_REGEN_ENABLED = OnRegen,
   PLAYER_TARGET_CHANGED = OnTarget,
   PLAYER_FOCUS_CHANGED = OnTarget,

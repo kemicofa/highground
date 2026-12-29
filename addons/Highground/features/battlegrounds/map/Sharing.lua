@@ -67,7 +67,7 @@ end
 function Intel.Send()
   chan = Comms.GroupChannel()
   local mapID = Intel.MapID()
-  if not (chan and mapID and Intel.DB() ~= nil and ns.Core.ShareOn()) then
+  if ns.Core.matchEnded or not (chan and mapID and Intel.DB() ~= nil and ns.Core.ShareOn()) then
     wipe(Intel.mine); wipe(Intel.retry)
     return
   end
@@ -102,7 +102,7 @@ end
 
 local deaths = {} -- [key] = when: one message's deaths, with their ages
 function Intel.Receive(text, sender)
-  if not Intel.plain(text) or type(text) ~= "string" or not Intel.plain(sender) or type(sender) ~= "string" then return end
+  if ns.Core.matchEnded or not Intel.plain(text) or type(text) ~= "string" or not Intel.plain(sender) or type(sender) ~= "string" then return end
   local ver, map, body = text:match("^(%d+):(%d+):(.*)$")
   map = tonumber(map)
   if (ver ~= "2" and ver ~= "3") or not map or map ~= Intel.MapID() then return end

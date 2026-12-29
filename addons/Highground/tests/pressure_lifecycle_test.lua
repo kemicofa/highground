@@ -85,4 +85,22 @@ t.test("stopping previews and changing zones retire sample work", function()
   s:assertHealthy()
 end)
 
+t.test("victory and the final scoreboard stop work before leaving the map", function()
+  local s = new("cata", { pressure = true })
+  for _, event in ipairs({ "PVP_MATCH_COMPLETE", "UPDATE_BATTLEFIELD_SCORE" }) do
+    s:join()
+    t.equal(Ticking(s), true, "fresh match starts scans")
+    t.equal(Watching(s), true, "fresh match starts listening")
+    s:event("UNIT_TARGET", "nameplate1")
+    s:event("UNIT_TARGET", "nameplate1")
+    if event == "UPDATE_BATTLEFIELD_SCORE" then s.matchComplete = true end
+    s:event(event)
+    t.equal(Watching(s), false, "victory stops listening immediately")
+    t.equal(Ticking(s), false, "victory stops scanning immediately")
+    s:advance(60)
+    t.equal(Ticking(s), false, "late work and the settings poll cannot restart scans")
+  end
+  s:assertHealthy()
+end)
+
 t.finish("Teammate pressure: " .. t.tests .. " tests")

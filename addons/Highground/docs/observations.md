@@ -68,14 +68,18 @@ flowchart LR
     S[Sightings<br/>map/Sharing.lua]
     R[Resurrection waves<br/>timers/Sharing.lua]
     C[Your captures<br/>core/CapShare.lua]
+    G[Your spec tags<br/>core/SpecTags.lua]
   end
-  S & R & C -->|Share observations on<br/>addon message, group channel| T[Teammates' Highground]
+  S & R & C & G -->|Share observations on<br/>addon message, group channel| T[Teammates' Highground]
   T --> M[Enemy map positions<br/>if Enemy map positions on]
   T --> W[Resurrection timers]
   T --> P[Capture bars and CAPPING rows]
+  T --> E[Spec tags if sharing is on]
 ```
 
-**Share observations** controls sending only. Received data still feeds the timers; the map display follows **Enemy map positions**, and capture bars follow their own switches.
+Turning **Share observations** off cancels queued transmissions and stops teammates’ spec tags from updating your saved tags. Incoming sightings, capture casts and resurrection waves can still update the map, capture bars and timers according to their display settings.
+
+In a new match Highground asks teammates for their tags. Teammates answer with their own tags on current enemies. A tag from another player can replace a pending edit, but Highground never resends it under your name. A spec the game identifies takes priority. The preview and guide use temporary local tags.
 
 Only messages on the group channel (instance, raid or party) are read: a whisper or guild message, which players outside the match can send, is ignored. Received base and area names lose any formatting codes before they are shown.
 

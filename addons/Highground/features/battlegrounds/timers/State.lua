@@ -130,6 +130,7 @@ Timers.MyTeam = ns.Util.MyTeam
 
 -- The match is decided: revivals and countdowns no longer time waves.
 function Timers.MatchOver()
+  if ns.Core.matchEnded then return true end
   local U = ns.Util
   if U.read(C_PvP and C_PvP.IsMatchComplete) == true then return true end
   local winner = U.read(GetBattlefieldWinner)

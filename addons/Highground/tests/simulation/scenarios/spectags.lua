@@ -256,6 +256,89 @@ test("Retail: a tag refused by chat lockdown goes out once sending is allowed", 
   equal(#tagsSent(sim), 1, "no repeats after delivery")
 end)
 
+test("Retail: a held spec tag is dropped when its enemy disappears", function()
+  local sim, C, e = retailMatch()
+  sim.chatLockdown = true
+  C.SetSpecTag(e, 2)
+  C.enemies[e.key] = nil
+  sim.chatLockdown = false
+  C.ShareSpecTags()
+  C.enemies[e.key] = e
+  sim:advance(C.SPEC_TAG_RETRY + 0.1)
+  equal(#tagsSent(sim), 0, "a later retry cannot recreate the dropped update")
+  sim:assertHealthy()
+end)
+
+test("Retail: a replacement from a teammate is never reannounced as the local tag", function()
+  for _, tree in ipairs({ 3, 0 }) do
+    local sim, C, e = retailMatch()
+    sim.chatLockdown = true
+    C.SetSpecTag(e, 2)
+    sim:event("CHAT_MSG_ADDON", "HighgroundS", "1:" .. e.key .. ",MAGE," .. tree, "INSTANCE_CHAT", "Buddy-Realm")
+    equal(e.specBy, tree ~= 0 and "Buddy" or nil, "remote change applies")
+    sim.chatLockdown = false
+    sim:advance(C.SPEC_TAG_RETRY + 0.1)
+    equal(#tagsSent(sim), 0, "teammate update supersedes the pending local edit")
+  end
+end)
+
+test("Retail: a retry and delayed reply from one match cannot reach another", function()
+  local sim, C, e = retailMatch()
+  sim.chatLockdown = true
+  C.SetSpecTag(e, 2)
+  C.ResendSpecTags()
+  C.ResendSpecTags()
+  sim:leave()
+  sim.chatLockdown = false
+  sim:join()
+  sim:advance(C.SPEC_TAG_RESEND + 1)
+  equal(#tagsSent(sim), 0, "a saved tag stays local until a new invitation to share")
+  C.ResendSpecTags()
+  equal(#tagsSent(sim), 1, "the current match can still ask for the tag")
+end)
+
+test("Retail: permanent refusals stop after the first attempt", function()
+  local sim, C, e = retailMatch()
+  local attempts, send = 0, sim.env.C_ChatInfo.SendAddonMessage
+  sim.env.C_ChatInfo.SendAddonMessage = function(prefix, ...)
+    if prefix == C.SPEC_TAG_PREFIX then attempts = attempts + 1; return 4 end
+    return send(prefix, ...)
+  end
+  C.SetSpecTag(e, 2)
+  C.RequestSpecTags()
+  sim:advance(7)
+  equal(attempts, 2, "one final refusal per message")
+end)
+
+test("Retail: malformed tags cannot fill the early roster", function()
+  local sim, C = retailMatch()
+  for i = 1, C.EARLY_SPEC_TAGS_MAX do
+    C.ReceiveSpecTags("1:|Tbad" .. i .. "-Realm,MAGE,1", "Buddy-Realm")
+  end
+  C.ReceiveSpecTags("1:Late-Realm,MAGE,1", "Buddy-Realm")
+  sim:enemy("Late")
+  sim.scores[#sim.scores].talentSpec = ""
+  sim:event("UPDATE_BATTLEFIELD_SCORE")
+  sim:advance(2.5)
+  equal(C.enemies["Late-Realm"].specBy, "Buddy", "invalid identities cannot occupy the buffer")
+end)
+
+test("a picker click cannot tag a replacement or override a newly visible spec", function()
+  for _, replaced in ipairs({ true, false }) do
+    local sim, C, e = retailMatch()
+    local row = C.rows[1]
+    hover(sim, row)
+    assert(C.specPicker:IsShown())
+    local other = { key = "Other-Realm", class = "MAGE" }
+    C.enemies[other.key] = other
+    if replaced then row.entry = other else e.specLive = "Fire" end
+    C.specPicker.buttons[1]:Click()
+    assert(not C.specPicker:IsShown(), "outdated picker closes")
+    equal(next(sim.ns.Scope.Saved("specTags", "social")), nil, "no tag saved")
+    equal(#tagsSent(sim), 0, "no tag shared")
+  end
+end)
+
 test("/hg bg test tags stay in the preview: nothing saved or sent", function()
   local sim = new("retail")
   sim:command("bg test")

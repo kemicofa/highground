@@ -203,6 +203,147 @@ test("a refused capture start is retried while the capture lasts", function()
   equal(#sentOn(sim, "HighgroundC"), 2, "nothing more")
 end)
 
+test("a timer refusal still lets a transient capture retry reach the group", function()
+  local sim = new("cata")
+  sim:join()
+  local start = sim.now
+  sim.env.UnitCastingInfo = function(unit)
+    if unit == "player" and sim.now < start + 7 then
+      return "Opening", "Opening", nil, start * 1000, (start + 7) * 1000, false, "cast", false, 21651
+    end
+  end
+  sim.env.HighgroundDB.capSpells = { [21651] = { name = "Opening", secs = 7, own = true } }
+  local after = sim.env.C_Timer.After
+  sim.env.C_Timer.After = function(delay, fn)
+    if delay == 1 then return false end
+    return after(delay, fn)
+  end
+  sim.sendResult = 3
+  sim:event("UNIT_SPELLCAST_START", "player", "Cast-1", 21651)
+  sim.sendResult = nil
+  sim:advance(1.1)
+  equal(#sentOn(sim, "HighgroundC"), 1, "retry reaches the group while the cast is active")
+end)
+
+test("a blocked team can recover multi-packet spec tags without duplicating a packet", function()
+  local sim = new("retail")
+  for i = 1, 35 do
+    sim:enemy("Other" .. i, { classID = 8 })
+    sim.scores[#sim.scores].talentSpec = ""
+  end
+  sim:join()
+  local C, api = sim.ns.Core, sim.env.C_ChatInfo
+  local send, refused, count = api.SendAddonMessage, false, 0
+  api.SendAddonMessage = function(prefix, text, ...)
+    if prefix == C.SPEC_TAG_PREFIX and text ~= "R" then
+      count = count + 1
+      if count == 2 then refused = true; return 3 end
+    end
+    return send(prefix, text, ...)
+  end
+  local store = sim.ns.Scope.Saved("specTags", "social")
+  for key, e in pairs(C.enemies) do store[key] = { class = e.class, tree = 1, t = sim.env.time() } end
+  C.ResendSpecTags()
+  sim:advance(C.SPEC_TAG_RETRY + 0.1)
+  assert(refused, "exercise a refusal part way through a batch")
+  local seen, total = {}, 0
+  for _, m in ipairs(sentOn(sim, C.SPEC_TAG_PREFIX)) do
+    assert(#m.message <= 250)
+    for key in m.message:gmatch("([^:;]+),MAGE,1") do
+      assert(C.enemies[key] and not seen[key], "only current enemies, each once")
+      seen[key], total = true, total + 1
+    end
+  end
+  equal(total, 35, "all batches reached the team")
+end)
+
+test("turning sharing off cancels delayed work even when switched back on before a retry", function()
+  local sim = new("retail")
+  sim:enemy("Enemy", { classID = 8 })
+  sim.scores[#sim.scores].talentSpec = ""
+  sim:join()
+  local C, I, T = sim.ns.Core, sim.ns.Intel, sim.ns.Timers
+  local enemy = C.enemies["Enemy-Realm"]
+  sim.chatLockdown = true
+  assert(C.SetSpecTag(enemy, 2))
+  C.ResendSpecTags()
+  C.ResendSpecTags()
+  I.mine[enemy.key], I.retry[1], T.outbox[1] = true, enemy.key, { kind = "W" }
+  sim:command("intel share off")
+  assert(not next(I.mine) and not next(I.retry) and not next(T.outbox), "outbound records cleared")
+  I.mine[enemy.key] = true
+  sim:command("intel share on")
+  assert(not next(I.mine), "do not send sightings made while sharing was off")
+  sim.chatLockdown = false
+  sim:advance(C.SPEC_TAG_RESEND + 0.1)
+  local sent = sentOn(sim, "HighgroundS")
+  equal(#sent, 1, "only the initial join request was sent")
+  equal(sent[1].message, "R", "no stale tag or delayed reply")
+  equal(C.SpecTag(enemy.key, enemy.class), C.classSpecs.MAGE[2], "the local choice is preserved")
+  sim:assertHealthy()
+end)
+
+test("the finished match never resumes observation sharing while the scoreboard stays open", function()
+  for _, signal in ipairs({ "complete", "score", "winner" }) do
+    local sim = new(signal == "winner" and "cata" or "retail")
+    sim:enemy("Enemy", { classID = 8, position = { x = 0.3, y = 0.4 } })
+    sim.scores[#sim.scores].talentSpec = ""
+    sim:join()
+    local C, I, T = sim.ns.Core, sim.ns.Intel, sim.ns.Timers
+    local enemy = C.enemies["Enemy-Realm"]
+    sim.sendResult = 3
+    assert(C.SetSpecTag(enemy, 2))
+    equal(#sentOn(sim, "HighgroundS"), 1, signal .. " refusal held the edit")
+    I.mine[enemy.key], I.retry[1], T.outbox[1] = true, enemy.key, { kind = "W" }
+    if signal == "complete" then
+      sim:event("PVP_MATCH_COMPLETE")
+    else
+      if signal == "score" then sim.matchComplete = true
+      else sim.env.GetBattlefieldWinner = function() return 0 end end
+      sim:event("UPDATE_BATTLEFIELD_SCORE")
+    end
+    assert(not next(I.mine) and not next(I.retry) and not next(T.outbox), "end discards outgoing work")
+    sim.sendResult, sim.members = nil, 3
+    sim:event("GROUP_ROSTER_UPDATE")
+    C.RequestSpecTags()
+    C.ReceiveSpecTags("R", "Friendly-Realm")
+    C.ReceiveSpecTags("1:Enemy-Realm,MAGE,1", "Friendly-Realm")
+    C.ReceiveCapture("1:S,60,70,Mine", "Friendly-Realm")
+    local start = sim.now
+    sim.env.UnitCastingInfo = function(unit)
+      if unit == "player" and sim.now < start + 7 then
+        return "Opening", "Opening", nil, start * 1000, (start + 7) * 1000, false, "cast", false, 21651
+      end
+    end
+    C.db.capSpells = { [21651] = { name = "Opening", secs = 7, own = true } }
+    sim:event("UNIT_SPELLCAST_START", "player", "Cast-1", 21651)
+    sim:advance(C.SPEC_TAG_RESEND + 0.1)
+    equal(#sentOn(sim, "HighgroundS"), 1, signal .. " only the original request")
+    equal(#sentOn(sim, "HighgroundC"), 0, "no late capture")
+    equal(#sentOn(sim, "HighgroundI"), 0, "no late map broadcast")
+    equal(C.SpecTag(enemy.key, enemy.class), C.classSpecs.MAGE[2], "late tag ignored")
+    assert(not next(C.logCaps), "late capture ignored")
+    assert(C.ShareOn(), "sharing preference survives")
+    sim.env.GetBattlefieldWinner = nil
+    sim:join()
+    equal(#sentOn(sim, "HighgroundS"), 2, "fresh request in next match")
+    sim:assertHealthy()
+  end
+end)
+
+test("reloading a finished scoreboard never asks the group for tags", function()
+  local sim = new("retail")
+  sim.inBG, sim.mapID, sim.instanceID, sim.mapName = true, 93, 529, "Arathi Basin"
+  sim.matchStart, sim.matchComplete = sim.now - 600, true
+  sim:event("PLAYER_ENTERING_WORLD")
+  sim:event("UPDATE_BATTLEFIELD_SCORE")
+  sim:advance(3)
+  equal(#sentOn(sim, "HighgroundS"), 0, "no request on a finished scoreboard")
+  sim:join()
+  equal(#sentOn(sim, "HighgroundS"), 1, "new match requests tags")
+  sim:assertHealthy()
+end)
+
 test("chat lockdown holds battleground sharing without counting it as sent", function()
   local sim = new("retail")
   sim:enemy("Scout", { position = { x = 0.3, y = 0.4 } })

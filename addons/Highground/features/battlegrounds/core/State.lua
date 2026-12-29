@@ -167,6 +167,12 @@ function Core.On(key)
   return value ~= false and (not ns.Modules or ns.Modules.FeatureEnabled(key))
 end
 
+-- A completed scoreboard can stay visible or be restored by /reload.
+function Core.MatchOver()
+  if ns.Timers and ns.Timers.MatchOver then return ns.Timers.MatchOver() end
+  return Core.matchEnded or ns.Util.read(C_PvP and C_PvP.IsMatchComplete) == true
+end
+
 -- Share observations with teammates during a match. WoW Forever blocks
 -- addon messages for the whole match, so there the setting is hidden and
 -- nothing is queued.

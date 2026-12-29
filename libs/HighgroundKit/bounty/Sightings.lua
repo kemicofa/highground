@@ -247,11 +247,11 @@ end
 
 -- Repeat the entry inside the chunked attachment so it works even if the
 -- ordinary guild packet and the metadata arrive in the opposite order.
-function S.SendGuild(b)
+function S.SendGuild(b, target)
   local intel = S.Pack(b)
   if intel and b.state ~= "removed" then
     local value = { id = B.Pot.ID(b), name = b.name, payload = B.Scope.Wrap(B.Encode(b)), intel = intel }
-    if b.organization then return B.Organizations.Broadcast("guildentry", value, b.organization) end
+    if b.organization then return B.Organizations.Broadcast("guildentry", value, b.organization, target) end
     return P.Enqueue("guildentry", value, "@guild")
   end
   return true

@@ -4,7 +4,7 @@
 
 Highground is the only supported distribution. It has one version, changelog and release ZIP. The six former standalone addons are deprecated and receive no new releases. Their feature code and retained regression tests now live under Highground.
 
-[scripts/addons.py](../scripts/addons.py) reads TOC metadata. Its default manifest contains only Highground: `X-Deprecated: true` excludes legacy hosts; `X-Internal: true` excludes bundled data addons and module switches. Do not bump legacy versions when changing imported feature code.
+[scripts/addons.py](../scripts/addons.py) reads TOC metadata. Its default manifest contains only Highground. `X-Deprecated: true` excludes legacy hosts. `X-Internal: true` excludes bundled data, language and module addons. Do not bump legacy versions when changing imported feature code.
 
 | Distribution | GitHub release | CurseForge | Wago |
 | --- | --- | --- | --- |
@@ -44,6 +44,10 @@ Before publication, the version and release notes must match the checkout's firs
 
 `HighgroundBountyData` and `HighgroundReputationData` own shared storage and are required dependencies. The six `HighgroundModule*` folders provide native feature switches and depend on Highground. The ten `HighgroundLocale*` folders (`X-Highground-Locale`) each hold one non-English catalog and load on demand. `HighgroundMatchData` holds match timelines and loads on demand. Any bundled folder with `LoadOnDemand: 1` is optional, like a module: it depends only on Highground and is not one of Highground's dependencies. All are internal and included through `X-Bundled-Addons`; none is published separately. The builder rejects path escapes, nested bundles and invalid dependency relationships. It includes each folder's approved `IconTexture`. Never add CurseForge dependencies on deprecated standalone projects.
 
+Each release field must have a single nonempty value per TOC when present. Keep the release channel, publication flags and project IDs identical across Highground's client TOCs. Use `true` or `false` for `X-Internal`, `X-Deprecated` and `X-GitHub-Latest`. Omit `X-Release-Type` for the default stable channel. The release check prints the full version, including any alpha or beta suffix.
+
+Each TOC needs one `Interface` line with comma-separated build numbers, such as `120100, 120105, 16001`. List each bundled addon once. Both required data folders must cover every supported client. Optional modules can target fewer clients and must load at startup when enabled.
+
 The build fails when Highground's TOC versions differ, its first changelog section does not match or lacks bullet notes, or its `docs/curseforge.md` version marker is stale. The CurseForge summary must contain 1–200 characters.
 
 ## Continuous integration
@@ -70,7 +74,9 @@ GitHub receives `vX.Y.Z` at the tested commit, with the ZIP, checksum and releas
 
 CurseForge uploads use `CURSEFORGE_TOKEN`, TOC interface versions and the upload API; there is no webhook. Wago uses `WAGO_API_KEY` and matches TOC interfaces to Wago's patch lists. A missing secret skips that destination; a missing upload tag keeps the version unpublished for retry. New CurseForge files may await moderation.
 
-A `<tag>-pending` tag, such as `curseforge-vX.Y.Z-pending`, exists while an upload runs. It is removed when the site refuses the upload. If the upload may have arrived without its tag, a retry stops instead of uploading again: check the site's files, create the missing tag at the release commit if the file is there, delete the pending tag and retry.
+A `<tag>-pending` tag, such as `curseforge-vX.Y.Z-pending`, reserves the upload while CI prepares and sends it. Preparation failures, refused connections and explicit rejections such as HTTP 422 allow a retry. Success requires a positive [CurseForge file ID](https://support.curseforge.com/support/solutions/articles/9000197321-curseforge-api) or a [Wago 201 response](https://docs.wago.io/api/releases). Completed upload tags must point to the GitHub release commit.
+
+After a timeout during upload, a server error or an unconfirmed response, the reservation remains to prevent a duplicate. Check the project's file list, including files awaiting review. If the file exists, create the missing upload tag at the release commit. Once the outcome is known, delete the pending tag and retry the original release workflow. An upload with a confirmed tag will be skipped.
 
 ## Alpha and beta releases
 
@@ -99,7 +105,7 @@ python3 scripts/discord_release.py --repository kemicofa/highground --check
 
 An empty release map with empty changes and notice schedules no announcement. Keep a pending plan intact for retries. Write a fresh plan for each release rather than relabeling a delivered one.
 
-CI uses `DISCORD_BOT_TOKEN` and `DISCORD_ANNOUNCEMENTS_CHANNEL_ID`; the bot needs View Channel, Send Messages and Read Message History. The script waits for GitHub, CurseForge and Wago completion, then posts with mentions and link previews disabled. A `discord-<digest>` tag, stable nonce and channel-history recovery prevent duplicates. The job summary links to the message. A delivery failure can be retried without undoing published downloads.
+CI uses `DISCORD_BOT_TOKEN` and `DISCORD_ANNOUNCEMENTS_CHANNEL_ID`; the bot needs View Channel, Send Messages and Read Message History. The script checks that the CurseForge and Wago tags point to the GitHub release commit before posting with mentions and link previews disabled. This also applies if a later commit retries an announcement. A `discord-<digest>` tag, stable nonce and channel-history recovery prevent duplicates. The job summary links to the message. A delivery failure can be retried without undoing published downloads.
 
 ## Shared files
 

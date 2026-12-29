@@ -49,7 +49,13 @@ def published(addon, version):
         tags.add(addon.curseforge_tag(version))
     if addon.wago:
         tags.add(addon.wago_tag(version))
-    return bool(tags) and all(git("tag", "--list", t).strip() for t in tags)
+    if not all(git("tag", "--list", tag).strip() for tag in tags):
+        return False
+    # Peel annotated recovery tags as well as ordinary lightweight upload tags.
+    commits = git("rev-parse", *(f"refs/tags/{tag}^{{commit}}" for tag in sorted(tags))).splitlines()
+    if len(set(commits)) != 1 or len(commits) != len(tags):
+        raise ValueError(f"Release and upload tags must point to the same commit: {', '.join(sorted(tags))}")
+    return True
 
 
 def sources(addon):
@@ -63,7 +69,8 @@ def changed_since(tag, paths):
         return []
     if not tag:
         return sorted(paths)
-    return [p for p in git("diff", "--name-only", tag, "HEAD", "--", *sorted(paths)).split() if p in paths]
+    changed = git("diff", "--no-renames", "--name-only", "-z", tag, "HEAD", "--", *sorted(paths))
+    return [p for p in changed.split("\0") if p in paths]
 
 
 def decide(addon, versions, unpublished, shared_changed):
@@ -88,8 +95,8 @@ def decide(addon, versions, unpublished, shared_changed):
 
 def check(name, found):
     """Verdict for addon name among found ({name: Addon}), from the git tags and history."""
-    versions = {n: a.version for n, a in found.items()}
-    unpublished = {n: not published(a, versions[n]) for n, a in found.items()}
+    versions = {n: a.label() for n, a in found.items()}
+    unpublished = {n: not published(a, a.version) for n, a in found.items()}
     mine = sources(found[name])
     shared_changed = {other: changed_since(last_tag(a), mine & sources(a))
                       for other, a in found.items() if other != name}

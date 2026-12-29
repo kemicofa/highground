@@ -36,7 +36,7 @@ Core.TICK_STAGES = {
 -- off with it, like its other parts (the timers tick stops).
 function Core.UpdateCaptureBars()
   if not Core.UpdateCapPlates then return end
-  if Core.On("timers") then Core.UpdateCapPlates() else Core.HideCapPlates() end
+  if Core.context ~= "world" and Core.On("timers") then Core.UpdateCapPlates() else Core.HideCapPlates() end
 end
 
 -- The error notice, built again only when the theme's colour changes. The
@@ -251,6 +251,9 @@ function Core.ClearMatch()
   wipe(Core.recentCasts)
   wipe(Core.ownCast)
   wipe(Core.logCaps)
+  wipe(Core.allyCaps)
+  if Core.ResetCaptureShare then Core.ResetCaptureShare() end
+  if Core.ClearCapProbe then Core.ClearCapProbe() end
   if Core.ReleaseDruidModel then Core.ReleaseDruidModel() end
   Core.allyFaction, Core.currentBG, Core.currentProfile, Core.mapKey = nil, nil, nil, nil
   Core.obj.mode, Core.obj.assaultStart, Core.obj.flagEnemy, Core.playerObjective = nil, nil, nil, nil

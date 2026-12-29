@@ -219,15 +219,15 @@ test("cast and capture records age out during a match and end with it", function
   sim.units.party1 = { name = "Buddy" }
   active.party1 = { name = "Frostbolt", spell = 116, start = sim.now, finish = sim.now + 2 }
   sim:advance(1)
-  assert(Core.recentCasts.Buddy, "teammate cast remembered")
+  assert(Core.recentCasts[Core.Canon("Buddy")], "teammate cast remembered")
   -- A teammate's capture whose end never arrives (they left the group).
   sim:combatLog("SPELL_CAST_START", "Stranger", "", 21651)
-  assert(Core.logCaps.Stranger, "capture estimate kept")
+  assert(Core.logCaps[Core.Canon("Stranger")], "capture estimate kept")
   sim:advance(20)
-  equal(Core.logCaps.Stranger, nil, "an estimate goes once it is over")
-  assert(Core.recentCasts.Buddy, "a recent cast stays for /hg cap why")
+  equal(Core.logCaps[Core.Canon("Stranger")], nil, "an estimate goes once it is over")
+  assert(Core.recentCasts[Core.Canon("Buddy")], "a recent cast stays for /hg cap why")
   sim:advance(Core.CAST_KEEP)
-  equal(Core.recentCasts.Buddy, nil, "an old cast goes")
+  equal(Core.recentCasts[Core.Canon("Buddy")], nil, "an old cast goes")
   active.party1 = { name = "Frostbolt", spell = 116, start = sim.now, finish = sim.now + 2 }
   sim:combatLog("SPELL_CAST_START", "Stranger", "", 21651)
   sim:advance(1)
@@ -259,18 +259,18 @@ test("teammates' shared captures count only in a match and show a plain base nam
   local Core = sim.ns.Core
   local function say(text) sim:event("CHAT_MSG_ADDON", "HighgroundC", text, "PARTY", "Buddy-Realm") end
   say("1:S,65,70,Stables")
-  equal(Core.logCaps.Buddy, nil, "not outside a battleground")
+  equal(Core.logCaps[Core.Canon("Buddy")], nil, "not outside a battleground")
   sim:command("bg test")
   assert(Core.testMode, "preview running")
   say("1:S,65,70,Stables")
-  equal(Core.logCaps.Buddy, nil, "nor in a preview")
+  equal(Core.logCaps[Core.Canon("Buddy")], nil, "nor in a preview")
   sim:command("bg test stop")
   sim:join()
   say("1:S,65,70,|cffff0000Stables|r|TInterface\\Icons\\Spell:900|t")
   sim:advance(0.5)
   local row = capRow(sim)
   assert(row and row.text:find("^Buddy  "), "the teammate's CAPPING row")
-  equal(row.text:find("|", 1, true), nil, "escape codes stripped from the base name")
+  equal(row.text, "Buddy  Stables", "only the visible name remains after color and texture escapes")
   sim:assertHealthy()
 end)
 

@@ -1750,7 +1750,7 @@ assert((ns.Locale or HighgroundLocale):Register("frFR", {
   ["battlegrounds.preview.stables.4f2cd9"] = "Écuries",
   ["battlegrounds.preview.farm.c3215b"] = "Ferme",
   ["battlegrounds.preview.blacksmith.191a40"] = "Forgeron",
-  ["battlegrounds.preview.vexa_gold_mine.895476"] = "Mine d'or de Vexa",
+  ["battlegrounds.preview.gold_mine"] = "Mine d’or",
   ["battlegrounds.quickcallmessages.all_clear_area.bff079"] = "Dégagé — {area}",
   ["battlegrounds.quickcallmessages.need_help_area_enemies.355721"] = "Besoin d'aide — {area}{enemies}",
   ["battlegrounds.quickcallmessages.count_value2_going_to_destination.b2c232"] = "{count}{value2} en route vers {destination}",

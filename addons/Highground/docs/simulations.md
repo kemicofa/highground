@@ -134,6 +134,8 @@ Use `new("forever", savedSettings)` for the Retail manifest with WoW Forever’s
 
 `tests/battleground_objectives_test.lua`, `battleground_roster_test.lua`, `battleground_timers_test.lua` and `battleground_waves_test.lua` run real battleground rules through the simulator: flag, single-flag and orb carriers, team detection without your own scoreboard row, score prediction (including dead heats and learned rates), graveyard names by side and for cross-faction teams, map pin tooltips, spirit guides, resurrection advice and cart/round status widgets.
 
+`tests/battleground_casts_test.lua` covers banner casts across realms, delayed or interrupted casts, channels, chat retries across matches, probe limits, damaged spell records and translated capture previews.
+
 `tests/battleground_forecast_test.lua` exercises scoreboard updates, localized thousands separators, hidden and mismatched widgets, incomplete learning intervals, damaged rates, simultaneous captures, defenses and the translated forecast shown on screen and in chat.
 
 `tests/match_archive_test.lua` covers match timelines in the load-on-demand `HighgroundMatchData`: logins that leave it unloaded, opening an archived match, automatic loading after 20 waiting timelines outside instances and combat, collisions between characters, name-to-GUID migration, delayed results, interrupted timelines, UTF-8 events, undo at the history limit, the 200-event fallback and the guide's samples. The `addonwindows` group checks history access with only Arena enabled and with both recording modules disabled. Its sessions pass the archive through `sim.addonSaved`, which the simulator installs as the folder's SavedVariables when it loads.

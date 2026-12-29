@@ -237,8 +237,7 @@ test("friendly healer role failures are ignored and capture bars stay clear", fu
   sim.plates.nameplate21 = plate
   sim:join()
   equal(#visibleHealers(sim), 1, "a friendly healer has a marker")
-  local C = sim.ns.Core
-  C.logCaps.OurHealer = { start = sim.now, finish = sim.now + 6 }
+  sim:event("CHAT_MSG_ADDON", "HighgroundC", "1:S,60,60,", "INSTANCE_CHAT", "OurHealer-Realm")
   sim:advance(0.5)
   local mark = visibleHealers(sim)[1]
   assert(mark.lift >= 24, "the healer cross clears the friendly capture bar")

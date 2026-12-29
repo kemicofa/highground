@@ -1758,7 +1758,7 @@ assert((ns.Locale or HighgroundLocale):Register("ruRU", {
   ["battlegrounds.preview.stables.4f2cd9"] = "Конюшни",
   ["battlegrounds.preview.farm.c3215b"] = "Ферма",
   ["battlegrounds.preview.blacksmith.191a40"] = "Кузница",
-  ["battlegrounds.preview.vexa_gold_mine.895476"] = "Золотой рудник Векса",
+  ["battlegrounds.preview.gold_mine"] = "Золотой рудник",
   ["battlegrounds.quickcallmessages.all_clear_area.bff079"] = "Чисто — {area}",
   ["battlegrounds.quickcallmessages.need_help_area_enemies.355721"] = "Нужна помощь — {area}{enemies}",
   ["battlegrounds.quickcallmessages.count_value2_going_to_destination.b2c232"] = "{count}{value2}, направление: {destination}",

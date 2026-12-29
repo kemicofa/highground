@@ -52,7 +52,7 @@ function Timers.ObjectiveRows(now)
       Timers.Tag(row, "CAPPING").team = Timers.MyTeam()
       row.color = Timers.TeamColor(row.team)
       row.text = (a.me and ns.Locale:Get("battlegrounds.objectives.you.905cb3") or a.name) .. (node and ("  " .. node) or "")
-      row.who, row.place = a.me and ns.Util.read(UnitName, "player") or a.name, node
+      row.who, row.place = a.name, node
       row.left, row.total, row.time = left, a.finish - a.start, string.format("%.1fs", left)
     end
   end

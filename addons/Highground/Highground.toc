@@ -99,6 +99,7 @@ core/Scoring.lua
 features/battlegrounds/core/Roster.lua
 features/battlegrounds/core/Auras.lua
 features/battlegrounds/core/Units.lua
+features/battlegrounds/core/CaptureData.lua
 features/battlegrounds/core/Capping.lua
 features/battlegrounds/core/CapProbe.lua
 libs/core/Comms.lua

@@ -1750,7 +1750,7 @@ assert((ns.Locale or HighgroundLocale):Register("deDE", {
   ["battlegrounds.preview.stables.4f2cd9"] = "Ställe",
   ["battlegrounds.preview.farm.c3215b"] = "Hof",
   ["battlegrounds.preview.blacksmith.191a40"] = "Schmiede",
-  ["battlegrounds.preview.vexa_gold_mine.895476"] = "Goldmine Vexa",
+  ["battlegrounds.preview.gold_mine"] = "Goldmine",
   ["battlegrounds.quickcallmessages.all_clear_area.bff079"] = "Alles klar — {area}",
   ["battlegrounds.quickcallmessages.need_help_area_enemies.355721"] = "Brauche Hilfe — {area}{enemies}",
   ["battlegrounds.quickcallmessages.count_value2_going_to_destination.b2c232"] = "{count}{value2} unterwegs zu {destination}",

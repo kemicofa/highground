@@ -399,6 +399,15 @@ class WagoTests(PublishTestCase):
         self.run_publish(github).assert_not_called()
         self.assertEqual(github.writes, [])
 
+    def test_patch_lookup_timeout_does_not_block_the_first_wago_upload(self):
+        github = FakeGitHub()
+        with patch.object(publish, "gh", github), patch.object(publish, "publish_release"), \
+                patch.object(wago, "known_patches", side_effect=TimeoutError), \
+                patch.object(wago.uploads, "request") as post, self.assertRaises(TimeoutError):
+            publish.publish(self.addon, "owner/repo", COMMIT, self.directory, "", "key")
+        post.assert_not_called()
+        self.assertEqual(github.tags, {})
+
     def test_upload_failure_leaves_no_tag(self):
         github = FakeGitHub()
         refused = urllib.error.HTTPError("https://addons.wago.io/api", 500, "Server Error", {}, None)

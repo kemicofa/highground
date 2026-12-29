@@ -324,7 +324,8 @@ function Timers.RowFrame(w, i)
     local meaning = MEANINGS[row.kind or row.tag] -- kind: the id behind a translated tag
     if meaning then Timers.TipLine(GameTooltip, meaning, "info") end
     if row.left then
-      Timers.TipLine(GameTooltip, (row.est and ns.Locale:Get("shared.windows.estimated.21ab00") or ns.Locale:Get("shared.windows.remaining.5c9d2e")) .. Timers.Clock(row.left), "text")
+      Timers.TipLine(GameTooltip, (row.est and ns.Locale:Get("shared.windows.estimated.21ab00") or ns.Locale:Get("shared.windows.remaining.5c9d2e")) .. Timers.Clock(row.left)
+        .. (row.waveSource and Timers.WaveSources[row.waveSource] or ""), "text")
     elseif not row.time and not row.frac then
       Timers.TipLine(GameTooltip, ns.Locale:Get("shared.windows.countdown_not_observed_yet.dc953b"), "textMuted")
     end

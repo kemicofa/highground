@@ -5,7 +5,7 @@ local Timers, U = ns.Timers, ns.Util
 -- inspect the current top-center widget set. One reading per update is
 -- shared by the forecast and its hypothetical outcomes.
 local PAIRS = { { 1893, 1894 }, { 3116, 3117 } }
-local BARS = { 1671, 2074, 5153, 1689 }
+local BAR_WIDGETS = { 1671, 2074, 5153, 1689 }
 local reading = { A = {}, H = {} }
 
 local function Visible(info)
@@ -146,7 +146,7 @@ local function Read()
       if r then lastPair, lastBar = pair, nil; return r end
     end
   end
-  for _, id in ipairs(BARS) do
+  for _, id in ipairs(BAR_WIDGETS) do
     if id ~= lastBar then
       r = Bar(W, id)
       if r then lastBar, lastPair = id, nil; return r end

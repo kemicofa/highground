@@ -67,7 +67,7 @@ colour_literals = [
 colour_allowed = {
     ("libs/bounty/Alerts.lua", "ICON_CROP"),
     ("libs/bounty/Currency.lua", "local GOLD_PRESETS ="),
-    ("features/battlegrounds/timers/Prediction.lua", "BAR_WIDGETS"),
+    ("features/battlegrounds/timers/ScoreWidgets.lua", "local BAR_WIDGETS ="),
 }
 theme_files = {"libs/config/Theme.lua"} | {p.relative_to(root).as_posix() for p in (root / "libs/config/themes").glob("*.lua")}
 literals = []

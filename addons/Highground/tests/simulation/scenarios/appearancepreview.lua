@@ -1,5 +1,4 @@
-local test, new, check = ...
-local function equal(a, b, why) return check(a, b, why or "values match") end
+local test, new, equal = ...
 local F = dofile("tests/modules/fixture.lua")
 local function click(button)
   assert(button and button:IsVisible() and button:IsEnabled(), "control is usable")

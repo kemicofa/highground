@@ -1,5 +1,4 @@
-local test, new, check = ...
-local function equal(a, b, why) return check(a, b, why or "values match") end
+local test, new, equal = ...
 local function click(b) b.scripts.OnClick(b) end
 
 for _, client in ipairs({ "cata", "retail" }) do

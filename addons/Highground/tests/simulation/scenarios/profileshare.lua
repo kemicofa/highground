@@ -1,5 +1,4 @@
-local test, new, check = ...
-local function equal(a, b, why) return check(a, b, why or "values match") end
+local test, new, equal = ...
 local function peer(client, name)
   return new(client, {}, function(sim, env)
     sim.units.player.name = name

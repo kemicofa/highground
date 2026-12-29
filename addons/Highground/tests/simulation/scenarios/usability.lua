@@ -1,5 +1,4 @@
-local test, new, check = ...
-local function equal(actual, expected, why) check(actual, expected, why or "values match") end
+local test, new, equal = ...
 local function click(button) button.scripts.OnClick(button) end
 
 test("default battleground panels leave each other visible at smaller resolutions", function()

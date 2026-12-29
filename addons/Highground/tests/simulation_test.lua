@@ -13,7 +13,7 @@ local t = dofile("../../tools/harness.lua")("simulation")
 local new = dofile("../../tools/wowsim/battleground/runtime.lua")
 for _, suite in ipairs(groups) do
   if not arg[1] or arg[1] == suite then
-    assert(loadfile("tests/simulation/scenarios/" .. suite .. ".lua"))(t.test, new, t.equal)
+    assert(loadfile("tests/simulation/scenarios/" .. suite .. ".lua"))(t.test, new, t.equal, t.close)
   end
 end
 assert(t.tests > 0, "Unknown simulation suite: " .. tostring(arg[1]))

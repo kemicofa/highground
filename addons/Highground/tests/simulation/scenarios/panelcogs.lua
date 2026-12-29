@@ -1,5 +1,4 @@
-local test, new, check = ...
-local function equal(a, b, why) return check(a, b, why or "values match") end
+local test, new, equal = ...
 local function click(button, mouse) button.scripts.OnClick(button, mouse or "LeftButton") end
 local function pick(sim, anchor, text, mouse)
   click(anchor, mouse)

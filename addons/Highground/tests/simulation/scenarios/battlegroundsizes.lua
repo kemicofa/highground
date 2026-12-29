@@ -1,5 +1,4 @@
-local test, new, check = ...
-local function equal(a, b, why) check(a, b, why or "value") end
+local test, new, equal = ...
 
 local function setup(client, saved, configure)
   local sim = new(client or "cata", saved, configure)

@@ -1,8 +1,4 @@
-local test, new, check = ...
-local function equal(a, b, why)
-  if type(a) == "number" and type(b) == "number" then return check(math.abs(a - b) < 0.000001, true, why or "numbers match") end
-  return check(a, b, why or "values match")
-end
+local test, new, _, equal = ...
 local F = dofile("tests/modules/fixture.lua")
 local function click(button)
   assert(button and button:IsVisible() and button.enabled ~= false, "control is available")

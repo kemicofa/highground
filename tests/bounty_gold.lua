@@ -2,8 +2,6 @@ local flow = dofile("../../tests/bounty_flow.lua")
 -- Real saved variables, funding paths, creation UI and bag hover hooks.
 return function(addon)
   local t = dofile("../../tools/harness.lua")(addon .. " account gold")
-  local equal = t.equal
-  t.equal = function(a, b, why) return equal(a, b, why or "value") end
   local F = dofile("tests/bounties/public/fixture.lua")
   local runtime = dofile("../../tools/wowsim/battleground/runtime.lua")
   local function new(name, build, opts)

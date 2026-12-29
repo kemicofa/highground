@@ -397,4 +397,4 @@ Autocomplete covers spells, items and slots, buffs to remove, commands, conditio
 
 ## Teammate pressure shields (Cata)
 
-Shield badges mark up to three teammates (`/hg pressure count N`, 1–3) with the most observed enemies targeting them. The number counts distinct enemies targeting that teammate, not damage. The shield turns from amber to red at three. Badges are private to you. Turn on friendly nameplates (usually Shift+V) to see them; your own badge sits left of the player frame when your nameplate is hidden.
+Enable **Teammate pressure shields** under **Battlegrounds → Settings → Targets**. A private badge marks the teammates drawing the most attention in a battleground. It counts distinct enemies you see targeting that teammate. It turns red at three. Enable friendly nameplates (usually Shift+V) to see the shields. Your own badge can also appear beside the player frame. Set the limit to one, two or three shields under **Battlegrounds → Commands → Choose pressure shield count** or use `/hg pressure count N`. Try **Battlegrounds → Previews → Pressure shields** outside a match. Changing the switch ends the sample.

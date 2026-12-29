@@ -237,10 +237,15 @@ end
 ---------------------------------------------------------------------------
 -- Driver and command
 ---------------------------------------------------------------------------
+local function Live()
+  return not preview and ns.IsActive and ns.IsActive() and not ns.Core.matchEnded and ns.Core.On("pressure")
+end
+
+local function Running() return preview or Live() end
+
 local function Update()
   local db = DB()
-  if not Supported() or not db or not (preview or ns.Core.On("pressure")) then preview = false; Clear(); return end
-  if not preview and not (ns.IsActive and ns.IsActive()) then Clear(); return end
+  if not Supported() or not db or not Running() then preview = false; Clear(); return end
   local allies = Allies()
   if preview then
     Clear()
@@ -270,7 +275,7 @@ function ns.PressureCommand(arg, say)
   if not db then return end
   local sub, value = arg:match("^(%S*)%s*(.-)$")
   if arg == "on" or arg == "off" then
-    db.pressure, preview = sub == "on", false
+    ns.Core.SetFeature("pressure", sub == "on")
   elseif sub == "count" then
     local n = tonumber(value)
     if not n or n < 1 or n > config.limit or n ~= math.floor(n) then
@@ -279,10 +284,11 @@ function ns.PressureCommand(arg, say)
     db.pressureCount = n
   elseif arg == "test" then
     preview = not preview
+    ns.PvPEvents.Refresh()
   elseif arg ~= "" and arg ~= "status" then
     say("/hg pressure [on||off||count 1-" .. config.limit .. "||test]"); return
   end
-  ns.UpdatePressure()
+  if sub ~= "on" and sub ~= "off" then ns.UpdatePressure() end
   if preview then
     say(ns.Locale:Get("highground.focus.enemy_focus_preview_shield_with_4_targeting.1b0baf"))
   else
@@ -297,7 +303,19 @@ if not Supported() then return end
 -- Plates appearing in a fight and enemies retargeting arrive in bursts:
 -- one update per window, plus the regular interval.
 local pressure = ns.Throttle.New(config.eventSeconds, ns.UpdatePressure, "pressure")
-local ticker = ns.Util.Every(config.updateSeconds, function() pressure:Run() end, "pressure", "battlegrounds")
+local function Idle()
+  pressure:Cancel()
+  Clear()
+end
+
+function ns.PressureChanged()
+  preview = false
+  pressure:Cancel()
+  ns.UpdatePressure()
+end
+
+local ticker = ns.PvPEvents.Every(config.updateSeconds, function() pressure:Run() end,
+  "pressure", Running, "battlegrounds", Idle)
 local function Request() pressure:Request() end
 -- A teammate changing target does not change which allies enemies target.
 local teammates = {}
@@ -305,14 +323,20 @@ for _, unit in ipairs(RAID) do teammates[unit] = true end
 for _, unit in ipairs(PARTY) do teammates[unit] = true end
 ns.Util.Events({
   PLAYER_ENTERING_WORLD = function()
-    preview, ticker.elapsed = false, 0
-    pressure:Cancel()
-    Clear()
+    preview, ticker.handle.elapsed = false, 0
+    Idle()
+    ns.PvPEvents.Refresh()
   end,
+}, "pressure", "battlegrounds")
+
+ns.PvPEvents.Listen({
   NAME_PLATE_UNIT_REMOVED = function(_, unit)
     for _, marker in pairs(markers) do if marker.plateUnit == unit then HideMarker(marker) end end
   end,
+}, "pressure", Running, "battlegrounds")
+
+ns.PvPEvents.Listen({
   GROUP_ROSTER_UPDATE = Request,
   UNIT_TARGET = function(_, unit) if not teammates[unit] then Request() end end,
   NAME_PLATE_UNIT_ADDED = Request,
-}, "pressure", "battlegrounds")
+}, "pressure", Live, "battlegrounds")

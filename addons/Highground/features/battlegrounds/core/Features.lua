@@ -19,6 +19,7 @@ EFFECTS.teamIconAuto = function() if Core.TeamIconsChanged then Core.TeamIconsCh
 EFFECTS.teamIconStrangers = EFFECTS.teamIconAuto
 EFFECTS.teamIconPvE = EFFECTS.teamIconAuto
 EFFECTS.healerMarks = EFFECTS.teamIconAuto
+EFFECTS.pressure = function() if ns.PressureChanged then ns.PressureChanged() end end
 EFFECTS.quickCallsDestinations = EFFECTS.quickCalls
 EFFECTS.quickCallsRoutes = EFFECTS.quickCalls
 

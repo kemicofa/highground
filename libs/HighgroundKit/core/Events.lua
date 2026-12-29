@@ -296,8 +296,9 @@ end
 
 -- One reusable alarm per owner. Only a successful schedule arms its
 -- callback. Stop releases the work even on clients with only After.
-function Util.Delay(name, cancellable)
+function Util.Delay(name, cancellable, reuse)
   local handle, task, timer, cancel, frame = {}
+  local spare, arming, early
   local function Clear()
     handle.pending, task, timer, cancel = nil, nil, nil, nil
     if frame then frame:SetScript("OnUpdate", nil); frame:Hide() end
@@ -313,22 +314,32 @@ function Util.Delay(name, cancellable)
     Clear()
     Util.RunGuarded(name, fn)
   end
+  -- A throttle can reuse a one-shot callback after delivery. Never
+  -- reuse cancelled or rejected callbacks, which could still arrive.
+  local function Callback()
+    local function Ready()
+      if arming == Ready then
+        early = true
+      elseif handle.pending == Ready then
+        if reuse then spare = Ready end
+        Fire()
+      end
+    end
+    return Ready
+  end
   local function Try(api, seconds, native)
     if type(api) ~= "function" then return end
-    -- An inline callback cannot represent a future deadline. It must not
-    -- leave this handle waiting for a notification that already happened.
-    local early = false
-    local function Ready()
-      if handle.pending == Ready then Fire() else early = true end
-    end
-    local ok, result = pcall(api, seconds, Ready)
+    local ready = spare or Callback()
+    spare, arming, early = nil, ready, false
+    local ok, result = pcall(api, seconds, ready)
+    arming = nil
     if not ok or early or Util.secret(result) or result == false then return end
     if native then
       local method = result and Util.read(CancelMethod, result)
       if type(method) ~= "function" then return end
       timer, cancel = result, method
     end
-    handle.pending = Ready
+    handle.pending = ready
     return true
   end
   function handle.Start(seconds, fn)

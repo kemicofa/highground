@@ -13,7 +13,7 @@ function Throttle.New(gap, fn, stage)
   assert(type(gap) == "number" and gap > 0 and type(fn) == "function", "Throttle.New(gap, fn[, stage])")
   local self = setmetatable({ gap = gap, fn = fn, stage = stage or "throttle", last = -math.huge,
     runs = 0 }, Throttle)
-  self.delay = ns.Util.Delay(self.stage)
+  self.delay = ns.Util.Delay(self.stage, false, true)
   self.invoke = function()
     self.last, self.runs = GetTime(), self.runs + 1
     return self.fn()
@@ -35,8 +35,11 @@ end
 -- (older clients, isolated tests) every request runs at once.
 function Throttle:Request()
   local wait = self.last + self.gap - GetTime()
+  -- A native event and the trailing alarm can be delivered in either
+  -- order on the same frame. Give that alarm its turn at the deadline.
+  if self.delay.pending and wait >= -0.000001 then return end
   if wait <= 0 or not (C_Timer and (C_Timer.After or C_Timer.NewTimer)) then return self:Run() end
-  if not self.delay.pending and self.delay.Start(wait, self.trailing) == false then return self:Run() end
+  if self.delay.Start(wait, self.trailing) == false then return self:Run() end
 end
 
 -- Forget a waiting call, e.g. when the feature turns off or the zone changes.

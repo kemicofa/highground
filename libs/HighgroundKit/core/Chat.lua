@@ -53,12 +53,10 @@ function Chat.Macro(channel, text)
 end
 
 -- Blizzard's InsecureActionButtonTemplate runs its macro out of combat
--- only, but its frame stays free to move and hide in combat. Clients
--- without it have no chat lockdown; their callers draft the text instead.
-local function HasTemplate(name)
-  return C_XMLUtil ~= nil and Util.call(C_XMLUtil.GetTemplateInfo, name) ~= nil
-end
-Chat.SHARE_TEMPLATE = HasTemplate("InsecureActionButtonTemplate") and "InsecureActionButtonTemplate" or nil
+-- only, but its frame stays free to move and hide in combat. Forever
+-- supports this template even on builds without XML template metadata.
+local ACTION = "InsecureActionButtonTemplate"
+local canReport = ns.GAME == "forever" or C_XMLUtil and Util.call(C_XMLUtil.GetTemplateInfo, ACTION)
 
 -- Writes button's macro attribute from macro(self) ("/s text" or nil) just
 -- before a click runs it: out of combat PreClick may, also on protected
@@ -79,13 +77,34 @@ function Chat.WireShare(button, macro, after, attr)
   end)
 end
 
--- A button on parent sending macro(self) on shift-left click (WireShare).
+-- Countdown reports are valid only for this release. Unlike a protected
+-- kill call they cannot keep a previous message through combat or reuse.
 function Chat.ShareButton(parent, macro, after)
-  local button = CreateFrame("Button", nil, parent, Chat.SHARE_TEMPLATE)
-  button:RegisterForClicks("AnyDown", "AnyUp")
-  button:SetAttribute("useOnKeyDown", false) -- act on release, like the enemy rows' hero card
-  button:SetAttribute("shift-type1", "macro")
-  Chat.WireShare(button, macro, after)
+  local button = canReport and Util.call(CreateFrame, "Button", nil, parent, ACTION)
+  local action = not not button
+  button = button or CreateFrame("Button", nil, parent)
+  button:RegisterForClicks("AnyUp")
+  if action then
+    button:SetAttribute("useOnKeyDown", false)
+    button:SetAttribute("type", "macro")
+  end
+  local wanted, group
+  button:SetScript("PreClick", function(self, mouse, down)
+    wanted, group = false, false
+    if action then self:SetAttribute("macrotext", nil) end
+    if down or mouse ~= "LeftButton" then return end
+    group = ns.GAME == "forever" and Util.read(IsControlKeyDown)
+    if not group and not IsShiftKeyDown() then return end
+    wanted = true
+    if action and not InCombatLockdown() then self:SetAttribute("macrotext", macro(self, group) or nil) end
+  end)
+  button:SetScript("PostClick", function(self)
+    if action then self:SetAttribute("macrotext", nil) end
+    if wanted then
+      wanted = false
+      after(self, group, action)
+    end
+  end)
   return button
 end
 

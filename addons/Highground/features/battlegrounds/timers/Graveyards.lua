@@ -33,6 +33,7 @@ function Timers.SyncConfiguredGYs(mapID)
 end
 
 function Timers.Reset(mapID)
+  Timers.reportChannel = nil
   wipe(Timers.nodes)
   wipe(Timers.chatAssault)
   wipe(Timers.chatTaken)

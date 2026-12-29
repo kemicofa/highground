@@ -329,7 +329,7 @@ function Timers.RowFrame(w, i)
     elseif not row.time and not row.frac then
       Timers.TipLine(GameTooltip, ns.Locale:Get("shared.windows.countdown_not_observed_yet.dc953b"), "textMuted")
     end
-    if w.chatText and w.chatText(row) then Timers.TipLine(GameTooltip, Core.ShareHint(), "textMuted") end
+    if w.chatText and w.chatText(row) then Timers.TipLine(GameTooltip, Core.TimerShareHint(), "textMuted") end
     GameTooltip:Show()
   end
   r:SetScript("OnEnter", r.ShowTip)

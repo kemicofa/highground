@@ -100,28 +100,35 @@ function Timers.ObjectiveRows(now)
 end
 
 ---------------------------------------------------------------------------
--- Shift-click sharing: a countdown or the forecast as one chat line, with
+-- Share a countdown or the forecast as one chat line, with
 -- team names where the window says YOU or OURS, sent on the call channel
--- as a game macro (core/Calling.lua). That works out of combat only: in
+-- or with Ctrl on Forever to the group (core/Calling.lua). In
 -- combat the game keeps the button from changing its message. The preview
 -- and the guide only print the sample.
 ---------------------------------------------------------------------------
 -- A timer row or the forecast block on parent. text(data) is its line, or
 -- nil; data is the frame's current row (frame.data).
 function Timers.ShareFrame(parent, text)
-  local function Line(f) return f.data and text(f.data) end
-  return ns.Chat.ShareButton(parent, function(f)
-    return not Timers.previewing and ns.Core.ShareMacro and ns.Core.ShareMacro(Line(f))
-  end, function(f)
+  local function Line(f)
+    if f.data and (Timers.previewing or ns.IsActive()) then return text(f.data) end
+  end
+  return ns.Chat.ShareButton(parent, function(f, group)
+    if Timers.previewing then return end
+    local macro = ns.Core.ShareMacro(Line(f), group)
+    -- Only the requested channel is observable. A macro is not a receipt.
+    if macro and ns.GAME == "forever" then Timers.reportChannel = macro:match("^%S+") end
+    return macro
+  end, function(f, group, action)
+    if action and not InCombatLockdown() and not Timers.previewing then return end
     local line = Line(f)
     if not line then return end
     if Timers.previewing then
       Timers.sampleShared = line
       ns.Util.Say(ns.Locale:Format("battlegrounds.share.sample", { text = line }))
-    elseif not ns.Chat.SHARE_TEMPLATE then
-      if ns.Core.ShareInChat then ns.Core.ShareInChat(line) end
-    elseif InCombatLockdown() then
+    elseif InCombatLockdown() and (action or ns.GAME == "forever") then
       ns.Util.Say(ns.Locale:Get("battlegrounds.share.combat"))
+    elseif not action and ns.Core.ShareInChat then
+      ns.Core.ShareInChat(line, group)
     end
   end)
 end

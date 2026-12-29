@@ -1745,6 +1745,8 @@ assert((ns.Locale or HighgroundLocale):Register("zhCN", {
   ["battlegrounds.share.full"] = "聊天消息空间不足。请先发送或清空。",
   ["battlegrounds.share.combat"] = "计时器只能在脱离战斗时分享。战斗中游戏会阻止。",
   ["battlegrounds.share.channel_hint"] = "按住Shift点击可分享到{channel}。输入 /hg call i 选择副本频道，或输入 /hg call y 选择大喊。",
+  ["battlegrounds.share.timer_hint"] = "非战斗时，按住 Shift 点击分享到 {channel}，或按住 Ctrl 点击分享到 {group}。",
+  ["battlegrounds.share.last_report"] = "上次计时报告的目标频道为 {channel}。游戏不会确认消息是否送达。",
   ["battlegrounds.quickcalls.sent_channel"] = "已发送至{channel}",
   ["battlegrounds.share.guide"] = "按住Shift点击预测或计时器，即可发送到你的呼叫频道。脱离战斗时可发送；战斗中游戏会阻止。这里的示例只会显示在你的聊天窗口中。",
   ["battlegrounds.calling.binding"] = "在聊天中呼叫击杀目标",

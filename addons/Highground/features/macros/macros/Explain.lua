@@ -81,11 +81,25 @@ local function Action(cmd, action)
   return action, force
 end
 
+local function Sequence(c, when)
+  local resets = {}
+  for r in ((c.reset or "") .. "/"):gmatch("([^/]*)/") do
+    if tonumber(r) then resets[#resets + 1] = Locale:Format("macros.explain.r_seconds_without_pressing_it.e81513", { r = r })
+    elseif RESETS[r:lower()] then resets[#resets + 1] = RESETS[r:lower()].phrase end
+  end
+  return Locale:Format("macros.explain.casts_value2_on_successive_presses_value4_when.ecef86", {
+    value2 = table.concat(c.steps, Locale:Get("macros.explain.then.b4df91")),
+    value4 = #resets > 0 and Locale:Format("macros.explain.starting_over_after_value2.24f1df", {
+      value2 = table.concat(resets, Locale:Get("macros.explain.or.439ac6")),
+    }) or Locale:Get("macros.explain.then_starts_over.559c21"),
+    when = when,
+  })
+end
+
 -- "/cast [@focus,harm,nodead][] Kick" -> one sentence.
 local function CastSentence(entry)
   local out = {}
   for ci, c in ipairs(entry.clauses) do
-    local action, force = Action(entry.cmd, c.action)
     local anyUnit = false
     for _, g in ipairs(c.groups) do if g.unit then anyUnit = true end end
     local pieces = {}
@@ -97,11 +111,18 @@ local function CastSentence(entry)
       if piece == "" then piece = gi > 1 and Locale:Get("macros.explain.in_any_case.f54e39") or "" end
       pieces[#pieces + 1] = piece
     end
-    local head = (ci == 1 and "" or Locale:Get("macros.explain.otherwise.02b7cb")) .. (VERBS[entry.cmd] or Locale:Get("macros.explain.casts.e7500c")) .. " " .. action
-    local text = head .. (pieces[1] and pieces[1] ~= "" and (" " .. pieces[1]) or "")
-    for i = 2, #pieces do text = Locale:Format("macros.explain.text_otherwise_value3.9f2be3", { text = text, value3 = pieces[i] }) end
-    if force then text = Locale:Format("macros.explain.text_the_keeps_it_on_pressing_again.021347", { text = text }) end
-    out[#out + 1] = text .. "."
+    local suffix = pieces[1] and pieces[1] ~= "" and (" " .. pieces[1]) or ""
+    for i = 2, #pieces do suffix = Locale:Format("macros.explain.text_otherwise_value3.9f2be3", { text = suffix, value3 = pieces[i] }) end
+    local text
+    if entry.cmd == "castsequence" then
+      text = Sequence(c, suffix)
+    else
+      local action, force = Action(entry.cmd, c.action)
+      text = VERBS[entry.cmd] .. " " .. action .. suffix
+      if force then text = Locale:Format("macros.explain.text_the_keeps_it_on_pressing_again.021347", { text = text }) end
+      text = text .. "."
+    end
+    out[#out + 1] = (ci == 1 and "" or Locale:Get("macros.explain.otherwise.02b7cb")) .. text
   end
   return table.concat(out, " ")
 end
@@ -260,15 +281,6 @@ local function Simple(entry, castSeen)
   }
   t.targetmarker = t.tm
   if t[cmd] then return t[cmd] .. when .. "." end
-  if cmd == "castsequence" then
-    local steps = c and c.steps or {}
-    local resets = {}
-    for r in ((c and c.reset or "") .. "/"):gmatch("([^/]*)/") do
-      if tonumber(r) then resets[#resets + 1] = Locale:Format("macros.explain.r_seconds_without_pressing_it.e81513", { r = r })
-      elseif RESETS[r:lower()] then resets[#resets + 1] = RESETS[r:lower()].phrase end
-    end
-    return Locale:Format("macros.explain.casts_value2_on_successive_presses_value4_when.ecef86", { value2 = table.concat(steps, Locale:Get("macros.explain.then.b4df91")), value4 = (#resets > 0 and (Locale:Format("macros.explain.starting_over_after_value2.24f1df", { value2 = table.concat(resets, Locale:Get("macros.explain.or.439ac6")) })) or Locale:Get("macros.explain.then_starts_over.559c21")), when = when })
-  end
   if entry.kind == "emote" then
     return Locale:Format("macros.explain.does_the_cmd_emote_value4.580aef", { cmd = cmd, value4 = (entry.args ~= "" and (" (" .. entry.args .. ")") or "") })
   end
@@ -300,7 +312,7 @@ function Macros.Explain(result)
       out[#out + 1] = Locale:Format("macros.explain.shows_the_icon_and_tooltip_of_value2.97f2cd", { value2 = (e.arg ~= "" and e.arg or Locale:Get("macros.explain.the_spell_it_will_cast.50ec70")) })
     elseif e.chat then
       out[#out + 1] = Locale:Format("macros.explain.says_e_raw_in_chat.72a684", { e_raw = e.raw })
-    elseif e.cmd and VERBS[e.cmd] and e.clauses then
+    elseif e.clauses and (VERBS[e.cmd] or e.cmd == "castsequence") then
       local text = CastSentence(e)
       for _, c in ipairs(e.clauses) do
         local spell = cancelled[c.action:gsub("^!", ""):lower()]

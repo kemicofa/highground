@@ -1990,6 +1990,7 @@ assert((ns.Locale or HighgroundLocale):Register("itIT", {
   ["macros.analyze.stopcasting_after_a_spell_does_not_guarantee.22b324"] = "/stopcasting dopo un incantesimo non garantisce che vengano lanciati solo incantesimi istantanei. I lanci normali possono continuare; i lanci o le canalizzazioni in corso possono essere interrotti. Prova con e senza il proc.",
   ["macros.analyze.you_don_t_have_item_in_your.e5c676"] = "non hai {item} nelle borse né equipaggiato",
   ["macros.analyze.spell_is_not_in_your_spellbook_other.9f2172"] = "{spell} non è nel tuo libro degli incantesimi (altra specializzazione, abilità del famiglio, errore di battitura o altra lingua)",
+  ["macros.analyze.missing_step"] = "{spell} non è presente nel grimorio, nelle borse o tra gli oggetti equipaggiati.",
   ["macros.analyze.this_game_has_no_spell_ranks_leave.d5de73"] = "questo gioco non ha gradi degli incantesimi: ometti il grado",
   ["macros.analyze.spell_stays_on_rank_pinned_you_know.8d7e09"] = "{spell} resta al grado {pinned} (conosci il grado {top}): ometti il grado per lanciare sempre il più alto",
   ["macros.analyze.you_don_t_know_rank_pinned_of.234974"] = "non conosci ancora il grado {pinned} di {spell}",

@@ -46,21 +46,6 @@ function Ranks.Pin(spell, rank)
   return Locale:Format("macros.ranks.spell_value2_rank.c0a015", { spell = string.format("%s", spell), value2 = string.format("%s", RANK or "Rank"), rank = string.format("%d", rank) })
 end
 
--- body with each "Name(Rank N)" replaced where to(name, n) returns a new
--- rank. Returns the new body and how many changed.
-function Ranks.Rewrite(body, to)
-  local count = 0
-  local out = body:gsub("([^%]\n;,]+)%(([^%d%(%)]+)(%d+)%)", function(before, word, n)
-    local name = before:gsub("^%s*[/#]%S+%s*", ""):gsub("^reset=%S+%s*", ""):gsub("^!", "")
-    name = name:match("^%s*(.-)%s*$")
-    local new = name ~= "" and to(name, tonumber(n))
-    if not new or new == tonumber(n) then return nil end
-    count = count + 1
-    return before .. "(" .. word .. new .. ")"
-  end)
-  return out, count
-end
-
 -- Spell IDs on your action buttons: { [slot] = id }.
 function Ranks.Buttons()
   local out = {}

@@ -1990,6 +1990,7 @@ assert((ns.Locale or HighgroundLocale):Register("frFR", {
   ["macros.analyze.stopcasting_after_a_spell_does_not_guarantee.22b324"] = "/stopcasting après un sort ne garantit pas une incantation uniquement instantanée. Les incantations normales peuvent continuer ; les incantations ou canalisations en cours peuvent être interrompues. Testez avec et sans le proc.",
   ["macros.analyze.you_don_t_have_item_in_your.e5c676"] = "vous n'avez pas {item} dans vos sacs ni équipé",
   ["macros.analyze.spell_is_not_in_your_spellbook_other.9f2172"] = "{spell} n'est pas dans votre grimoire (autre spécialisation, technique de familier, faute de frappe ou autre langue)",
+  ["macros.analyze.missing_step"] = "{spell} est introuvable dans votre grimoire, vos sacs ou votre équipement.",
   ["macros.analyze.this_game_has_no_spell_ranks_leave.d5de73"] = "ce jeu n'a pas de rangs de sorts : omettez le rang",
   ["macros.analyze.spell_stays_on_rank_pinned_you_know.8d7e09"] = "{spell} reste au rang {pinned} (vous connaissez le rang {top}) : omettez le rang pour toujours lancer le plus élevé",
   ["macros.analyze.you_don_t_know_rank_pinned_of.234974"] = "vous ne connaissez pas encore le rang {pinned} de {spell}",

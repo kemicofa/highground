@@ -1990,6 +1990,7 @@ assert((ns.Locale or HighgroundLocale):Register("koKR", {
   ["macros.analyze.stopcasting_after_a_spell_does_not_guarantee.22b324"] = "주문 후 /stopcasting 은 즉각적인 주문만을 보장하지 않습니다. 일반적인 캐스트는 계속될 수 있으며, 기존의 캐스트나 채널은 중단될 수 있습니다. 프로세스와 프로세스 없이 테스트합니다.",
   ["macros.analyze.you_don_t_have_item_in_your.e5c676"] = "가방이나 장비에 {item}이 없다면",
   ["macros.analyze.spell_is_not_in_your_spellbook_other.9f2172"] = "{spell} 귀하의 주문서에 없습니다 (다른 사양, 애완 동물 능력, 타이핑 오류 또는 다른 언어)",
+  ["macros.analyze.missing_step"] = "주문서, 가방 또는 착용한 장비에서 {spell} 항목을 찾을 수 없습니다.",
   ["macros.analyze.this_game_has_no_spell_ranks_leave.d5de73"] = "이 게임은 주문 순위가 없습니다 : 순위를 남겨두십시오",
   ["macros.analyze.spell_stays_on_rank_pinned_you_know.8d7e09"] = "{spell}은 레벨 {pinned}에 남아 있습니다(레벨 {top}를 알고 있음): 레벨을 남겨두면 항상 가장 높은 레벨을 시전할 수 있습니다.",
   ["macros.analyze.you_don_t_know_rank_pinned_of.234974"] = "당신은 아직 순위 {pinned}의 {spell}을 알 수 없습니다",

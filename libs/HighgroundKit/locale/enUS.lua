@@ -1990,6 +1990,7 @@ assert(ns.Locale:Register("enUS", {
   ["macros.analyze.stopcasting_after_a_spell_does_not_guarantee.22b324"] = "/stopcasting after a spell does not guarantee instant-only casting. Normal casts may continue; existing casts or channels can be interrupted. Test with and without the proc.",
   ["macros.analyze.you_don_t_have_item_in_your.e5c676"] = "you don't have {item} in your bags or equipped",
   ["macros.analyze.spell_is_not_in_your_spellbook_other.9f2172"] = "{spell} is not in your spellbook (other spec, pet ability, typo or another language)",
+  ["macros.analyze.missing_step"] = "Couldn’t find {spell} in your spellbook, bags or equipped items.",
   ["macros.analyze.this_game_has_no_spell_ranks_leave.d5de73"] = "this game has no spell ranks: leave out the rank",
   ["macros.analyze.spell_stays_on_rank_pinned_you_know.8d7e09"] = "{spell} stays on rank {pinned} (you know rank {top}): leave out the rank to always cast your highest",
   ["macros.analyze.you_don_t_know_rank_pinned_of.234974"] = "you don't know rank {pinned} of {spell} yet",

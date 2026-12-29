@@ -1998,6 +1998,7 @@ assert((ns.Locale or HighgroundLocale):Register("ruRU", {
   ["macros.analyze.stopcasting_after_a_spell_does_not_guarantee.22b324"] = "/stopcasting после заклинания не гарантирует, что будут применяться только мгновенные заклинания. Обычное произнесение может продолжиться; текущее или поддерживаемое заклинание может прерваться. Проверьте с эффектом и без него.",
   ["macros.analyze.you_don_t_have_item_in_your.e5c676"] = "предмета {item} нет ни в ваших сумках, ни в экипировке",
   ["macros.analyze.spell_is_not_in_your_spellbook_other.9f2172"] = "{spell} нет в вашей книге заклинаний (другая специализация, способность питомца, опечатка или другой язык)",
+  ["macros.analyze.missing_step"] = "В книге заклинаний, сумках и надетых предметах нет «{spell}».",
   ["macros.analyze.this_game_has_no_spell_ranks_leave.d5de73"] = "в этой игре нет рангов заклинаний: не указывайте ранг",
   ["macros.analyze.spell_stays_on_rank_pinned_you_know.8d7e09"] = "{spell} остается на ранге {pinned} (вы знаете ранг {top}): не указывайте ранг, чтобы всегда применять высший",
   ["macros.analyze.you_don_t_know_rank_pinned_of.234974"] = "вы еще не знаете ранг {pinned} заклинания {spell}",

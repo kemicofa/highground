@@ -1990,6 +1990,7 @@ assert((ns.Locale or HighgroundLocale):Register("zhTW", {
   ["macros.analyze.stopcasting_after_a_spell_does_not_guarantee.22b324"] = "法術後的/stopcasting不保證即時施法。正常播放可以繼續；現有播放或通道可以中斷。使用和不使用 proc 進行測試。",
   ["macros.analyze.you_don_t_have_item_in_your.e5c676"] = "你沒有{item}在你的包或裝備",
   ["macros.analyze.spell_is_not_in_your_spellbook_other.9f2172"] = "{spell} 不在你的法術書（其他規格，寵物能力，拼寫錯誤或其他語言）",
+  ["macros.analyze.missing_step"] = "在法術書、背包和已裝備的物品中找不到{spell}。",
   ["macros.analyze.this_game_has_no_spell_ranks_leave.d5de73"] = "這個遊戲沒有魔法等級：刪除等級",
   ["macros.analyze.spell_stays_on_rank_pinned_you_know.8d7e09"] = "{spell} 留在等級 {pinned} （你知道等級 {top}）：省略等級以始終施放你最高的",
   ["macros.analyze.you_don_t_know_rank_pinned_of.234974"] = "你還不知道排名 {pinned} 的 {spell} 還",

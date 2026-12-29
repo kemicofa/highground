@@ -1990,6 +1990,7 @@ assert((ns.Locale or HighgroundLocale):Register("ptBR", {
   ["macros.analyze.stopcasting_after_a_spell_does_not_guarantee.22b324"] = "/stopcasting depois de um feitiço não garante lançamento só instantâneo. Lançamentos normais podem continuar; lançamentos ou canalizações em andamento podem ser interrompidos. Teste com e sem o proc.",
   ["macros.analyze.you_don_t_have_item_in_your.e5c676"] = "você não tem {item} nas bolsas nem equipado",
   ["macros.analyze.spell_is_not_in_your_spellbook_other.9f2172"] = "{spell} não está no seu grimório (outra especialização, habilidade de mascote, erro de digitação ou outro idioma)",
+  ["macros.analyze.missing_step"] = "Não foi possível encontrar {spell} no grimório, nas bolsas ou entre os itens equipados.",
   ["macros.analyze.this_game_has_no_spell_ranks_leave.d5de73"] = "este jogo não tem graus de feitiço: omita o grau",
   ["macros.analyze.spell_stays_on_rank_pinned_you_know.8d7e09"] = "{spell} fica no grau {pinned} (você conhece o grau {top}): omita o grau para sempre lançar o mais alto",
   ["macros.analyze.you_don_t_know_rank_pinned_of.234974"] = "você ainda não conhece o grau {pinned} de {spell}",

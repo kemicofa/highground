@@ -1990,6 +1990,7 @@ assert((ns.Locale or HighgroundLocale):Register("esES", {
   ["macros.analyze.stopcasting_after_a_spell_does_not_guarantee.22b324"] = "/stopcasting después de un hechizo no garantiza lanzar solo instantáneos. Los lanzamientos normales pueden continuar; los lanzamientos o canalizaciones en curso pueden interrumpirse. Prueba con y sin el proc.",
   ["macros.analyze.you_don_t_have_item_in_your.e5c676"] = "no tienes {item} en tus bolsas ni equipado",
   ["macros.analyze.spell_is_not_in_your_spellbook_other.9f2172"] = "{spell} no está en tu libro de hechizos (otra especialización, habilidad de mascota, error tipográfico u otro idioma)",
+  ["macros.analyze.missing_step"] = "No se ha encontrado {spell} en tu libro de hechizos, bolsas ni objetos equipados.",
   ["macros.analyze.this_game_has_no_spell_ranks_leave.d5de73"] = "este juego no tiene rangos de hechizo: omite el rango",
   ["macros.analyze.spell_stays_on_rank_pinned_you_know.8d7e09"] = "{spell} se queda en el rango {pinned} (conoces el rango {top}): omite el rango para lanzar siempre el más alto",
   ["macros.analyze.you_don_t_know_rank_pinned_of.234974"] = "aún no conoces el rango {pinned} de {spell}",

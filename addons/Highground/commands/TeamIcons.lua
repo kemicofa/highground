@@ -73,12 +73,9 @@ function Commands.icons(arg, msg, say)
   elseif arg == "panel" then
     local shown = ns.TeamIconPanel.Toggle()
     return say(ns.Locale:Get(shown and "highground.display.team_icons_quick_panel_shown.8bddaf" or "highground.display.team_icons_quick_panel_hidden.18714a"))
-  elseif arg:match("^auto") then
-    return Switch("auto", arg:match("^auto%s*(.-)%s*$") or "", say)
-  elseif arg:match("^everyone") then
-    return Switch("everyone", arg:match("^everyone%s*(.-)%s*$") or "", say)
-  elseif arg:match("^dungeons") then
-    return Switch("dungeons", arg:match("^dungeons%s*(.-)%s*$") or "", say)
   end
+  local name, value = arg:match("^(%S*)%s*(.-)$")
+  if SWITCHES[name] then return Switch(name, value, say) end
+  if name ~= "" then return say(ns.CommandCatalog.Usage("icons")) end
   ns.TeamIcons.Open()
 end

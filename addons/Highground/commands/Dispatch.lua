@@ -13,11 +13,11 @@ SlashCmdList.HIGHGROUND = function(msg)
   local cmd, arg = msg:lower():match("^(%S*)%s*(.-)$")
   -- /hg alone opens the Highground window; /hg help lists the commands.
   if cmd == "" and ns.Hub then return ns.Hub.Toggle() end
-  local module = ns.CommandCatalog.Owner(msg)
+  local module, row = ns.CommandCatalog.Resolve(msg)
   if module and not ns.Modules.Require(module) then return end
   local handler = Commands[cmd] or Commands.help
   -- A Battlegrounds setting changes the size being edited: replies say which.
-  local row, CS = ns.CommandCatalog.Row(msg), ns.CharacterSettings
+  local CS = ns.CharacterSettings
   local allowed, problem = ns.PreviewTests.CanRun(row, arg)
   if not allowed then return ns.Util.Say(problem) end
   local page = row and row.ui and row.ui.page

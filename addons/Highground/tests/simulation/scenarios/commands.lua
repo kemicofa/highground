@@ -201,7 +201,7 @@ test("/hg arena off goes through Core.SetFeature and refreshes the General page"
   equal(seen, "arena", "command uses Core.SetFeature")
   equal(sim.env.HighgroundDB.arena, false, "arena saved off")
   assert(not box:GetChecked(), "General page checkbox follows")
-  assert(sim.messages[#sim.messages]:find("Arena: off", 1, true), "status line")
+  assert(sim.messages[#sim.messages]:find("Arena: " .. sim.ns.Locale:Get("shared.copy.off.ad5048"), 1, true), "status line")
 end)
 
 test("WoW Forever has no Arena command, page or switch", function()

@@ -4,14 +4,14 @@ local O, C, Kit, Theme = ns.Options, ns.CommandCatalog, ns.Kit, ns.Theme
 local function Available(row)
   return ns.OptionAvailable(row) and (row.owner == "shared" or ns.Modules.Active(row.owner))
 end
-local function Run(row, values)
+local function Run(row, message)
   if not Available(row) then
     if row.owner ~= "shared" then ns.Modules.Require(row.owner) end
     return false, ns.Locale:Get("highground.tools.this_command_is_unavailable.f5762b")
   end
-  local message, problem = C.Format(row, values)
-  if not message then return false, problem end
-  SlashCmdList.HIGHGROUND(message)
+  -- The form validates once before closing. A row without a form has
+  -- no arguments, so its registered command is already complete.
+  SlashCmdList.HIGHGROUND(message or row.command)
   return true
 end
 
@@ -39,7 +39,7 @@ local function Form(row)
       if not message then form.status:SetText(problem); return end
       local selected = form.row
       form:Hide()
-      local ok, err = Run(selected, values)
+      local ok, err = Run(selected, message)
       if not ok then ns.Util.Say(err) end
     end }), "highground.profiles.apply.cfea41")
     form.apply:SetPoint("BOTTOMRIGHT", -24, 20)

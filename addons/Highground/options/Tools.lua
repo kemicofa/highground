@@ -191,7 +191,8 @@ local function Build(page, owner)
           local actionKey = row.confirm and "highground.tools.review.ce9d6d" or (row.ui.page or row.ui.tool or row.fields)
             and "shared.actionrow.open.cf9b77" or "highground.tools.run.b1b392"
           local action = ns.Locale:Get(actionKey)
-          local frame = Kit.ActionRow(page.child, { label = syntax, detail = C.Description(row), action = action,
+          local short = row.usage and ("/hg " .. row.command .. " …")
+          local frame = Kit.ActionRow(page.child, { label = syntax, shortLabel = short, detail = C.Description(row), action = action,
             role = "code", color = "gold", tooltip = tooltip, onClick = function() O.OpenCommand(row) end })
           if row.descriptionKey then ns.Localization.Bind(frame.detail, row.descriptionKey) end
           ns.Localization.Bind(frame.button, actionKey)

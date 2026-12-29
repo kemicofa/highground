@@ -119,11 +119,10 @@ local function Buffers()
   local W, B, N = ns.Reputation or {}, ns.Bounty or {}, ns.Nearby or {}
   local P = B.Public or {}
   local errors = 0
-  for _, row in pairs(type(Core.db.errors) == "table" and Core.db.errors or {}) do
-    errors = errors + (type(row) == "table" and tonumber(row.count) or 0)
-  end
+  local records = U.ErrorRecords(Core.db)
+  for _, row in pairs(records or {}) do errors = errors + row.count end
   return { enemies = Count(Core.enemies), nearby = Count(N.seen), errors = errors,
-    errorKeys = Count(Core.db.errors), reputationQueue = Count(W.outbox), reputationPeers = Count(W.peers),
+    errorKeys = Count(records), reputationQueue = Count(W.outbox), reputationPeers = Count(W.peers),
     reputationProbes = Count(W.probes), reputationIncoming = Count(W.incoming),
     bountyQueue = Count(P.outbox), bountyPeers = Count(P.peers), bountyIncoming = Count(P.incoming) }
 end

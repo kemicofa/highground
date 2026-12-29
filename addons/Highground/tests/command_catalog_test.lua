@@ -187,7 +187,18 @@ for _, client in ipairs({ "cata", "retail", "forever" }) do
               assert(code[1] + code[3] <= desc[1] - 4 and desc[1] + desc[3] <= button[1] - 4, "columns do not overlap")
             end
             assert(button[1] + button[3] <= frame[1] + frame[3] + 1, "action stays inside the row")
-            assert(item.button.label:GetStringWidth() <= button[3] - 20, "compact action label fits")
+            assert(item.button.label:GetUnboundedStringWidth() <= button[3] - 20, "unclipped action label fits")
+            assert(item.code:GetUnboundedStringWidth() <= code[3] + 1, "full or compact syntax fits")
+            if item.frame.compact then
+              t.equal(item.code:GetText(), "/hg " .. item.definition.command .. " …", "preserve the complete command path")
+              local full = item.definition[1]:gsub("|", "||")
+              fire(item.button, "OnEnter")
+              assert(table.concat(s.env.GameTooltip.lines, "\n"):find(full, 1, true), "hover reveals all arguments")
+              fire(item.button, "OnLeave")
+              item.frame:Layout(1600)
+              t.equal(item.code:GetText(), full, "full syntax returns when space allows")
+              item.frame:Layout(frame[3] / s.geometryScale(item.frame))
+            end
             assert(not previous or frame[2] >= previous, "command rows do not overlap")
             previous = frame[2] + frame[4]
           end

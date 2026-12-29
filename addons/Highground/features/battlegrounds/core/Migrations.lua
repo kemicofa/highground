@@ -127,8 +127,11 @@ function Core.LoadSaved()
     end
   end
   Core.ValidateSaved(db)
+  ns.Util.RepairErrors(db)
   db.liveStats = ReadStats(db.liveStats, db)
-  if type(db.auraErr) ~= "string" then db.auraErr = nil end
+  for _, key in ipairs({ "auraErr", "intelErr", "pressureError" }) do
+    if type(db[key]) ~= "string" or db[key] == "" then db[key] = nil end
+  end
   ns.InitializeUIScale()
   for _, profile in pairs(type(db.profiles) == "table" and db.profiles or {}) do
     if type(profile) == "table" and type(profile.points) == "table" then ns.NormalizePointSettings(profile.points) end

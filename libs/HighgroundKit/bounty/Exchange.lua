@@ -122,7 +122,14 @@ end
 
 function E.Proof(item)
   local b = item.bounty
-  local text = ns.Locale:Format("shared.exchange.target_value2_hunter_value4_ruleset_realm_value6.15651e", { value2 = ns.Core.DisplayName(b.name), value4 = ns.Core.DisplayName(B.Me()), value6 = (item.ruleset or B.Scope.Label()), value8 = date("%Y-%m-%d %H:%M:%S", item.at), value11 = (item.zone or ns.Locale:Get("shared.exchange.unknown.bc7819")), item_evidence = item.evidence, value15 = B.Kills.CauseText(item.cause), value17 = (item.preview and B.Preview.Progress(b) or B.Terms.Progress(b)), value19 = (item.preview and ns.Locale:Get("shared.exchange.simulated_only_no_file_created.534c98")
+  if item.evidence == "observed death" then
+    local text = table.concat({ ns.Core.DisplayName(b.name), B.Kills.EvidenceText(item.evidence, true),
+      date("%Y-%m-%d %H:%M:%S", item.at), item.zone or ns.Locale:Get("shared.exchange.unknown.bc7819"),
+      B.Kills.CauseText(item.cause), item.reportText }, "\n")
+    if item.preview then text = ns.Locale:Format("shared.exchange.sample_proof_no_kill_recorded_or_screenshot.b761eb", { text = text }) end
+    return Copy(ns.Locale:Get("shared.proof.death_observed.5d4ab2"), text, nil, item.preview)
+  end
+  local text = ns.Locale:Format("shared.exchange.target_value2_hunter_value4_ruleset_realm_value6.15651e", { value2 = ns.Core.DisplayName(b.name), value4 = ns.Core.DisplayName(B.Me()), value6 = (item.ruleset or B.Scope.Label()), value8 = date("%Y-%m-%d %H:%M:%S", item.at), value11 = (item.zone or ns.Locale:Get("shared.exchange.unknown.bc7819")), item_evidence = B.Kills.EvidenceText(item.evidence, true), value15 = B.Kills.CauseText(item.cause), value17 = (item.preview and B.Preview.Progress(b) or B.Terms.Progress(b)), value19 = (item.preview and ns.Locale:Get("shared.exchange.simulated_only_no_file_created.534c98")
       or item.screenshot and ns.Locale:Get("shared.exchange.saved_successfully_in_wow_screenshots.dc50d0") or ns.Locale:Get("shared.exchange.not_confirmed_attach_a_screenshot_or_video.5829c6")) })
   if item.global then
     text = ns.Locale:Format("shared.exchange.join_discord_e_invite_post_proof_value4.b922ad", { E_INVITE = E.INVITE, value4 = (E.URL("proof", item.ruleset) or ns.Locale:Get("shared.exchange.choose_your_ruleset_s_proof_channel.1715ed")), text = text })

@@ -161,7 +161,25 @@ return function(addon)
       assert(not proof.check:IsShown(), "unconfirmed screenshot has no success check")
       act(D, "Screenshot failure"); assert(proof.retry:IsShown() and not proof.check:IsShown())
       click(proof.retry); assert(not proof.retry:IsEnabled() and proof.retry.busyBar:IsVisible()); s:advance(0.7); assert(proof.check:IsShown() and not proof.retry:IsShown(), "safe retry simulates success")
-      act(D, "Next killing blow"); act(D, "Next killing blow"); act(D, "Next killing blow")
+      local observed, reports = 0, #D.claims
+      for _ = 1, 3 do
+        act(D, "Next killing blow")
+        if proof.item.evidence == "observed death" then
+          observed = observed + 1
+          t.equal(proof.details:GetText(), "View bounty")
+          t.equal(proof.proof:GetText(), "Copy observation")
+          assert(proof.detail:GetText():find("No report sent", 1, true))
+          assert(not proof.killProgress:GetText():find("pending", 1, true))
+          click(proof.proof); active(s, B.Exchange.previewProofWin)
+          local text = B.Exchange.previewProofWin:GetText()
+          assert(text:find("killer unconfirmed", 1, true) and not text:find("Discord", 1, true))
+          click(B.Exchange.previewProofWin.done)
+          click(proof.details); active(s, B.Details.win); click(B.Details.win.back); active(s, D.win)
+          t.equal(#D.claims, reports, "viewing the uncredited death adds no sample claim")
+        end
+      end
+      t.equal(observed, 1, "one uncredited death example")
+      t.equal(proof.details:GetText(), "View sample report", "credited example restores its actions")
       act(D, "Another kill"); t.equal(D.state.kills, 2)
       act(D, "Approve sample kill"); assert(proof.killProgress:GetText():find("1/3", 1, true))
       click(proof.proof); active(s, B.Exchange.previewProofWin)

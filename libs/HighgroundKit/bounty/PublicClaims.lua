@@ -45,7 +45,8 @@ end
 
 function P.Claim(name, observed, killedAt, targetGUID, onlyID, quiet, cause)
   if not P.CanExchange() then return nil, ns.Locale:Get("shared.publicclaims.enable_shared_bounties_before_sending_a_claim.5bab16") end
-  if not B.Kills.ValidCause(cause) then return nil, ns.Locale:Get("shared.publicclaims.invalid_killing_blow_information.787ed1") end
+  local evidence = observed == true and "observed killing blow" or observed or "manual report"
+  if not B.Kills.Reportable(evidence, cause) then return nil, ns.Locale:Get("shared.publicclaims.invalid_killing_blow_information.787ed1") end
   local key, now = B.Key(name), P.Now()
   killedAt = killedAt or now
   if not P.Integer(killedAt, now - P.CLAIM_WINDOW, now) then return nil, ns.Locale:Get("shared.publicclaims.the_claim_window_has_closed.7345c4") end
@@ -67,7 +68,7 @@ function P.Claim(name, observed, killedAt, targetGUID, onlyID, quiet, cause)
       if not existing and reports < B.Terms.Count(p) and Count() < P.MAX_CLAIMS then
         local c = { id = p.contract and B.Pot.ClaimID(p, B.Me(), killedAt) or P.NewID(), pledge = p.id, offerRevision = p.revision, contributor = p.contributor,
           name = p.name, gold = p.gold, by = p.by, claimant = B.Me(), killedAt = killedAt, claimedAt = now,
-          state = "claimed", revision = 1, at = now, evidence = type(observed) == "string" and observed or observed and "observed killing blow" or "manual report",
+          state = "claimed", revision = 1, at = now, evidence = evidence,
           public = true, offerExpiresAt = p.expiresAt, cause = cause and P.Copy(cause) }
         B.Terms.Copy(c, p)
         if p.contract then
@@ -85,7 +86,7 @@ function P.Claim(name, observed, killedAt, targetGUID, onlyID, quiet, cause)
   end
   B.Emit("updated")
   if sent == 0 then return nil, ns.Locale:Get("shared.publicclaims.no_eligible_contribution_to_claim_only_kills.2c9dc3") end
-  if not quiet and B.Proof then B.Proof.Show(P.Find(name), type(observed) == "string" and observed or "manual report", killedAt, cause) end
+  if not quiet and B.Proof then B.Proof.Show(P.Find(name), evidence, killedAt, cause) end
   return true, P.ClaimMessage(sent)
 end
 
@@ -98,7 +99,7 @@ function P.ReceiveClaim(c, sender)
     or not P.Integer(c.at, c.claimedAt, now + 30) or not P.Integer(c.revision, 1, 4)
     or not P.Integer(c.offerExpiresAt, c.killedAt + 1, c.killedAt + B.Pot.MAX_DURATION)
     or not ({ claimed = true, approved = true, paid = true, rejected = true })[c.state]
-    or not B.Kills.ValidEvidence(c.evidence) or not B.Kills.ValidCause(c.cause)
+    or not B.Kills.Reportable(c.evidence, c.cause)
     or not B.Terms.Validate(c.killsRequired, c.killMethods) then return false end
   if c.decision ~= nil and not P.ID(c.decision) or c.reviewedBy ~= nil and P.Name(c.reviewedBy) ~= c.reviewedBy
     or c.state == "claimed" and (c.decision ~= nil or c.reviewedBy ~= nil) then return false end

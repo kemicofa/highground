@@ -92,7 +92,7 @@ local function ValidDecision(d)
     and P.Name(d.name) == d.name and P.Name(d.claimant) == d.claimant
     and P.Integer(d.killedAt, 1, P.Now() + 30) and P.Integer(d.claimedAt, d.killedAt, d.killedAt + P.CLAIM_WINDOW)
     and P.Integer(d.at, d.claimedAt, P.Now() + 30) and (d.state == "approved" or d.state == "rejected")
-    and B.Kills.ValidEvidence(d.evidence) and B.Kills.ValidCause(d.cause)
+    and B.Kills.Reportable(d.evidence, d.cause)
 end
 
 -- Owners resend each decision (P.Retry) until its recipient echoes it back.
@@ -175,6 +175,7 @@ function M.RetryDecisions()
 end
 
 function M.Report(contract, killedAt, evidence, cause)
+  if not B.Kills.Reportable(evidence or "manual report", cause) then return end
   local r = { id = "report." .. M.Hash(contract.id .. B.Me() .. killedAt), contract = contract.id,
     name = contract.name, owner = contract.by, claimant = B.Me(), killedAt = killedAt,
     evidence = evidence or "manual report", cause = cause }
@@ -183,9 +184,10 @@ end
 
 function M.Claim(pot, killedAt, evidence, quiet, cause, targetGUID)
   killedAt, evidence = killedAt or P.Now(), evidence or "manual report"
-  if not P.Integer(killedAt, P.Now() - P.CLAIM_WINDOW, P.Now()) or not B.Kills.ValidEvidence(evidence)
-    or not B.Kills.ValidCause(cause) then return nil, ns.Locale:Get("shared.potclaims.invalid_kill_report.2887b6") end
   if evidence == "observed death" then return nil, ns.Locale:Get("shared.potclaims.the_game_did_not_credit_you_with.3881a5") end
+  if not P.Integer(killedAt, P.Now() - P.CLAIM_WINDOW, P.Now()) or not B.Kills.Reportable(evidence, cause) then
+    return nil, ns.Locale:Get("shared.potclaims.invalid_kill_report.2887b6")
+  end
   local count = 0
   for _, b in ipairs(pot.contributions) do
     local ok
@@ -210,7 +212,7 @@ end
 function M.ReceiveReport(r, sender)
   if type(r) ~= "table" or not P.ID(r.id) or not P.ID(r.contract) or sender ~= r.claimant
     or r.owner ~= B.Me() or not P.Integer(r.killedAt, P.Now() - P.CLAIM_WINDOW, P.Now() + 30)
-    or not B.Kills.ValidEvidence(r.evidence) or not B.Kills.ValidCause(r.cause) then return false end
+    or not B.Kills.Reportable(r.evidence, r.cause) then return false end
   local b = M.Source(r.contract)
   if not b or b.by ~= B.Me() or b.name ~= r.name or b.contract or r.killedAt >= M.Expires(b)
     or r.killedAt < (b.createdAt or b.potAt or b.at) then return false end

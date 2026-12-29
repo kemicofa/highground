@@ -15,6 +15,10 @@ function C.Action(command, description, label, options)
 end
 function C.Description(row) return row.descriptionKey and ns.Locale:Get(row.descriptionKey) or row[2] end
 function C.Label(row) return row.labelKey and ns.Locale:Get(row.labelKey) or row.ui.label end
+-- The "target" argument is literal command syntax. Only its label changes language.
+function C.PlayerFields()
+  return { ns.Localization.Define({ default = "target" }, { label = "bounties.commands.player_name_or_target.6b1bab" }) }
+end
 function C.Link(command, description, page, label, options)
   local row = C.Action(command, description, label, options)
   row.ui.command, row.ui.page = nil, page
@@ -149,8 +153,9 @@ function C.Usage(id)
 end
 
 function C.Choices(field)
-  local source = type(field.choices) == "function" and field.choices() or field.choices
+  local source = field.choices
   if not source then return end
+  if type(source) == "function" then source = source() or {} end
   local choices = {}
   for i, value in ipairs(source) do
     choices[i] = type(value) == "table" and value or { key = value, label = value }
@@ -161,7 +166,10 @@ function C.Format(row, values)
   local parts = { row.command }
   for i, field in ipairs(row.fields or {}) do
     local value = tostring(values and values[i] or ""):match("^%s*(.-)%s*$")
-    if value == "" and not field.optional then return nil, ns.Locale:Format("highground.commands.enter_field_label.f736e0", { field_label = field.label }) end
+    if value == "" and not field.optional then
+      if field.choices then return nil, ns.Locale:Format("highground.commands.choose_field_label.106807", { field_label = field.label }) end
+      return nil, ns.Locale:Format("highground.commands.enter_field_label.f736e0", { field_label = field.label })
+    end
     if value:find("[\r\n]") then return nil, ns.Locale:Format("highground.commands.field_label_must_be_one_line.eee60f", { field_label = field.label }) end
     local choices = C.Choices(field)
     if choices then

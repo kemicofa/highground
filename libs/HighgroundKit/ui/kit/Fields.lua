@@ -141,6 +141,8 @@ end
 -- label (caption), menu, onChange(self, key), onPreview(self, key).
 -- Preview follows the highlighted menu item; closing restores the saved choice.
 -- select:SetValue(key, silent) -> accepted, :GetValue(), :SetChoices(list).
+-- opts.prompt asks for an explicit choice if an old key disappears.
+-- Pass reset when reusing one selector for a different field.
 function Kit.Select(parent, opts)
   opts = opts or {}
   local s = Kit.Button(parent, "", opts.width or 160, Z("control"))
@@ -171,7 +173,7 @@ function Kit.Select(parent, opts)
     return true
   end
   function s:GetValue() return self.value end
-  function s:SetChoices(list)
+  function s:SetChoices(list, reset)
     list = list or {}
     local popup = Kit.Dropdown and Kit.Dropdown.Frame()
     -- The menu is a snapshot. Close it when choices change so a removed
@@ -186,11 +188,13 @@ function Kit.Select(parent, opts)
       if changed then Kit.Dropdown.Hide() end
     end
     self.choices = list
-    local i = Index(self.value)
-    local choice = self.choices[i or 1]
+    local i = not reset and Index(self.value)
+    local choice = i and self.choices[i] or (not opts.prompt and self.choices[1])
     self.value = nil
     if choice then self.value = choice.key end
-    if self.value ~= nil then self:SetValue(self.value, true) else self:SetText(opts.empty or ns.Locale:Get("shared.fields.no_choices_available.f0f5e6")) end
+    if self.value ~= nil then self:SetValue(self.value, true)
+    elseif opts.prompt and #list > 0 then self:SetText(Kit.Text(opts.prompt))
+    else self:SetText(opts.empty or ns.Locale:Get("shared.fields.no_choices_available.f0f5e6")) end
   end
   s:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   s:SetScript("OnClick", function(self, button)

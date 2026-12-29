@@ -21,7 +21,7 @@ for _, client in ipairs({ "retail", "cata", "forever" }) do
       t.equal(data.contexts[context], 0, "inactive context stays empty: " .. context)
     end
     t.equal(P.count, 0, "local player uses no remote cache capacity")
-    P.Observe("Friend-OtherRealm", P.Version(), "PARTY")
+    P.Observe("Friend-OtherRealm", P.AnnouncementVersion(), "PARTY")
     t.equal(P.Summary().total, 2, "a real peer adds to the local count")
     s.now = s.now + P.TTL
     P.Prune()

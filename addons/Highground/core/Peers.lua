@@ -27,9 +27,27 @@ end
 
 function P.Version()
   if not P.version then
-    P.version = U.value(ns.Api.AddOnMetadata(ADDON, "Version")) or "?"
+    P.version, P.base = ns.Api.AddOnVersion(ADDON)
+    P.version = P.version or "?"
   end
   return P.version
+end
+
+-- Keep the full label locally. Only a stable build may announce a release.
+function P.AnnouncementVersion()
+  local build = P.Version()
+  return P.VersionParts(build) and build or "?"
+end
+
+-- A prerelease still compares against later numeric releases. Do not treat
+-- an older beta client announcing this same base version as an upgrade.
+local function InstalledBase()
+  local build = P.Version()
+  return P.base or build
+end
+
+function P.LocalVersion()
+  return P.VersionParts(InstalledBase()) and P.Version() or "?"
 end
 
 function P.Enabled() return Core.db ~= nil and Core.db.peerDiscovery ~= false end
@@ -102,7 +120,7 @@ function P.ReconcileReports(snapshot)
 end
 
 local function Plausible(version, peer, context)
-  local major, mine = P.VersionParts(version), P.VersionParts(P.Version())
+  local major, mine = P.VersionParts(version), P.VersionParts(InstalledBase())
   if not major or not mine or major > mine + 1 then return false end
   if context ~= "CHANNEL" then
     if not P.groupLatest or P.Newer(version, P.groupLatest) then P.groupLatest = version end
@@ -115,7 +133,7 @@ local function Plausible(version, peer, context)
 end
 
 local function Notice(version, peer, context)
-  if not P.Newer(version, P.Version()) or not Plausible(version, peer, context) then return end
+  if not P.Newer(version, InstalledBase()) or not Plausible(version, peer, context) then return end
   if not P.latest or P.Newer(version, P.latest) then P.latest = version end
   if P.notified or not P.NoticesEnabled() then return end
   local last, now = Core.db.peerVersionNotice, time()
@@ -154,8 +172,7 @@ function P.Summary()
     versions = {}, contexts = {}, active = P.active,
     limited = P.limitedUntil and now < P.limitedUntil or P.Roster and P.Roster.oversized }
   if selfCount > 0 then
-    local version = P.Version()
-    out.versions[P.VersionParts(version) and version or "?"] = 1
+    out.versions[P.LocalVersion()] = 1
   end
   for _, context in ipairs(P.contexts) do out.contexts[context] = P.active[context] and selfCount or 0 end
   for key, peer in pairs(P.peers) do

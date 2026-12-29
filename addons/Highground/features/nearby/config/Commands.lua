@@ -2,7 +2,6 @@ local _, ns = ...
 local C = ns.CommandCatalog
 -- Retained standalone hosts have their own slash entry points.
 if not C then return end
-local function Name() return { { label = ns.Locale:Get("bounties.commands.player_name_or_target.6b1bab"), default = "target" } } end
 C.Register("nearby", "highground.modules.nearby.f1536c", {
   C.Action("nearby", "nearby.commands.show_the_nearby_enemy_list_status_and.82e814", "nearby.commands.show_nearby_status.0fea08"),
   C.Link("nearby on", "nearby.commands.enable_or_disable_the_nearby_enemy_list.ad7940", "nearby", "nearby.commands.nearby_list_switch.c254c2", { aliases = { "nearby off" } }),
@@ -14,8 +13,8 @@ C.Register("nearby", "highground.modules.nearby.f1536c", {
   C.Link("nearby share guild on", "nearby.commands.guild", "nearby", "nearby.commands.guild_label", { aliases = { "nearby share guild off" } }),
   C.Link("nearby share world on", "nearby.commands.everyone", "nearby", "nearby.commands.everyone_label", { aliases = { "nearby share world off" } }),
   C.Link("nearby tracking on", "tracking.commands.switch", "nearby", "tracking.commands.switch_label", { aliases = { "nearby tracking off" } }),
-  C.Action("nearby track", "tracking.commands.track", "tracking.commands.track_label", { usage = "NAME", fields = Name() }),
-  C.Action("nearby untrack", "tracking.commands.untrack", "tracking.commands.untrack_label", { usage = "NAME", fields = Name() }),
+  C.Action("nearby track", "tracking.commands.track", "tracking.commands.track_label", { usage = "NAME", fields = C.PlayerFields() }),
+  C.Action("nearby untrack", "tracking.commands.untrack", "tracking.commands.untrack_label", { usage = "NAME", fields = C.PlayerFields() }),
   C.Tool("nearby tracked", "tracking.commands.list", "journal", "tracking.commands.list_label", { toolArg = "tracked" }),
   C.Link("nearby watch on", "tracking.commands.watch", "nearby", "tracking.commands.watch_label", { aliases = { "nearby watch off" } }),
   C.Action("nearby mark", "marks.commands.mark", "marks.commands.mark_label", { usage = "enemies|ganker|help", fields = {

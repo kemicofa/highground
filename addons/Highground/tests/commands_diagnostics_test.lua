@@ -68,7 +68,7 @@ t.test("/hg err lists recorded errors, health errors and counters; clearerr empt
     ["sync: late"] = { count = 1, first = "2026-11-20 18:50:47", version = "3.2.0", trace = "trace" } }
   sim.ns.Util.RecordError("live", "now")
   assert(sim.metadata.Version, "the TOC version is loaded")
-  equal(db.errors["live: now"].version, sim.metadata.Version, "new records keep the addon version")
+  equal(db.errors["live: now"].version, sim.ns.Hub.Version(), "new records keep the installed build")
   db.healthErr = "bar rejected"
   db.apiMissing = { "C_PvP.GetScoreInfo" }
   out = direct(sim, "err")

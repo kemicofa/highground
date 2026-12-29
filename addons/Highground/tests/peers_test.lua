@@ -2,7 +2,7 @@ local t = dofile("../../tools/harness.lua")("addon users")
 local new = dofile("../../tools/wowsim/battleground/runtime.lua")
 
 local function fixture(client, saved, configure)
-  return new(client or "retail", saved, function(s, env)
+  local sim = new(client or "retail", saved, function(s, env)
     env.LE_PARTY_CATEGORY_HOME, env.LE_PARTY_CATEGORY_INSTANCE = 1, 2
     env.IsInGroup = function(category) return category == 2 and s.instance or category ~= 2 and s.home or false end
     env.IsInRaid = function(category) return category == 2 and s.instanceRaid or category ~= 2 and s.homeRaid or false end
@@ -32,8 +32,9 @@ local function fixture(client, saved, configure)
     end
     if configure then configure(s, env) end
   end)
+  sim.metadata["X-Release-Type"] = "release" -- Exercise stable builds even on a beta branch.
+  return sim
 end
-
 local function messages(s)
   local out = {}
   for _, message in ipairs(s.sent) do if message.prefix == s.ns.Peers.PREFIX then out[#out + 1] = message end end
@@ -184,7 +185,6 @@ t.test("wire validation rejects wrong scope, channels, senders and malformed ver
   t.equal(P.Summary().total, 2, "unknown build can announce presence")
   assert(not P.latest, "unknown build cannot trigger an update")
 end)
-
 -- Versions one minor and one major release ahead of ours.
 local function Newer(P)
   local major, minor = P.VersionParts(P.Version())

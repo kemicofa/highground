@@ -18,6 +18,7 @@ local function scenario(client)
     local methods = {
       SetScript = function(self, event, fn) self.scripts[event] = fn end,
       RegisterEvent = function(self, event) self.events[event] = true end,
+      UnregisterEvent = function(self, event) self.events[event] = nil end,
       IsForbidden = function(self) return self.forbidden == true end,
       IsShown = function(self) return self.shown end,
       Show = function(self) assert(not self.external, "must not show Blizzard frames"); self.shown = true end,
@@ -80,6 +81,7 @@ local function scenario(client)
   }
   -- The slice of Core that ui/Theme.lua and ui/Focus.lua use.
   ns.Core = {
+    db = s.db,
     DisplayName = function(name) return name end,
     On = function(key) return not (s.db[key] == false) end,
     Text = function(parent) return parent:CreateFontString() end,
@@ -140,9 +142,14 @@ local function scenario(client)
   end
   s:addAlly("Me-Realm", "player")
   dofile("../../tests/locale_fixture.lua")(ns)
-  for _, path in ipairs({ "libs/config/Theme.lua", "libs/config/UI.lua", "config/Focus.lua", "libs/core/Util.lua", "libs/core/Events.lua", "libs/core/Throttle.lua", "libs/ui/Theme.lua", "ui/Focus.lua" }) do
+  for _, path in ipairs({ "libs/config/Theme.lua", "libs/config/UI.lua", "config/Focus.lua", "libs/core/Util.lua", "libs/core/Events.lua", "libs/core/Throttle.lua", "libs/ui/Theme.lua", "features/battlegrounds/core/Features.lua" }) do
     local chunk = assert(loadfile(path)); setfenv(chunk, env); chunk("Highground", ns)
   end
+  if ns.CLIENT == "cata" then
+    setfenv(assert(loadfile("libs/pvp/Events.lua")), env)("Highground", ns)
+  end
+  setfenv(assert(loadfile("ui/Focus.lua")), env)("Highground", ns)
+  if ns.PvPEvents then ns.PvPEvents.Refresh() end
   scenarios[#scenarios + 1] = s
   return s
 end

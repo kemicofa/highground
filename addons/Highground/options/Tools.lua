@@ -88,12 +88,12 @@ local function Refresh(opening, problem)
     local control = Field(i)
     ns.Localization.BindField(control.label, field, "label")
     control.label:Show()
+    local current = opening and field.current and field.current()
     local choices = C.Choices(field)
     if choices then
       control.input:Hide()
       control.select:SetChoices(choices, opening)
       if opening then
-        local current = field.current and field.current()
         control.select:SetValue(current or field.default or choices[1] and choices[1].key, true)
       end
       control.select:SetEnabled(#choices > 0)
@@ -101,7 +101,7 @@ local function Refresh(opening, problem)
       if #choices == 0 then enabled = false end
     else
       control.select:Hide()
-      if opening then control.input:SetText(field.default or "") end
+      if opening then control.input:SetText(tostring(current or field.default or "")) end
       control.input:Show()
     end
   end

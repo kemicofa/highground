@@ -144,6 +144,40 @@ t.test("isolated hosts without a usable timer or frame never lose a request", fu
   t.equal(s.runs, 3, "nothing can be deferred")
 end)
 
+t.test("a burst arriving on the deadline lets the pending callback finish", function()
+  local s = Fixture(true)
+  s.throttle:Request()
+  s.throttle:Request()
+  s.now = s.now + 0.5
+  for _ = 1, 25 do s.throttle:Request() end
+  t.equal(s.runs, 1, "no extra leading call on the boundary")
+  t.equal(#s.timers, 1, "same-frame events add no timers")
+  s:advance(0)
+  t.equal(s.runs, 2, "trailing refresh ran once")
+  s:advance(1)
+  t.equal(s.runs, 2, "no spurious next window")
+end)
+
+t.test("a refused reused callback cannot take a later window", function()
+  local s, stale = Fixture(true)
+  local after = s.env.C_Timer.After
+  s.throttle:Run()
+  s.throttle:Request()
+  local delivered = s.timers[1].fn
+  s:advance(0.5)
+  s.env.C_Timer.After = function(_, fn) stale = fn; return false end
+  s.throttle:Request()
+  t.equal(stale, delivered, "reuse only after delivery")
+  s.env.C_Timer.After = after
+  s.throttle:Request()
+  t.equal(s.runs, 3, "refusal falls back to one direct refresh")
+  s.now = s.now + 0.5
+  stale()
+  t.equal(s.runs, 3, "refused callback cannot run even on a later deadline")
+  s:advance(0)
+  t.equal(s.runs, 4, "next accepted callback still runs")
+end)
+
 t.test("a burst uses a single bounded timer allocation", function()
   local s = Fixture(true)
   s.throttle:Request()
@@ -156,6 +190,31 @@ t.test("a burst uses a single bounded timer allocation", function()
   collectgarbage("restart")
   if compiling then jit.on() end
   assert(grown < 0.5, "requests allocated " .. grown .. " KiB")
+end)
+
+t.test("successive completed windows reuse their callback without growing the heap", function()
+  local s, wake = Fixture(true)
+  -- Keep the fake timer allocation-free so this measures addon work.
+  s.env.C_Timer.After = function(_, fn) wake = fn end
+  local function Burst()
+    s.throttle:Request()
+    s.now = s.now + 0.5
+    local ready = wake
+    wake = nil
+    ready()
+  end
+  local compiling = jit and jit.status()
+  if compiling then jit.off() end
+  s.throttle:Run()
+  for _ = 1, 10 do Burst() end
+  collectgarbage("collect"); collectgarbage("stop")
+  local before = collectgarbage("count")
+  for _ = 1, 1000 do Burst() end
+  local grown = collectgarbage("count") - before
+  collectgarbage("restart")
+  if compiling then jit.on() end
+  t.equal(s.runs, 1011, "each window refreshes once")
+  assert(grown < 1, "repeated refreshes allocated " .. grown .. " KiB")
 end)
 
 t.finish("Throttle: " .. t.tests .. " tests, " .. t.checks .. " checks")

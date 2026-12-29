@@ -14,8 +14,11 @@ Core.PROBE_WINDOW = 12 -- seconds before an announcement worth keeping
 Core.PROBE_KEEP = 6 -- assaults kept in HighgroundDB.capProbe
 Core.PROBE_MAX_ROWS = 120 -- rows per saved assault
 
-local buffer = {} -- { at, kind, who, text } oldest first
-local tracks = {} -- [short name] = { { at, x, y }, ... } group positions
+-- A noisy fight can produce thousands of events in the observation
+-- window. Reuse a bounded ring and save the newest matching rows.
+local MAX_EVENTS = 2048
+local buffer, head, count = {}, 1, 0
+local tracks = {} -- [character key] = { { at, x, y }, ... } group positions
 
 -- Combat-log subevents that fire constantly and never mean a capture.
 local NOISE = {
@@ -26,20 +29,25 @@ local NOISE = {
   DAMAGE_SHIELD_MISSED = true, SPELL_DRAIN = true, SPELL_LEECH = true,
 }
 
-local function Short(name)
-  return type(name) == "string" and Core.plain(name) and name:match("^[^-]+") or nil
+local function Name(v)
+  return Core.plain(v) and type(v) == "string" and v ~= "" and v or nil
 end
+
+local function Index(offset) return (head + offset - 1) % MAX_EVENTS + 1 end
 
 local function Add(kind, who, text)
-  buffer[#buffer + 1] = { at = GetTime(), kind = kind, who = who, text = text }
+  local i = Index(count)
+  local row = buffer[i] or {}
+  row.at, row.kind, row.who, row.text = GetTime(), kind, who, ns.Text.ClipBytes(text, 255)
+  buffer[i] = row
+  if count == MAX_EVENTS then head = Index(1) else count = count + 1 end
 end
 
--- Drop buffered events older than PROBE_WINDOW.
 local function Prune(now)
-  local keep = 1
-  while buffer[keep] and now - buffer[keep].at > Core.PROBE_WINDOW do keep = keep + 1 end
-  if keep > 1 then
-    for i = 1, #buffer do buffer[i] = buffer[i + keep - 1] end
+  while count > 0 and now - buffer[head].at > Core.PROBE_WINDOW do
+    local old = buffer[head]
+    old.who, old.text = nil, nil
+    head, count = Index(1), count - 1
   end
 end
 
@@ -54,31 +62,32 @@ end
 
 local function OnCombatLog()
   local _, sub = CombatLogGetCurrentEventInfo()
-  if NOISE[sub] then return end
+  if not Name(sub) or NOISE[sub] then return end
   local info = { CombatLogGetCurrentEventInfo() }
   local srcGUID, srcName, dstGUID, dstName = info[4], info[5], info[8], info[9]
   local object = (type(srcGUID) == "string" and srcGUID:find("^GameObject"))
     or (type(dstGUID) == "string" and dstGUID:find("^GameObject"))
-  local who = Short(srcName) or Short(dstName)
+  local who = Name(srcName) or Name(dstName)
   if not (who or object) then return end
-  Add("log", object and "object" or Short(srcName), Values(sub, srcName, dstName, dstGUID, unpack(info, 12, 16)))
-  local other = Short(dstName)
-  if other and other ~= Short(srcName) then Add("log", other, ns.Locale:Format("battlegrounds.capprobe.as_target_sub.170639", { sub = sub })) end
+  Add("log", object and "object" or Name(srcName), Values(sub, srcName, dstName, dstGUID, unpack(info, 12, 16)))
+  local other = Name(dstName)
+  if other and other ~= Name(srcName) then Add("log", other, ns.Locale:Format("battlegrounds.capprobe.as_target_sub.170639", { sub = sub })) end
 end
 
 local function OnUnitEvent(event, unit, ...)
-  Add("unit", Short((ns.Util.call(UnitName, unit))), Values(event, unit, ...))
+  Add("unit", Core.CanonUnit(unit), Values(event, unit, ...))
 end
 
 local function OnWorld(event, ...) Add("world", "world", Values(event, ...)) end
 
-local function OnChat(event, msg, sender) Add("chat", Short(sender) or "world", Values(event, msg)) end
+local function OnChat(event, msg, sender) Add("chat", Name(sender) or "world", Values(event, msg)) end
 
 -- Registered only while the probe is on in a tracked battleground.
 local HANDLERS = {
   COMBAT_LOG_EVENT_UNFILTERED = OnCombatLog,
   UPDATE_UI_WIDGET = function(_, w)
-    Add("world", "world", "UPDATE_UI_WIDGET " .. tostring(type(w) == "table" and w.widgetID or w))
+    local id = Core.plain(w) and type(w) == "table" and ns.Util.value(w.widgetID)
+    Add("world", "world", Values("UPDATE_UI_WIDGET", id or "?"))
   end,
 }
 for _, event in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_SUCCEEDED",
@@ -99,59 +108,77 @@ local function Sample()
   local units, n = ns.UnitTokens.Group()
   for i = 1, n do
     local unit = units[i]
-    local short = Short((ns.Util.call(UnitName, unit)))
+    local key = Core.CanonUnit(unit)
     local x, y = ns.UnitXY(mapID, unit)
-    if short and x then
-      local t = tracks[short] or {}
-      tracks[short] = t
+    if key and x and y then
+      local t = tracks[key] or {}
+      tracks[key] = t
       t[#t + 1] = { at = now, x = x, y = y }
       while t[1] and now - t[1].at > Core.PROBE_WINDOW do table.remove(t, 1) end
     end
   end
   -- Members who left the group or the map are no longer sampled.
-  for short, t in pairs(tracks) do
+  for key, t in pairs(tracks) do
     local last = t[#t]
-    if not last or now - last.at > Core.PROBE_WINDOW then tracks[short] = nil end
+    if not last or now - last.at > Core.PROBE_WINDOW then tracks[key] = nil end
   end
 end
 
 -- The switch is saved, but only a live battleground (not a preview) pays.
 -- core/Events.lua calls this once ns.PvPEvents has loaded.
 local function Live()
-  return Core.db and Core.db.capProbeOn and ns.Caps.combatLog and Core.active and not Core.testMode or false
+  return Core.db and Core.db.capProbeOn and ns.Caps.combatLog and ns.IsActive() or false
 end
 function Core.ListenCapProbe()
   ns.PvPEvents.Listen(HANDLERS, "capprobe", Live, "battlegrounds")
-  ns.PvPEvents.Every(0.5, Sample, "capprobe", Live, "battlegrounds")
+  ns.PvPEvents.Every(0.5, Sample, "capprobe", Live, "battlegrounds", Core.ClearCapProbe)
+end
+
+function Core.ClearCapProbe()
+  head, count = 1, 0
+  wipe(buffer)
+  wipe(tracks)
 end
 
 function Core.SetCapProbe(on)
   if on and not ns.Util.ModuleEnabled("battlegrounds") then return end
   Core.db.capProbeOn = on or nil
-  wipe(buffer)
-  wipe(tracks)
+  Core.ClearCapProbe()
   ns.PvPEvents.Refresh()
 end
 
 -- "X has assaulted the Y!": save what was seen of X before it.
 function Core.CapProbeAssault(who)
-  local short = Short(who)
-  if not (Core.db and Core.db.capProbeOn and short) then return end
+  if not Live() then return end
+  local key = Core.CaptureKey(who)
+  if not key then return end
+  local short = key:match("^[^-]+")
+  if Core.CaptureKey(short) ~= key then short = nil end
   local now = GetTime()
   Prune(now)
   local rows = {}
-  for _, r in ipairs(buffer) do
-    if (r.who == short or r.who == "object" or r.who == "world") and #rows < Core.PROBE_MAX_ROWS then
-      rows[#rows + 1] = ns.Locale:Format("battlegrounds.capprobe.value1_r_kind_r_text.e1569b", { value1 = string.format("%.1f", now - r.at), r_kind = string.format("%s", r.kind), r_text = string.format("%s", r.text) })
+  for i = count - 1, 0, -1 do
+    local r = buffer[Index(i)]
+    if r.who == key or short and r.who == short or r.who == "object" or r.who == "world" then
+      rows[#rows + 1] = ns.Locale:Format("battlegrounds.capprobe.value1_r_kind_r_text.e1569b", {
+        value1 = string.format("%.1f", now - r.at), r_kind = r.kind, r_text = r.text })
+      if #rows == Core.PROBE_MAX_ROWS then break end
     end
   end
+  for i = 1, math.floor(#rows / 2) do
+    local other = #rows - i + 1
+    rows[i], rows[other] = rows[other], rows[i]
+  end
   local path = {}
-  for _, p in ipairs(tracks[short] or {}) do
-    path[#path + 1] = ns.Locale:Format("battlegrounds.capprobe.value1_p_x_p_y.0cdeca", { value1 = string.format("%.1f", now - p.at), p_x = string.format("%.4f", p.x), p_y = string.format("%.4f", p.y) })
+  for _, p in ipairs(tracks[key] or {}) do
+    if now - p.at <= Core.PROBE_WINDOW then
+      path[#path + 1] = ns.Locale:Format("battlegrounds.capprobe.value1_p_x_p_y.0cdeca", {
+        value1 = string.format("%.1f", now - p.at), p_x = string.format("%.4f", p.x), p_y = string.format("%.4f", p.y) })
+    end
   end
   local list = Core.db.capProbe or {}
   Core.db.capProbe = list
-  table.insert(list, 1, { t = date("%H:%M:%S"), who = who, me = short == UnitName("player"),
-    rows = rows, path = path, seen = #buffer, positions = next(tracks) ~= nil })
+  table.insert(list, 1, { t = date("%H:%M:%S"), who = who, me = Core.IsMe(key),
+    rows = rows, path = path, seen = count, positions = next(tracks) ~= nil })
   while #list > Core.PROBE_KEEP do table.remove(list) end
 end

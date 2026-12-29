@@ -1747,7 +1747,7 @@ assert(ns.Locale:Register("enUS", {
   ["battlegrounds.preview.stables.4f2cd9"] = "Stables",
   ["battlegrounds.preview.farm.c3215b"] = "Farm",
   ["battlegrounds.preview.blacksmith.191a40"] = "Blacksmith",
-  ["battlegrounds.preview.vexa_gold_mine.895476"] = "Vexa  Gold Mine",
+  ["battlegrounds.preview.gold_mine"] = "Gold Mine",
   ["battlegrounds.quickcallmessages.all_clear_area.bff079"] = "All clear — {area}",
   ["battlegrounds.quickcallmessages.need_help_area_enemies.355721"] = "Need help — {area}{enemies}",
   ["battlegrounds.quickcallmessages.count_value2_going_to_destination.b2c232"] = "{count}{value2} going to {destination}",

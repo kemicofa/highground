@@ -11,72 +11,101 @@ local Core, Comms = ns.Core, ns.Comms
 -- the combat log: blue nameplate bar and a CAPPING row.
 ---------------------------------------------------------------------------
 Core.CAP_PREFIX = "HighgroundC"
-Core.CAP_SHARE_MAX = 30 -- seconds; longer claims are not banner clicks
+Core.CAP_SHARE_RETRY = 1
 
-Core.CAP_SHARE_RETRY = 1 -- seconds between attempts at a refused message
+local sentStart, sentEnd, retry
+local reading = {}
 
-local announced -- finish time of the capture teammates were told about
-local waiting = false -- a retry is scheduled
-
--- true when the message went out, false when the game refused it, nil when
--- there is nothing to share (sharing off, not in a battleground group).
-local function Send(text)
-  local chan = ns.IsActive() and Core.db and Core.ShareOn()
-    and Comms.GroupChannel()
-  if not chan then return nil end
-  if Comms.Blocked() then return false end
-  return Comms.Send(Core.CAP_PREFIX, text, chan) and true or false
+function Core.ResetCaptureShare()
+  sentStart, sentEnd, retry = nil, nil, nil
 end
 
--- Try a refused start or end again while it still means something: the
--- start until the capture ends, the end until teammates' bars run out.
-local function Retry()
-  if waiting or not (C_Timer and C_Timer.After) then return end
-  waiting = true
-  C_Timer.After(Core.CAP_SHARE_RETRY, function()
-    waiting = false
-    if Core.CaptureCastOf("player") then
-      if not announced then Core.ShareCaptureStart() end
-    elseif announced then
-      if GetTime() < announced then Core.ShareCaptureEnd() else announced = nil end
+-- Retry only transient refusals, and only the cast this attempt observed.
+-- A stale callback must never end or announce a new cast in another match.
+local function Send(text)
+  local chan = ns.IsActive() and Core.db and Core.ShareOn() and Comms.CanSend() and Comms.GroupChannel()
+  if not chan then return nil end
+  if Comms.Blocked() then return false end
+  local sent, result = Comms.Send(Core.CAP_PREFIX, text, chan)
+  if sent then return true end
+  if not Comms.Final(result) then return false end
+end
+
+local function Retry(start)
+  if not (C_Timer and C_Timer.After) then return end
+  local function Attempt()
+    if retry ~= Attempt then return end
+    retry = nil
+    local c = Core.CaptureCastOf("player", reading)
+    if start then
+      if c and c.start == start then Core.ShareCaptureStart() end
+    elseif not c and sentEnd and GetTime() < sentEnd then
+      Core.ShareCaptureEnd()
     end
-  end)
+  end
+  retry = Attempt
+  C_Timer.After(Core.CAP_SHARE_RETRY, Attempt)
+end
+
+local function Place(s)
+  -- A linked or colored landmark still has a useful plain display name.
+  if s:find("|", 1, true) then
+    s = s:gsub("|T.-|t", ""):gsub("|A.-|a", ""):gsub("|H.-|h(.-)|h", "%1")
+      :gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+  end
+  return (ns.Util.Clean(s):gsub("%c", ""))
 end
 
 function Core.ShareCaptureStart()
-  local c = Core.CaptureCastOf("player")
-  if not c then return end
-  local now = GetTime()
+  if not (ns.IsActive() and Core.ShareOn()) then return end
+  local c = Core.CaptureCastOf("player", reading)
+  if not c or (c.start == sentStart and c.finish == sentEnd) then return end
+  local total = math.floor((c.finish - c.start) * 10 + 0.5)
+  local left = math.min(total, math.floor((c.finish - GetTime()) * 10 + 0.5))
+  if left <= 0 then return end
   local node = ns.NodeForArea and ns.MyArea and ns.NodeForArea(ns.MyArea()) or ""
-  local sent = Send(string.format("1:S,%d,%d,%s", math.floor((c.finish - now) * 10 + 0.5),
-    math.floor((c.finish - c.start) * 10 + 0.5), ns.Util.Clean(node)))
-  announced = sent and c.finish or nil
-  if sent == false and c.finish - now > Core.CAP_SHARE_RETRY then Retry() end
+  local header = string.format("1:S,%d,%d,", left, total)
+  local sent = Send(header .. ns.Text.ClipBytes(Place(node), 250 - #header))
+  retry = nil
+  if sent then
+    sentStart, sentEnd = c.start, c.finish
+  elseif sent == false and left > Core.CAP_SHARE_RETRY * 10 then
+    Retry(c.start)
+  end
 end
 
 function Core.ShareCaptureEnd()
-  if Core.CaptureCastOf("player") then return end -- another spell, the capture goes on
-  if not announced then return end
-  if Send("1:E") == false then Retry() else announced = nil end
+  if not (sentEnd or retry) or Core.CaptureCastOf("player", reading) then return end
+  retry = nil
+  if sentEnd and Send("1:E") == false and GetTime() + Core.CAP_SHARE_RETRY < sentEnd then
+    Retry()
+  else
+    Core.ResetCaptureShare()
+  end
 end
 
--- In a battleground only; a preview keeps its sample rows.
 function Core.ReceiveCapture(text, sender)
-  if not ns.IsActive() then return end
-  local short = type(sender) == "string" and sender:match("^[^-]+")
-  if not short or Core.IsMe(sender) then return end
-  local kind, rest = text:match("^1:(%u)(.*)$")
-  if kind == "E" then
-    Core.logCaps[short] = nil
-  elseif kind == "S" then
-    local left, total, node = rest:match("^,(%d+),(%d+),(.*)$")
-    left, total = tonumber(left), tonumber(total)
-    if not (left and total) or total <= 0 or left > total or total > Core.CAP_SHARE_MAX * 10 then return end
-    local now = GetTime()
-    node = ns.Util.Clean(node) -- shown in the CAPPING row: no escape codes
-    Core.logCaps[short] = { start = now - (total - left) / 10, finish = now + left / 10,
-      node = node ~= "" and node or nil, shared = true }
+  if not ns.IsActive() or not Core.plain(text) or type(text) ~= "string" or #text > 255 then return end
+  local key = Core.CaptureKey(sender)
+  if not key or Core.IsMe(key) or Core.enemies[key] then return end
+  if text == "1:E" then
+    Core.logCaps[key] = nil
+    return
   end
+  local left, total, node = text:match("^1:S,(%d+),(%d+),(.*)$")
+  left, total = tonumber(left), tonumber(total)
+  if not (left and total and left > 0 and left <= total and total <= Core.CAP_SHARE_MAX * 10) then return end
+  local now, old = GetTime(), Core.logCaps[key]
+  local start = now - (total - left) / 10
+  -- A delayed retry for an older click must not overwrite a newer one.
+  if old and old.shared and old.start > start + 0.2 then return end
+  node = Place(node)
+  Core.logCaps[key] = { start = start, finish = now + left / 10,
+    node = node ~= "" and node or nil, shared = true }
+end
+
+local function OnStart(_, unit)
+  if unit == "player" then Core.ShareCaptureStart() end
 end
 
 local function OnCast(_, unit)
@@ -85,9 +114,11 @@ local function OnCast(_, unit)
 end
 
 Core.capShareFrame = ns.Util.Events({
-  UNIT_SPELLCAST_START = { unit = "player", fn = function(_, unit)
-    if unit == "player" then Core.ShareCaptureStart() end
-  end },
+  UNIT_SPELLCAST_START = { unit = "player", fn = OnStart },
+  UNIT_SPELLCAST_DELAYED = { unit = "player", fn = OnStart },
+  UNIT_SPELLCAST_CHANNEL_START = { unit = "player", fn = OnStart },
+  UNIT_SPELLCAST_CHANNEL_UPDATE = { unit = "player", fn = OnStart },
+  UNIT_SPELLCAST_CHANNEL_STOP = { unit = "player", fn = OnCast },
   UNIT_SPELLCAST_STOP = { unit = "player", fn = OnCast },
   UNIT_SPELLCAST_FAILED = { unit = "player", fn = OnCast },
   UNIT_SPELLCAST_INTERRUPTED = { unit = "player", fn = OnCast },

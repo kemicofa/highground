@@ -61,6 +61,7 @@ function Core.OnCombatLog()
       target.burnedAt, target.burnedSpell = GetTime(), spellId
     end
   elseif sub == "UNIT_DIED" then
+    if next(Core.logCaps) or next(Core.allyCaps) then Core.CaptureEnded(dstName) end
     local e = Enemy(dstName)
     if e then
       e.dead, e.diedAt = true, GetTime()

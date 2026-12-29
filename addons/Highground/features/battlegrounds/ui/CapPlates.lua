@@ -71,7 +71,7 @@ local function Bar(plate, c, color, unit)
   b:Show()
 end
 
-local PLATES = ns.UnitTokens.nameplate
+local PLATES, observed = ns.UnitTokens.nameplate, {}
 function Core.UpdateCapPlates()
   used = 0
   local on = Core.db and Core.On("capPlates") and C_NamePlate and C_NamePlate.GetNamePlateForUnit
@@ -90,9 +90,13 @@ function Core.UpdateCapPlates()
       local unit = PLATES[i]
       if Util.read(UnitExists, unit) and Util.read(UnitCanAttack, "player", unit) == false
         and Util.read(UnitIsPlayer, unit) then
-        local name = Core.UnitShort(unit)
-        local logged = name ~= nil and Core.logCaps[name]
-        local c = Core.CaptureCastOf(unit) or (logged and GetTime() <= logged.finish and logged)
+        local c = Core.CaptureCastOf(unit, observed[i])
+        if c then
+          observed[i] = c
+        elseif next(Core.logCaps) then
+          local logged = Core.logCaps[Core.CanonUnit(unit)]
+          if logged and GetTime() < logged.finish then c = logged end
+        end
         if c then Bar(C_NamePlate.GetNamePlateForUnit(unit), c, Core.CAP_PLATE_ALLY, unit) end
       end
     end

@@ -1747,7 +1747,7 @@ assert((ns.Locale or HighgroundLocale):Register("zhTW", {
   ["battlegrounds.preview.stables.4f2cd9"] = "馬廄",
   ["battlegrounds.preview.farm.c3215b"] = "農場",
   ["battlegrounds.preview.blacksmith.191a40"] = "鐵匠",
-  ["battlegrounds.preview.vexa_gold_mine.895476"] = "維克薩金礦",
+  ["battlegrounds.preview.gold_mine"] = "金礦",
   ["battlegrounds.quickcallmessages.all_clear_area.bff079"] = "全部清除—{area}",
   ["battlegrounds.quickcallmessages.need_help_area_enemies.355721"] = "需要幫助 — {area}{enemies}",
   ["battlegrounds.quickcallmessages.count_value2_going_to_destination.b2c232"] = "{count}{value2} 前往 {destination}",

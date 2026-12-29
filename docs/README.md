@@ -32,6 +32,6 @@ Start with the monorepo guide, then development.
 - [WoW Forever API findings](forever-api.md): what addons can read in a match (secret values, chat lockdown, loss of control), the developer-only API probe and leads to try.
 - [Builds and releases](releases.md): ZIP contents, CI, publishing and announcements.
 
-Highground's release history is its [CHANGELOG](../addons/Highground/CHANGELOG.md); older entries are in the [2.7–2.19 archive](../addons/Highground/docs/changelog-2.7-2.19.md). Historical standalone changelogs remain available in Git history.
+See the [Highground changelog](../addons/Highground/CHANGELOG.md) and archives for [2.40–2.50](../addons/Highground/docs/changelog-2.40-2.50.md), [2.20–2.39](../addons/Highground/docs/changelog-2.20-2.39.md) and [2.7–2.19](../addons/Highground/docs/changelog-2.7-2.19.md). Historical standalone changelogs remain available in Git history.
 
 Run `python3 scripts/check_links.py` to check relative links and headings in tracked Markdown. To include new files, pass a file or directory such as `python3 scripts/check_links.py README.md docs`. Keep source files and relative targets inside the checkout and link to original files instead of symlinks. Examples inside code blocks and inline code are skipped.

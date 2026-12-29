@@ -166,9 +166,8 @@ end)
 
 test("suggestion list scrolls through every match", function()
   local sim = new("retail")
-  local buffs = {}
-  for i = 1, 14 do buffs[i] = { name = "Buff " .. i, icon = i } end
-  sim.units.player.buffs = buffs
+  sim.units.player.buffs = {}
+  for i = 1, 14 do sim.units.player.buffs[i] = { name = "Buff " .. i, icon = i } end
   sim:command("macros build")
   local p = sim.ns.Macros.BuildPanel.frame
   p.beforeGroup.header.scripts.OnClick(p.beforeGroup.header)
@@ -180,9 +179,10 @@ test("suggestion list scrolls through every match", function()
   equal(l.more.text, "1-8 OF " .. total, "range shown")
   l.scripts.OnMouseWheel(l, -1)
   equal(l.offset, 1, "mouse wheel scrolls")
+  equal(l.selected, 2, "Tab or Enter will accept a visible suggestion")
   equal(l.rows[1].label.text, l.items[2].text, "rows follow the scroll")
   for _ = 1, 12 do for _, h in ipairs(p.aura.hooks.OnArrowPressed) do h(p.aura, "DOWN") end end
-  equal(l.selected, 13, "arrow keys go past the visible rows")
+  equal(l.selected, 14, "arrow keys advance from the first visible choice")
   assert(l.offset >= 5, "and scroll the selection into view")
   local under = l.rows[8].label.text
   l.rows[8].scripts.OnClick(l.rows[8])

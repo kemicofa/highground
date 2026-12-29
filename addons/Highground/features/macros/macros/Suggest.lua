@@ -215,7 +215,14 @@ end
 -- Give box a suggestion list (Kit.Dropdown.Attach). Call after the box's
 -- own SetScript calls (SetScript drops hooks).
 function Suggest.Attach(box, provider, multiline)
-  Host.Kit.Dropdown.Attach(box, provider, multiline)
+  if multiline then return Host.Kit.Dropdown.Attach(box, provider, true) end
+  -- In a form field, replace the current name through the next separator.
+  -- Keep spaces before commas and any explicit rank or adjacent steps.
+  Host.Kit.Dropdown.Attach(box, function(before, after)
+    local word, items, suffix = provider(before)
+    local tail = after and after:match("^[^,(]*") or ""
+    return word, items, suffix, #(tail:gsub("%s+$", ""))
+  end)
 end
 
 Host.Events({ SPELLS_CHANGED = function() Suggest.ClearSpells() end }, "macros suggest")

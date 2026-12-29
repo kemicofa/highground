@@ -7,8 +7,8 @@ local S, Z = Theme.Space, Theme.Size
 -- uses it. Items: { text, icon?, hint?, value?, disabled? }; icon may be a function
 -- (item) -> texture, looked up when the row is first drawn.
 --   Attach(box, provider[, multiline]): suggestions while typing.
---     provider(textBeforeCursor) -> word, items[, suffix]; accepting puts
---     item.text .. suffix in place of word. Tab accepts; single-line boxes
+--     provider(before, after) -> word, items[, suffix, tailBytes]. Accept
+--     replaces word and tailBytes after the caret. Tab accepts; single-line boxes
 --     also open on focus, accept on Enter and move with Up/Down.
 --   Open(anchor, items, onPick[, opts]): a plain choice list; onPick(item,
 --     index). opts: width, selected (index), onPreview(item), onClose(),
@@ -19,7 +19,15 @@ local S, Z = Theme.Space, Theme.Size
 ---------------------------------------------------------------------------
 local D = { MAX = 8 }
 Kit.Dropdown = D
-local list
+local list, closing
+
+local function CancelClose()
+  if closing then closing.Stop() end
+end
+
+local function Close()
+  if list and list.box and not list.box.wbFocused then D.Hide() end
+end
 
 local function RowH() return Z("row") * math.max(1, ns.Core.FontScale()) end
 local function Available(owner)
@@ -77,7 +85,8 @@ local function Build()
   list:SetScript("OnHide", function(self)
     local close = self.onClose
     self.items, self.box, self.anchor, self.onPick, self.onPreview, self.onClose = nil, nil, nil, nil, nil, nil
-    self.keepOpenFor = nil
+    self.keepOpenFor, self.input = nil, nil
+    CancelClose()
     if close then close() end
   end)
   -- Clicking elsewhere does not take focus from a WoW edit box, so watch for
@@ -217,7 +226,9 @@ function D.Items() return list and list.items end
 function D.Scroll(rows)
   local l = list
   if not (l and l.items) then return end
-  l.offset = math.max(0, math.min(#l.items - (l.visibleRows or D.MAX), l.offset + rows))
+  local visible = l.visibleRows or D.MAX
+  l.offset = math.max(0, math.min(#l.items - visible, l.offset + rows))
+  if l.box then l.selected = math.max(l.offset + 1, math.min(l.selected, l.offset + visible)) end
   Render()
 end
 
@@ -225,6 +236,8 @@ end
 function D.Select(i, hover)
   local l = list
   if not (l and l.items) then return end
+  -- Minimap and panel menus clear the hover highlight with Select(0, true).
+  if not l.items[i] and not (i == 0 and hover and l.onPick) then return end
   l.selected = i
   if not hover then
     if i <= l.offset then l.offset = i - 1
@@ -239,6 +252,13 @@ function D.Hide(suppress)
     if suppress and list.box then list.box.wbSuppressCompletion = true end
     list:Hide()
   end
+end
+
+local function Input(box)
+  local text = box.GetPlainText and box:GetPlainText() or box:GetText() or ""
+  local cursor = box.GetPlainCursor and box:GetPlainCursor()
+    or box.GetCursorPosition and box:GetCursorPosition() or #text
+  return text, cursor
 end
 
 -- Accept item i (default: the selected one).
@@ -258,15 +278,16 @@ function D.Accept(i)
     onPick(it, i)
     return true
   end
-  local text = box.GetPlainText and box:GetPlainText() or box:GetText() or ""
+  local text, cursor = Input(box)
+  if text ~= l.input or box.wbFocused and cursor ~= l.cursor then D.Hide(); return false end
   local start = l.cursor - #l.word
-  local newText = text:sub(1, start) .. it.text .. l.suffix .. text:sub(l.cursor + 1)
+  local newText = text:sub(1, start) .. it.text .. l.suffix .. text:sub(l.cursor + l.tail + 1)
+  local to = start + #it.text + #l.suffix
   D.Hide()
   box.wbAccepting = true
   box.wbSuppressCompletion = true
   -- A completion is a user edit. Recolouring alone suppresses OnTextChanged.
   if box.SetPlainText then box:SetPlainText(newText, true) else box:SetText(newText) end
-  local to = start + #it.text + #l.suffix
   if box.SetPlainCursor then box:SetPlainCursor(to) elseif box.SetCursorPosition then box:SetCursorPosition(to) end
   box.wbAccepting = nil
   return true
@@ -292,13 +313,13 @@ function D.Update(box)
     if list and list.box == box then D.Hide() end
     return
   end
-  local text = box.GetPlainText and box:GetPlainText() or box:GetText() or ""
-  local cursor = box.GetPlainCursor and box:GetPlainCursor()
-    or box.GetCursorPosition and box:GetCursorPosition() or #text
-  local word, items, suffix = provider(text:sub(1, cursor))
+  local text, cursor = Input(box)
+  box.wbCompletionCursor = cursor
+  local word, items, suffix, tail = provider(text:sub(1, cursor), text:sub(cursor + 1))
   if not items or #items == 0 then return D.Hide() end
   local l = Show(box, items)
   l.box, l.anchor, l.word, l.suffix, l.cursor = box, box, word or "", suffix or "", cursor
+  l.input, l.tail = text, tail or 0
   Render()
 end
 
@@ -306,17 +327,23 @@ end
 function D.Attach(box, provider, multiline)
   box.wbDropdown = provider
   box.wbMultiline = multiline
-  box:HookScript("OnEditFocusGained", function(self) self.wbFocused = true; self.wbSuppressCompletion = nil end)
+  box:HookScript("OnEditFocusGained", function(self)
+    if list and list.box == self then CancelClose() end
+    self.wbFocused, self.wbSuppressCompletion = true, nil
+  end)
   box:HookScript("OnEditFocusLost", function(self)
     self.wbFocused = false
-    local function close() if not self.wbFocused and list and list.box == self then D.Hide() end end
-    if C_Timer and C_Timer.After then C_Timer.After(0.2, close) else close() end
+    if not list or list.box ~= self then return end
+    -- Focus moves on mouse down. Give the row click time to land.
+    closing = closing or ns.Util.Delay("close autocomplete", true)
+    if closing.Start(0.2, Close) == false then Close() end
   end)
   box:HookScript("OnTextChanged", function(self)
     if not self.wbAccepting and not self.wbColoring then self.wbSuppressCompletion = nil; D.Update(self) end
   end)
-  box:SetScript("OnTabPressed", function() D.Accept() end)
-  box:HookScript("OnEscapePressed", function() D.Hide(true) end)
+  local function Accept(self) if list and list.box == self then D.Accept() end end
+  box:SetScript("OnTabPressed", Accept)
+  box:HookScript("OnEscapePressed", function(self) if list and list.box == self then D.Hide(true) end end)
   if multiline then
     box:HookScript("OnCursorChanged", function(self, x, y, _, height)
       self.wbCaret = { x = x, y = y, height = height }
@@ -327,7 +354,11 @@ function D.Attach(box, provider, multiline)
     return -- Enter and arrows keep their editing meaning
   end
   box:HookScript("OnEditFocusGained", function(self) D.Update(self) end)
-  box:HookScript("OnEnterPressed", function() D.Accept() end)
+  box:HookScript("OnEnterPressed", Accept)
+  box:HookScript("OnCursorChanged", function(self)
+    if self.wbFocused and not self.wbAccepting and not self.wbSuppressCompletion
+      and (not D.IsShown() or list.box == self) and self:GetCursorPosition() ~= self.wbCompletionCursor then D.Update(self) end
+  end)
   box:HookScript("OnArrowPressed", function(_, key)
     if not (list and list:IsShown() and list.box == box) then return end
     local n = #list.items

@@ -14,10 +14,10 @@ import re
 import shutil
 import stat
 from tempfile import TemporaryDirectory
-import xml.etree.ElementTree as ET
 import zipfile
 
 import addons
+import manifests
 import package_assets
 
 SUMMARY_MAX = 200  # CurseForge truncates the project summary past about this length
@@ -56,31 +56,16 @@ def package_files(addon):
     base = addon.path
     repo = base.resolve().parent.parent
 
-    def add(relative, *, loaded=True):
-        relative = Path(str(relative).replace("\\", "/"))
+    def add(relative):
+        if relative in files:
+            return
         path = base / relative
-        if relative.is_absolute() or ".." in relative.parts or not path.resolve().is_relative_to(repo):
+        if not path.resolve().is_relative_to(repo):
             raise ValueError(f"Package path escapes the addon: {relative}")
         if not path.is_file():
             raise ValueError(f"Missing package file: {relative}")
-        if relative in (runtime if loaded else files):
-            return
         files.add(relative)
-        if not loaded:
-            return
-        runtime.add(relative)
-        if path.suffix == ".toc":
-            for line in path.read_text(encoding="utf-8-sig").splitlines():
-                line = line.strip()
-                if line and not line.startswith("#"):
-                    add(relative.parent / line.replace("\\", "/"))
-        elif path.suffix == ".xml":
-            for node in ET.parse(path).iter():
-                if node.tag.rsplit("}", 1)[-1] in {"Script", "Include"} and "file" in node.attrib:
-                    add(relative.parent / node.attrib["file"].replace("\\", "/"))
 
-    for toc in addons.tocs(base):
-        add(toc.name)
     # WoW reads the addon-list icon directly from TOC metadata.
     icon = addons.field(base, "IconTexture")
     if icon:
@@ -88,16 +73,25 @@ def package_files(addon):
         icon = icon.replace("\\", "/")
         if not icon.startswith(prefix):
             raise ValueError(f"{addon.name}: IconTexture must belong to its addon folder")
-        add(icon[len(prefix):], loaded=False)
+        add(manifests.local_path(icon[len(prefix):]))
     for pattern in (addons.field(base, "X-Package-Files") or "").split():
-        matches = sorted(p for p in base.glob(pattern) if p.is_file())
+        matches = [p for p in base.glob(manifests.local_path(pattern).as_posix()) if p.is_file()]
         if not matches:
             raise ValueError(f"{addon.name}: nothing matches X-Package-Files {pattern}")
         for path in matches:
-            # Bindings.xml loads without a TOC entry. Visit its includes
-            # even if a different package glob already picked them up.
-            add(path.relative_to(base), loaded=path == base / "Bindings.xml")
+            add(path.relative_to(base))
+
+    # Visit a separate load graph per client even when most files are shared.
+    bindings = Path("Bindings.xml")
+    automatic = [bindings] if bindings in files else []
+    for toc in addons.tocs(base):
+        add(Path(toc.name))
+        runtime.add(Path(toc.name))
+        entries = manifests.toc_entries(toc) + automatic
+        runtime.update(manifests.load_order(base, entries, add))
     package_assets.validate(addon, files, runtime)
+    if (base / bindings).is_file() and not automatic:
+        raise ValueError(f"{addon.name}: list Bindings.xml in X-Package-Files")
     return sorted(files)
 
 

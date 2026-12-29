@@ -7,6 +7,8 @@ editable artwork belong outside addon packages, even inside a media folder.
 """
 import re
 
+import addons
+
 
 # Source paths are repository-relative, after resolving package symlinks.
 # Each (reader, literal) must be present in this particular addon's runtime.
@@ -72,7 +74,7 @@ def validate(addon, files, runtime):
     icons = set()
     for path in runtime:
         if path.suffix == '.toc':
-            for icon in re.findall(r'^## IconTexture: (.+)$', (base / path).read_text(), re.M):
+            for icon in addons.toc_field(base / path, "IconTexture"):
                 icons.add(icon.replace('\\', '/').removeprefix(f'Interface/AddOns/{addon.name}/'))
     for path, source in sources.items():
         if path in runtime and path.suffix in {'.toc', '.lua', '.xml'}:

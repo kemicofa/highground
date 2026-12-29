@@ -342,7 +342,7 @@ t.test("simulators reuse compiled files without sharing state", function()
   assert(os.execute("mkdir " .. dir) == 0)
   local toc, lua = dir .. "/Fixture.toc", dir .. "/Fixture.lua"
   local function write(path, text) local f = assert(io.open(path, "w")); f:write(text); f:close() end
-  write(toc, lua .. "\n")
+  write(toc, "Fixture.lua\n")
   write(lua, "local _, ns = ...\nns.count = (ns.count or 0) + 1\nns.read = function() return Marker end\n")
   local function load()
     return runtime("cata", nil, function(s, env) s.addon, s.manifest, env.Marker = "Fixture", toc, {} end)

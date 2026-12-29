@@ -96,13 +96,14 @@ equal(a, 1, "released slots do not leak earlier arguments")
 -- Guards on every event: no argument or result tables after warm-up.
 local function Add(x, y) return x + y end
 Util.Guard("warm", Add, 1, 2)
-if jit then jit.off() end -- trace compilation is counted as allocation
+local compiling = jit and jit.status()
+if compiling then jit.off() end -- trace compilation is counted as allocation
 collectgarbage("collect"); collectgarbage("stop")
 local before = collectgarbage("count")
 for i = 1, 200 do Util.Guard("hot", Add, i, 1) end
 local grown = collectgarbage("count") - before
 collectgarbage("restart")
-if jit then jit.on() end
+if compiling then jit.on() end
 assert(grown < 1, "Guard allocates per call: " .. grown .. " KiB")
 local ran = 0
 ok, a = Util.RunGuarded("void", function() ran = ran + 1; return "ignored" end)

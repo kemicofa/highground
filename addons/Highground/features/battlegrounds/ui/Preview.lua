@@ -90,6 +90,9 @@ function Preview.Start(guided)
       local capping = table.remove(rows)
       Timers.ShowRows(obj, rows)
       rows[#rows + 1] = capping
+      -- We joined during the assault on the mine. Vexa is trying to
+      -- defend it. Only the visible cast has a time to share.
+      rows[#rows + 1] = Row({ team = me, color = Timers.TeamColor(me), text = capping.place }, "CAP")
       Timers.ShowRows(obj, rows)
     end
   end

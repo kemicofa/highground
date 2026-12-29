@@ -823,7 +823,7 @@ assert((ns.Locale or HighgroundLocale):Register("ptBR", {
   ["highground.coachsamples.the_crest_shows_whose_graveyard_it_is.066ede"] = "O brasão indica um cemitério inimigo. Passe o cursor sobre a linha para ver que a estimativa veio de um aliado. Uma ressurreição observada tem prioridade. -- indica tempo desconhecido.",
   ["highground.coachsamples.a_base_is_changing_hands.727ef3"] = "Uma base está mudando de mãos",
   ["highground.coachsamples.enable_objective_timers_in_game.015f04"] = "Ativar temporizadores de objetivos no jogo",
-  ["highground.coachsamples.cap_is_the_countdown_after_a_base.cf7dc3"] = "CAPT. é a contagem regressiva depois que uma base é atacada. CAPTURANDO marca uma tentativa observada de capturá-la.",
+  ["highground.coachsamples.cap_is_the_countdown_after_a_base.cf7dc3"] = "{capture} mostra quanto falta para a base mudar de mãos. Se aparecer --, o início é desconhecido e não há tempo para compartilhar. {attempt} indica uma tentativa de captura.",
   ["highground.coachsamples.plan_around_the_score.9c8157"] = "Planeje em torno da pontuação",
   ["highground.coachsamples.enable_win_forecast_in_game.2bd09b"] = "Ativar a previsão de vitória no jogo",
   ["highground.coachsamples.forecast_shows_who_wins_and_when.5bea6d"] = "A PREVISÃO estima quem vencerá e quando. Aqui o adversário precisa de quatro bases. Defender a serraria reduz pela metade o tempo para vencer. O painel aguarda placares consistentes.",

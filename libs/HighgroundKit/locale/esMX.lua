@@ -823,7 +823,7 @@ assert((ns.Locale or HighgroundLocale):Register("esMX", {
   ["highground.coachsamples.the_crest_shows_whose_graveyard_it_is.066ede"] = "El emblema indica un cementerio enemigo. Pasa el cursor para ver que la estimación viene de un compañero. Una resurrección observada tiene prioridad. -- indica que se desconoce el tiempo.",
   ["highground.coachsamples.a_base_is_changing_hands.727ef3"] = "Una base está cambiando de manos",
   ["highground.coachsamples.enable_objective_timers_in_game.015f04"] = "Activar temporizadores de objetivos en el juego",
-  ["highground.coachsamples.cap_is_the_countdown_after_a_base.cf7dc3"] = "CAPT. es la cuenta atrás después de que se asalta una base. TOMA marca un intento observado de capturarla.",
+  ["highground.coachsamples.cap_is_the_countdown_after_a_base.cf7dc3"] = "{capture} indica cuánto falta para tomar la base. Si ves --, se desconoce el inicio y no hay tiempo que compartir. {attempt} indica un intento de captura.",
   ["highground.coachsamples.plan_around_the_score.9c8157"] = "Planifica según la puntuación",
   ["highground.coachsamples.enable_win_forecast_in_game.2bd09b"] = "Activar el pronóstico de victoria en el juego",
   ["highground.coachsamples.forecast_shows_who_wins_and_when.5bea6d"] = "El PRONÓSTICO estima quién ganará y cuándo. Aquí el rival necesita cuatro bases. Defender el aserradero reduce a la mitad el tiempo para ganar. El panel espera a que los marcadores concuerden.",

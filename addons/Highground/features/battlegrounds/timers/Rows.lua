@@ -25,7 +25,8 @@ function Pool:New()
   end
   row.tag, row.color, row.text, row.detail, row.time = nil, nil, nil, nil, nil
   row.left, row.total, row.frac, row.est, row.die, row.waveSource = nil, nil, nil, nil, nil, nil
-  row.kind, row.team, row.node, row.icon, row.place, row.who = nil, nil, nil, nil, nil, nil
+  row.kind, row.team, row.node, row.deadline = nil, nil, nil, nil
+  row.icon, row.place, row.who = nil, nil, nil
   return row
 end
 function Pool:Add()

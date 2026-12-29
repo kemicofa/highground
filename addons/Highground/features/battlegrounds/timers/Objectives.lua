@@ -60,7 +60,7 @@ function Timers.ObjectiveRows(now)
   wipe(caps)
   for _, n in pairs(Timers.nodes) do
     -- (a capture 20s past its timer that the map never resolved: drop it)
-    if n.assault and not (n.capEnd and now - n.capEnd > 20) then
+    if n.assault and not n.resolution and not (n.capEnd and now - n.capEnd > 20) then
       caps[#caps + 1] = n
     end
   end
@@ -71,6 +71,7 @@ function Timers.ObjectiveRows(now)
     args.from.value2 = n.owner and TEAM_NAME[n.owner]
     row.text = n.name .. (n.owner and n.owner ~= n.assault and ns.Locale:Format("battlegrounds.objectives.from_value2.47ce47", args.from) or "")
     row.place = n.name
+    row.deadline = n.capEnd
     row.left = n.capEnd and n.capEnd - now
     row.total = n.capEnd and n.capStart and (n.capEnd - n.capStart) or Timers.CapTime()
   end
@@ -155,6 +156,15 @@ local ROW_KEYS = { CAP = "battlegrounds.share.cap", LOCK = "battlegrounds.share.
 function Timers.ObjectiveChatText(row)
   local a, kind = ShareArgs(row), row.kind
   if not a.time then return nil end
+  -- A POI can change between painting a row and releasing the mouse.
+  -- Never send the last assault after a defense or a new contest.
+  if kind == "CAP" and row.node then
+    local n = row.node
+    if Timers.nodes[row.place] ~= n or n.assault ~= row.team or not n.capEnd or n.capEnd ~= row.deadline then return nil end
+    local left = n.capEnd - GetTime()
+    if left < 0.5 then return nil end -- rounds to zero
+    a.time = Timers.Clock(left)
+  end
   if kind == "CAPPING" then
     return a.who and a.team and ns.Locale:Format(a.place and "battlegrounds.share.capping" or "battlegrounds.share.capping_unplaced", a) or nil
   end

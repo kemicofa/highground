@@ -823,7 +823,7 @@ assert(ns.Locale:Register("enUS", {
   ["highground.coachsamples.the_crest_shows_whose_graveyard_it_is.066ede"] = "The crest marks an enemy graveyard. Hover to see that this estimate came from a teammate. An observed revival takes priority. -- means the time is unknown.",
   ["highground.coachsamples.a_base_is_changing_hands.727ef3"] = "A base is changing hands",
   ["highground.coachsamples.enable_objective_timers_in_game.015f04"] = "Enable objective timers in game",
-  ["highground.coachsamples.cap_is_the_countdown_after_a_base.cf7dc3"] = "CAP is the countdown after a base is assaulted. CAPPING marks an observed attempt to capture it.",
+  ["highground.coachsamples.cap_is_the_countdown_after_a_base.cf7dc3"] = "{capture} shows when a base will change hands. If you see --, the start is unknown and there’s no countdown to share. {attempt} marks a player’s capture attempt.",
   ["highground.coachsamples.plan_around_the_score.9c8157"] = "Plan around the score",
   ["highground.coachsamples.enable_win_forecast_in_game.2bd09b"] = "Enable win forecast in game",
   ["highground.coachsamples.forecast_shows_who_wins_and_when.5bea6d"] = "FORECAST estimates who wins and when. Here the other team needs four bases. Defending the Lumber Mill cuts your time to win in half. The panel waits for consistent scores.",

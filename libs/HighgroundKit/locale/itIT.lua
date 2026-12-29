@@ -823,7 +823,7 @@ assert((ns.Locale or HighgroundLocale):Register("itIT", {
   ["highground.coachsamples.the_crest_shows_whose_graveyard_it_is.066ede"] = "Lo stemma indica un cimitero nemico. Passa il mouse sulla riga per vedere che la stima proviene da un alleato. Una resurrezione osservata ha la precedenza. -- indica un tempo sconosciuto.",
   ["highground.coachsamples.a_base_is_changing_hands.727ef3"] = "Una base sta passando di mano",
   ["highground.coachsamples.enable_objective_timers_in_game.015f04"] = "Abilita i timer degli obiettivi nel gioco",
-  ["highground.coachsamples.cap_is_the_countdown_after_a_base.cf7dc3"] = "CONQ. è il conto alla rovescia dopo l'assalto a una base. PRESA indica un tentativo osservato di conquistarla.",
+  ["highground.coachsamples.cap_is_the_countdown_after_a_base.cf7dc3"] = "{capture} mostra il tempo alla conquista della base. Con -- l’inizio è ignoto e non c’è un tempo da condividere. {attempt} indica un tentativo di conquista.",
   ["highground.coachsamples.plan_around_the_score.9c8157"] = "Pianifica in base al punteggio",
   ["highground.coachsamples.enable_win_forecast_in_game.2bd09b"] = "Attiva la previsione di vittoria in gioco",
   ["highground.coachsamples.forecast_shows_who_wins_and_when.5bea6d"] = "La PREVISIONE stima chi vincerà e quando. Qui servono quattro basi agli avversari. Difendere la segheria dimezza il tempo per vincere. Il riquadro attende punteggi coerenti.",

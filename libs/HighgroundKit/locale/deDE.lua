@@ -823,7 +823,7 @@ assert((ns.Locale or HighgroundLocale):Register("deDE", {
   ["highground.coachsamples.the_crest_shows_whose_graveyard_it_is.066ede"] = "Das Wappen kennzeichnet einen feindlichen Friedhof. Beim Überfahren siehst du, dass ein Teammitglied diese Schätzung gemeldet hat. Eine beobachtete Wiederbelebung hat Vorrang. -- bedeutet, dass die Zeit unbekannt ist.",
   ["highground.coachsamples.a_base_is_changing_hands.727ef3"] = "Eine Basis wechselt den Besitzer",
   ["highground.coachsamples.enable_objective_timers_in_game.015f04"] = "Ziel-Timer im Spiel aktivieren",
-  ["highground.coachsamples.cap_is_the_countdown_after_a_base.cf7dc3"] = "CAP ist der Countdown, nachdem eine Basis angegriffen wurde. EROBERT markiert einen beobachteten Versuch, sie zu erobern.",
+  ["highground.coachsamples.cap_is_the_countdown_after_a_base.cf7dc3"] = "{capture} zeigt die Zeit bis zur Eroberung. Bei -- ist der Beginn unbekannt und es gibt keine Zeit zu teilen. {attempt} zeigt einen Eroberungsversuch.",
   ["highground.coachsamples.plan_around_the_score.9c8157"] = "Nach dem Punktestand planen",
   ["highground.coachsamples.enable_win_forecast_in_game.2bd09b"] = "Siegprognose im Spiel aktivieren",
   ["highground.coachsamples.forecast_shows_who_wins_and_when.5bea6d"] = "Die PROGNOSE schätzt, wer wann gewinnt. Hier braucht das andere Team vier Basen. Verteidigt ihr das Sägewerk, halbiert sich die Zeit bis zum Sieg. Die Anzeige wartet auf stimmige Punktestände.",

@@ -39,11 +39,11 @@ local function Items()
   end
   for _, unit in ipairs(Core.TeamUnits(W.units)) do
     local _, class = ns.Util.call(UnitClass, unit)
-    if Core.plain(class) and Core.HealerClass(class) then
-      local key = Core.TeamKey(unit)
+    local key = Core.CanonUnit(unit)
+    if key and Core.plain(class) and Core.HealerClass(class) then
       local healer, by = Core.TeamHealer(unit, key)
       local tag = Core.HealerTag(key)
-      W.items[#W.items + 1] = { unit = unit, name = Core.DisplayName(Core.FullUnitName(unit)), class = class,
+      W.items[#W.items + 1] = { unit = unit, key = key, name = Core.DisplayName(key), class = class,
         healer = healer, by = by, spec = tag and tag.spec }
     end
   end
@@ -54,8 +54,10 @@ local function Toggle(item)
   if W.sample then
     item.healer, item.by = not item.healer, "hand"
     W.Refresh()
-  elseif item.unit then
-    Core.SetTeamHealer(item.unit, not item.healer)
+  elseif item.key then
+    -- Group tokens can change owners before GROUP_ROSTER_UPDATE.
+    local unit = Core.TeamUnitByName(item.key)
+    if not unit or Core.SetTeamHealer(unit, not item.healer) == nil then W.Refresh() end
   end
 end
 

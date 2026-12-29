@@ -144,6 +144,8 @@ Use `new("forever", savedSettings)` for the Retail manifest with WoW Forever’s
 
 `tests/battleground_forecast_test.lua` exercises scoreboard updates, localized thousands separators, hidden and mismatched widgets, incomplete learning intervals, damaged rates, simultaneous captures, defenses and the translated forecast shown on screen and in chat.
 
+`luajit tests/teammate_names_test.lua` exercises ambiguous names, Forever surnames, quoted icons, role changes, delayed names, roster moves and both command pages. Run `luajit tests/simulation_test.lua teamhealers` for late, missing, cancelled or rejected inspections and to check that opening WoW’s Inspect window takes priority.
+
 `tests/battleground_observers_test.lua` checks both map views after group changes, cross-realm namesakes, Forever surnames, contested base announcements, teammate areas and which sightings can be shared.
 
 `tests/profile_identity_test.lua` exercises delayed or restricted character details, realm and surname collisions, recovery of old size layouts and sparse imports, stale confirmations, command availability, invalid codes and the work done during profile browsing.

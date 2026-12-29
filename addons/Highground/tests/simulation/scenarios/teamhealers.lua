@@ -258,3 +258,101 @@ test("saved healer marks keep the spec history's limits: pruned after login and 
   equal(tags["Later-Realm"], nil, "and again once per match")
   sim:assertHealthy()
 end)
+
+local function request(setup)
+  local sim = new("retail", nil, forever)
+  local units = team(sim)
+  local asked = inspection(sim, { [units.raid2.guid] = { 0, 0, 31 } })
+  local C = sim.ns.Core
+  local key = C.CanonUnit("raid2")
+  sim:enemy("Enemy")
+  if setup then setup(sim, C, units) end
+  sim:join()
+  return sim, C, units, key, asked
+end
+
+test("WoW Forever: unreadable teammate talents never fall back to the player's own build", function()
+  local sim, C, units, key = request()
+  sim.ns.Api.InspectTalentTreePoints = function() return nil end
+  sim.ns.Api.TalentTreePoints = function() return { { spent = 0 }, { spent = 0 }, { spent = 31 } } end
+  sim:event("INSPECT_READY", units.raid2.guid)
+  assert(not C.HealerTag(key))
+  sim:assertHealthy()
+end)
+
+test("WoW Forever: a roster slot can move before the inspect reply", function()
+  local sim, C, u, key = request()
+  sim.units.raid2, sim.units.raid3 = sim.units.raid3, sim.units.raid2
+  sim:event("INSPECT_READY", u.raid2.guid)
+  assert(C.HealerTag(key) and C.HealerTag(key).healer)
+  assert(not C.HealerTag(C.CanonUnit("raid2")), "no mark for the replacement")
+  sim:assertHealthy()
+end)
+
+test("WoW Forever: stale or cancelled inspect replies leave no mark", function()
+  local cases = {
+    departed = function(s) s.units.raid2 = nil end,
+    replaced = function(s) s.units.raid2 = { name = "Axel", classID = 7, guid = "Player-1-77" } end,
+    disabled = function(s) s.env.HighgroundDB.healerInspect = false end,
+    preview = function(_, C) C.testMode = true end,
+    late = function(s, C) s.now = s.now + C.INSPECT_WAIT end,
+    inactive = function(_, C) C.active = false end,
+    newzone = function(s) s:leave() end,
+  }
+  for why, before in pairs(cases) do
+    local s, C, units, key = request()
+    before(s, C)
+    s:event("INSPECT_READY", units.raid2.guid)
+    assert(not C.HealerTag(key), why)
+    s:assertHealthy()
+  end
+end)
+
+test("WoW Forever: opening Inspect takes precedence over a pending request", function()
+  local sim, C, u, key, asked = request()
+  local clears = 0
+  sim.env.ClearInspectPlayer = function() clears = clears + 1 end
+  sim.env.InspectFrame = sim.env.CreateFrame("Frame", nil, sim.env.UIParent)
+  sim.env.InspectFrame:Show()
+  sim:event("INSPECT_READY", u.raid2.guid)
+  assert(not C.HealerTag(key))
+  sim:advance(4)
+  equal(clears, 0, "the player's own inspect is untouched")
+  equal(#asked, 1, "no new work while Inspect is open")
+  sim.env.InspectFrame:Hide()
+  sim:advance(2)
+  assert(#asked > 1, "inspecting resumes")
+  sim:assertHealthy()
+end)
+
+test("WoW Forever: a failed request yields to other teammates after the usual gap", function()
+  for _, throws in ipairs({ true, false }) do
+    local sim, C, _, key, asked = request(function(s)
+      local notify = s.env.NotifyInspect
+      s.env.NotifyInspect = function(unit)
+        if unit ~= "raid2" then return notify(unit) end
+        if throws then error("out of range") end
+        return false
+      end
+    end)
+    assert(not C.HealerTag(key))
+    sim:advance(C.INSPECT_GAP + 0.3)
+    equal(asked[1], "raid4", "no stale pending request")
+    sim:assertHealthy()
+  end
+end)
+
+test("WoW Forever: a GUID missing at request time can resolve before the reply", function()
+  local real
+  local s, C, u, key = request(function(sim)
+    real = sim.env.UnitGUID
+    sim.env.UnitGUID = function(unit) if unit ~= "raid2" then return real(unit) end end
+  end)
+  s.env.UnitGUID = real
+  s.ns.Api.InspectTalentTreePoints = function() return { { spent = 0 }, { spent = 0 }, { spent = 31 } } end
+  s:event("INSPECT_READY", u.raid3.guid)
+  assert(not C.HealerTag(key), "an unrelated answer must not take the request")
+  s:event("INSPECT_READY", u.raid2.guid)
+  assert(C.HealerTag(key) and C.HealerTag(key).healer)
+  s:assertHealthy()
+end)

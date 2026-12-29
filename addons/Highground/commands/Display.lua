@@ -150,7 +150,8 @@ end
 function Commands.healer(arg, msg, say)
   local name = msg:match("^%S+%s+(.-)%s*$")
   if name and name ~= "" then
-    local unit = Core.TeamUnitByName(name)
+    local unit, why = Core.TeamUnitByName(name)
+    if why == "ambiguous" then return say(ns.Locale:Get("team.name.ambiguous")) end
     if not unit then return say(ns.Locale:Format("highground.display.no_teammate_named_name.0a00e4", { name = name })) end
     return Core.ToggleTeamHealer(unit, say)
   end

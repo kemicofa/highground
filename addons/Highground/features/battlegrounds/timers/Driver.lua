@@ -16,6 +16,15 @@ local function Idle()
   end
   Timers.HideWindows()
 end
+-- POI and announcement events can arrive before the first timer update.
+-- Start the match before recording them so the next update keeps them.
+local function PrepareMatch()
+  local mapID = Timers.MapID()
+  if mapID ~= Timers.currentMap or Timers.RulesKey() ~= Timers.currentRulesKey or ns.MatchSerial ~= Timers.currentMatch then
+    Timers.Reset(mapID)
+  end
+  return mapID
+end
 local function Tick(dt)
   local live = ns.IsActive and ns.IsActive()
   if Timers.previewing then
@@ -23,17 +32,14 @@ local function Tick(dt)
     Timers.previewing = nil
   end
   if not live or not Timers.Enabled() then return Idle() end
-  local mapID = Timers.MapID()
-  if mapID ~= Timers.currentMap or Timers.RulesKey() ~= Timers.currentRulesKey or ns.MatchSerial ~= Timers.currentMatch then
-    Timers.Reset(mapID)
-  end
+  local mapID = PrepareMatch()
   slowT, sendT = slowT + dt, sendT + dt
   Call("timers team", Timers.ScanTeam)
   Call("timers window", Timers.UpdateWindow, GetTime())
   if slowT >= 1 then
     slowT = 0
     Call("timers graveyards", Timers.SyncConfiguredGYs, mapID)
-    Call("timers nodes", Timers.ScanNodes)
+    Call("timers nodes", Timers.ScanNodes, mapID)
     Call("timers guides", Timers.ScanGuides)
   end
   if sendT >= 2 then
@@ -47,15 +53,21 @@ end
 -- Runs in a tracked battleground or while previewing; stopping clears it.
 ns.PvPEvents.Every(0.25, Tick, "timers", function() return Timers.previewing or Live() end, "battlegrounds", Idle)
 local function NodeChat(event, msg)
-  if Live() then Guard("timers node announcement", Timers.OnNodeChat, event, msg) end
+  if Live() then
+    PrepareMatch()
+    Guard("timers node announcement", Timers.OnNodeChat, event, msg)
+  end
 end
 local handlers = {
   GROUP_ROSTER_UPDATE = function() Timers.groupChanged = true end,
   AREA_POIS_UPDATED = function()
-    if Live() then Call("timers nodes", Timers.ScanNodes) end
+    if Live() then
+      Call("timers nodes", Timers.ScanNodes, PrepareMatch())
+    end
   end,
   CHAT_MSG_BG_SYSTEM_ALLIANCE = NodeChat,
   CHAT_MSG_BG_SYSTEM_HORDE = NodeChat,
+  CHAT_MSG_BG_SYSTEM_NEUTRAL = NodeChat,
 }
 Util.Events(handlers, "timers events", "battlegrounds")
 -- Score widgets and the scoreboard: the win forecast reads them again.

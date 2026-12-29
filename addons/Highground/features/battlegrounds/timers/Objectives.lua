@@ -63,7 +63,7 @@ function Timers.ObjectiveRows(now)
   wipe(caps)
   for _, n in pairs(Timers.nodes) do
     -- (a capture 20s past its timer that the map never resolved: drop it)
-    if n.assault and not (n.capEnd and now - n.capEnd > 20) then
+    if n.assault and not n.resolution and not (n.capEnd and now - n.capEnd > 20) then
       caps[#caps + 1] = n
     end
   end
@@ -74,6 +74,7 @@ function Timers.ObjectiveRows(now)
     args.from.value2 = n.owner and TEAM_NAME[n.owner]
     row.text = n.name .. (n.owner and n.owner ~= n.assault and ns.Locale:Format("battlegrounds.objectives.from_value2.47ce47", args.from) or "")
     row.place = n.name
+    row.deadline = n.capEnd
     row.left = n.capEnd and n.capEnd - now
     row.total = n.capEnd and n.capStart and (n.capEnd - n.capStart) or Timers.CapTime()
   end
@@ -202,6 +203,7 @@ local function ReportTime(row)
   elseif row.node then
     local n = row.node
     if Timers.nodes[row.place] ~= n then return nil end
+    if kind == "CAP" and (n.assault ~= row.team or n.capEnd ~= row.deadline) then return nil end
     if kind == "LOCK" and (n.owner ~= row.team or n.holdEnd ~= row.deadline) then return nil end
     if kind == "RESET" and n.resetEnd ~= row.deadline then return nil end
   end

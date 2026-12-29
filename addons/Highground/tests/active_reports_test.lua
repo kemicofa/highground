@@ -267,4 +267,26 @@ t.test("losing a base retires its wave and a defense retires its capture pin", f
   s:assertHealthy()
 end)
 
+t.test("hold and reset rows stop sharing when the base changes state", function()
+  local s, T = match()
+  s:poi(38)
+  local n = T.nodes.Stables
+  local function line(kind)
+    for _, row in ipairs(T.ObjectiveRows(s.now)) do
+      if row.kind == kind then return row end
+    end
+    error("missing " .. kind .. " row")
+  end
+  n.holdEnd = s.now + 30
+  local r = line("LOCK")
+  assert(T.ObjectiveChatText(r):find("30s", 1, true))
+  n.holdEnd, n.resetEnd, n.owner = nil, s.now + 5, nil
+  t.equal(T.ObjectiveChatText(r), nil, "expired hold")
+  r = line("RESET")
+  assert(T.ObjectiveChatText(r):find("5s", 1, true))
+  s:poi(39)
+  t.equal(T.ObjectiveChatText(r), nil, "assault after reset")
+  s:assertHealthy()
+end)
+
 t.finish("Live reports: " .. t.tests .. " scenarios, " .. t.failures .. " failures")

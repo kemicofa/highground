@@ -107,14 +107,17 @@ Waves come every 30 seconds, or every 45 seconds in rated battlegrounds. If the 
 
 **One clock or one per graveyard.** Some servers run a single resurrection clock for the whole battleground. Every graveyard and both teams share the wave timing, and capturing a base does not restart it. Others time each spirit guide separately. Highground tells which by comparing exact waves seen at two different graveyards, for example your own spirit healer countdown and an enemy spirit guide's cast. The verdict is saved across matches. Highground checks the learned positions and timing samples for the current map and rules, keeping valid observations even after a gap in the saved list. WoW Forever needs no verdict: graveyards there from the match start (both starts, and in Alterac Valley each side's first bases) spawned together and share a clock, while a captured base's graveyard starts its own at capture. Your countdown at your start therefore also times the enemy's start; in Warsong Gulch both base graveyards are listed from the start. In Arathi Basin a captured base's waves came about 4.4 seconds after the capture, plus whole cycles (`resurrection.captureDelay`). In an Alterac Valley match (2026-11-29), towers, bunkers and graveyards took 300 to 301 seconds by their map icons, and your waves at Iceblood Graveyard kept one 31.5-second cycle all match; whether its other first bases share that clock, and the capture delay there, were not observed. In Arathi Basin and Darkspear Islands there, a release without a release position is at your start, since base graveyards give one. A teammate's resurrection with no position there times nothing, since it could be at any of the team's graveyards. Once one shared clock is confirmed, a single exact observation times every graveyard on the map, including the enemy's, and capture-time estimates are ignored. Until it is confirmed, a graveyard never borrows another's clock. `/hg timers` shows the period and the clock verdict.
 
-Base capture countdowns start at the "has assaulted" announcement, which is more precise than the map icon. The capture duration is learned from full assaults seen from announcement to capture. After three captures on a map and mode, their median replaces the configured duration, and `/hg timers` shows the duration in use. Captures seen without their start, and implausible durations, are not counted.
+A base capture countdown starts with the assault announcement or a change to a contested map icon. Joining with an already contested icon gives no start time by itself. A matching announcement within ten seconds of the first observation can supply the time. Repeated announcements and changes to the icon’s artwork do not restart it. A known attacker’s team takes precedence over the icon’s faction.
+
+A defense or capture ends the previous countdown on the panel and map. The next assault needs its own start, even if the map skips the moment when the base changed hands. Only full captures with a known start and a plausible duration teach the timer. After three captures on a map and mode, their median replaces the configured duration. `/hg timers` shows the duration in use.
 
 Each base is tracked from its map icon ([features/battlegrounds/timers/Nodes.lua](../features/battlegrounds/timers/Nodes.lua)):
 
 ```mermaid
 stateDiagram-v2
   [*] --> Owned: first scan, owner icon
-  [*] --> Neutral: first scan, no owner
+  [*] --> Neutral: first scan, neutral icon
+  [*] --> Assaulted: first scan, contested icon
   Neutral --> Assaulted: contested icon
   Owned --> Assaulted: contested icon
   Assaulted --> Owned: icon shows a team<br/>graveyard clock starts, duration learned if start was seen
@@ -122,8 +125,6 @@ stateDiagram-v2
   Owned --> Reset: hold time ends (rules with holdSeconds)
   Reset --> Neutral: reset time ends
 ```
-
-A countdown starts at the announcement when one arrived within 10 seconds of the icon change, otherwise at the scan. A base first seen already contested has no countdown.
 
 A graveyard belongs to one base. A nearby graveyard already tied to another base is never reused, and another base changing hands never clears its clock: Alterac Valley's Stormpike Graveyard and Aid Station stand 0.07 of the map apart, and Iceblood Tower 0.03 from Iceblood Graveyard.
 

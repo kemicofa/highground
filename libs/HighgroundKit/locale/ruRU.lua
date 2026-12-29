@@ -829,7 +829,7 @@ assert((ns.Locale or HighgroundLocale):Register("ruRU", {
   ["highground.coachsamples.the_crest_shows_whose_graveyard_it_is.066ede"] = "Герб обозначает вражеское кладбище. Наведите курсор на строку, чтобы увидеть, что оценку прислал союзник. Замеченное воскрешение важнее оценки. -- означает, что время неизвестно.",
   ["highground.coachsamples.a_base_is_changing_hands.727ef3"] = "База меняет владельцев",
   ["highground.coachsamples.enable_objective_timers_in_game.015f04"] = "Включить таймеры задач в игре",
-  ["highground.coachsamples.cap_is_the_countdown_after_a_base.cf7dc3"] = "ЗАХВАТ — обратный отсчет после атаки на базу. БЕРУТ отмечает замеченную попытку ее захватить.",
+  ["highground.coachsamples.cap_is_the_countdown_after_a_base.cf7dc3"] = "{capture} показывает время до захвата базы. Если стоит --, начало неизвестно и сообщить время нельзя. {attempt} означает попытку захвата.",
   ["highground.coachsamples.plan_around_the_score.9c8157"] = "Планируйте с учетом счета",
   ["highground.coachsamples.enable_win_forecast_in_game.2bd09b"] = "Включить прогноз победы в игре",
   ["highground.coachsamples.forecast_shows_who_wins_and_when.5bea6d"] = "ПРОГНОЗ показывает, кто и когда победит. В этом примере сопернику нужны четыре базы. Если отстоять лесопилку, время до победы сократится вдвое. Панель ждёт согласованных данных о счёте.",

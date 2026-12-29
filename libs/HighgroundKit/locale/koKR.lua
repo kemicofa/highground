@@ -823,7 +823,7 @@ assert((ns.Locale or HighgroundLocale):Register("koKR", {
   ["highground.coachsamples.the_crest_shows_whose_graveyard_it_is.066ede"] = "문장은 적 묘지를 나타냅니다. 마우스를 올리면 이 추정치가 팀원에게서 왔음을 알 수 있습니다. 직접 관찰한 부활이 우선합니다. -- 표시는 시간을 알 수 없다는 뜻입니다.",
   ["highground.coachsamples.a_base_is_changing_hands.727ef3"] = "기지가 손에 넘어가고 있어",
   ["highground.coachsamples.enable_objective_timers_in_game.015f04"] = "게임에서 목표 타이머 사용",
-  ["highground.coachsamples.cap_is_the_countdown_after_a_base.cf7dc3"] = "CAP는 기지가 공격당한 후 카운트다운입니다. CAPPING은 그것을 캡처하려는 관찰된 시도를 표시합니다.",
+  ["highground.coachsamples.cap_is_the_countdown_after_a_base.cf7dc3"] = "{capture}은 기지 점령까지 남은 시간입니다. --는 시작 시점을 몰라 공유할 시간이 없다는 뜻입니다. {attempt}은 플레이어의 점령 시도를 나타냅니다.",
   ["highground.coachsamples.plan_around_the_score.9c8157"] = "점수 주위에 계획",
   ["highground.coachsamples.enable_win_forecast_in_game.2bd09b"] = "게임에서 승리 예측 사용",
   ["highground.coachsamples.forecast_shows_who_wins_and_when.5bea6d"] = "예측에는 승리할 팀과 예상 시간이 표시됩니다. 여기서는 상대 팀이 거점 4개를 확보해야 합니다. 제재소를 지키면 승리까지 걸리는 시간이 절반으로 줄어듭니다. 점수 정보가 일치할 때 표시됩니다.",

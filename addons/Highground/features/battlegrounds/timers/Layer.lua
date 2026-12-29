@@ -115,7 +115,7 @@ AddLayer(function(mapID, _, _, _, _, owner)
         end
       end
     end
-    local cap = n and n.assault and n or nil
+    local cap = n and n.assault and not n.resolution and n or nil
     if cap then capOn[cap.name] = true end
     local item = Item(p, "graveyard", g, GraveyardTip)
     -- A spot taken from the base icon sits below it; a known one is exact.
@@ -135,7 +135,7 @@ AddLayer(function(mapID, _, _, _, _, owner)
     end
   end
   for _, n in pairs(Timers.nodes) do
-    if n.assault and not capOn[n.name] then
+    if n.assault and not n.resolution and not capOn[n.name] then
       local item = Item(p, "node", n, NodeTip)
       -- Timer text only, in the capturing team's color, above the base icon.
       item.x, item.y, item.size = n.x, n.y - 0.03, 12

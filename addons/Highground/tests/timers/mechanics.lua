@@ -63,9 +63,15 @@ do
   equal(rows[1].tag, "RESET", "expired ownership enters reset phase")
   equal(rows[1].left, 5, "configured reset duration")
   equal(s.ns.Test.timers.nodes.Stables.owner, nil, "expired ownership stops scoring")
+  s.pois[1].atlasName = "new-art"
+  s:scan()
+  equal(s.ns.Test.timers.nodes.Stables.owner, nil, "artwork cannot renew an expired hold")
+  equal(s.ns.Test.objectiveRows(s.now)[1].tag, "RESET", "the reset still runs")
   equal(s.ns.Test.predict(s.now), nil, "unsupported Blitz future scoring is not predicted")
   s.now = s.now + 5
   equal(#s.ns.Test.objectiveRows(s.now), 0, "reset phase expires")
+  s:scan(36); s:scan(37); s:scan(38)
+  equal(s.ns.Test.objectiveRows(s.now)[1].tag, "LOCK", "a new assault starts another hold")
 end
 
 do
@@ -261,6 +267,22 @@ do
   equal(s.ns.Test.HasGraveyard("Refinery"), true, "configured graveyard names are respected")
   config.graveyards.mode = "none"
   equal(s.ns.Test.HasGraveyard("Refinery"), false, "maps without node graveyards do not invent them")
+end
+
+do
+  local s = scenario()
+  s:pulse(0.25)
+  s:scan(36); s:scan(39)
+  local function markerCount()
+    local count = 0
+    for _, item in ipairs(s.mapLayer(s.map)) do
+      if item.n or item.cap then count = count + 1 end
+    end
+    return count
+  end
+  equal(markerCount(), 1, "an assault is on the map")
+  s:event("CHAT_MSG_BG_SYSTEM_HORDE", "The Horde has taken the Stables!")
+  equal(markerCount(), 0, "a completed assault leaves the map immediately")
 end
 
 -- Cross-faction games draw contested icons and announce on the assaulter's

@@ -823,7 +823,7 @@ assert((ns.Locale or HighgroundLocale):Register("zhTW", {
   ["highground.coachsamples.the_crest_shows_whose_graveyard_it_is.066ede"] = "徽記代表敵方墓地。將滑鼠移到這一列可看到此估計來自隊友。直接觀察到的復活時間優先。-- 表示時間未知。",
   ["highground.coachsamples.a_base_is_changing_hands.727ef3"] = "一個基地正在換手",
   ["highground.coachsamples.enable_objective_timers_in_game.015f04"] = "在遊戲中啟用目標計時器",
-  ["highground.coachsamples.cap_is_the_countdown_after_a_base.cf7dc3"] = "CAP是基地被攻擊後的倒計時。CAPPING 標誌著觀察到的捕獲它的嘗試。",
+  ["highground.coachsamples.cap_is_the_countdown_after_a_base.cf7dc3"] = "「{capture}」顯示距離基地易手還有多久。顯示 -- 時，開始時間不明，無法分享倒數計時。「{attempt}」表示有玩家正在嘗試佔領基地。",
   ["highground.coachsamples.plan_around_the_score.9c8157"] = "圍繞得分計劃",
   ["highground.coachsamples.enable_win_forecast_in_game.2bd09b"] = "在遊戲中啟用勝負預測",
   ["highground.coachsamples.forecast_shows_who_wins_and_when.5bea6d"] = "預測會顯示哪一方可能獲勝，以及還需要多久。在此範例中，敵方需要四個據點。守住伐木場可讓我方獲勝所需的時間減半。雙方的分數資訊一致後才會顯示面板。",

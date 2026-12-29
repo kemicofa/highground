@@ -32,11 +32,11 @@ t.test("open name fields keep player input and localize the label, not the comma
     assert(ns.Localization.SetPreference(i == 2 and "esES" or "deDE"))
     t.equal(field.label:GetText(), ns.Locale:Get("bounties.commands.player_name_or_target.6b1bab"), "field label")
     t.equal(field.input:GetText(), "Éclair-Area 52", "authored text")
-    assert(field.input.focusLine:IsShown(), "draft still focused")
+    assert(field.input:HasFocus() and field.input.focusLine:IsShown(), "draft still focused")
     t.equal(#sent, i - 1, "no automatic dispatch")
     f.apply:Click()
     t.equal(sent[i], id .. " Éclair-Area 52", "exact command")
-    assert(not field.input.focusLine:IsShown(), "focus released")
+    assert(not field.input:HasFocus() and not field.input.focusLine:IsShown(), "focus released")
     f.apply:Click()
     t.equal(#sent, i, "hidden apply ignored")
   end

@@ -153,7 +153,10 @@ local ringAlpha = {}
 
 local function RingUnit(it, age)
   if age >= RING_SECONDS or not RING_HOW[it.how] then return nil end
-  local unit = Intel.allyUnit[it.by or ""]
+  local unit
+  if it.observerKey then unit = Intel.allyUnit[it.observerKey]
+  elseif it.by == Intel.myName then unit = "player"
+  else unit = Intel.allyUnit[it.by or ""] end
   -- A ghost runs to the graveyard: its ring would leave the fight.
   return unit and ns.Util.read(UnitIsDeadOrGhost, unit) ~= true and unit or nil
 end
@@ -219,6 +222,7 @@ function Intel.Pins(mapID, width, height, sample, rings, owner)
   local killNow = sample and sample.killNow or (not sample and ns.GetKillNow and ns.GetKillNow())
   local enemies = sample and sample.enemies or ns.enemies
   rings = rings and not sample and Intel.On("intelRings")
+  if not sample and not Intel.alliesAt then Intel.RebuildAllies() end
   wipe(ringAlpha)
   for key, it in pairs(sample and sample.intel or Intel.intel) do
     local e = enemies[key]
@@ -246,7 +250,7 @@ function Intel.Pins(mapID, width, height, sample, rings, owner)
       end
       item.stamp, item.zone, item.hidden = p.stamp, nil, nil
       item.enemy, item.name, item.class, item.age, item.fresh = e, e.display, c, age, fresh
-      item.by, item.area = it.by or "?", it.area
+      item.by, item.area = it.observerKey and Intel.ObserverLabel(it.observerKey) or it.by or "?", it.area
       item.reach = approximate and math.min(MAX_REACH, it.r or MAX_REACH) or nil -- roughly where, in yards
       item.x, item.y = it.x, it.y
       item.size = fresh and 24 or math.floor(22 - 6 * fade)

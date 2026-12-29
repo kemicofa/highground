@@ -220,10 +220,15 @@ end
 ns.MyArea = Intel.MyArea
 
 Intel.myName = UnitName("player")
-Intel.allyArea = {} -- [teammate name] = { area, t } from their broadcasts
-function Intel.AllyArea(name)
-  local a = Intel.allyArea[name]
-  return a and GetTime() - a.t < 15 and a.area or nil
+Intel.allyArea = {} -- [character key] = { area, t } from their broadcasts
+function Intel.AllyArea(name, unit)
+  if not next(Intel.allyArea) then return end
+  Intel.RebuildAllies(1)
+  local key
+  if unit then key = Intel.allyKeys[unit] else key = Intel.ObserverKey(name) end
+  local a = key and Intel.allyArea[key]
+  local age = a and GetTime() - a.t
+  return age and age >= 0 and age < 15 and a.area or nil
 end
 
 -- Where a unit is: coordinates if available, else its area (+ anchor).
@@ -234,7 +239,8 @@ function Intel.Locate(mapID, unit, name)
   if x then
     return x, y, nil, "coords"
   end
-  local area = unit == "player" and Intel.MyArea() or Intel.AllyArea(name)
+  local area
+  if unit == "player" then area = Intel.MyArea() else area = Intel.AllyArea(name, unit) end
   local ax, ay
   if area then
     ax, ay = Intel.AreaXY(mapID, area)

@@ -62,24 +62,37 @@ function Bounty.Encode(b, legacy)
   return text
 end
 
-local function SendEntry(b)
-  local text = Bounty.Encode(b)
-  if not Bounty.Send(text, b.organization) then return false end
-  -- Updated peers receive expiry first. Older peers still receive the same
-  -- base entry, without interpreting an unknown extension as note text.
-  if text:sub(1, 2) == "7:" and not Bounty.Send(Bounty.Encode(b, true), b.organization) then return false end
-  if Bounty.Sightings and not Bounty.Sightings.SendGuild(b) and not b.organization then return false end
-  if Bounty.Portraits and b.state ~= "removed" and not Bounty.Portraits.SendGuild(b.name, b.organization) then return false end
+-- A reply may straddle several queue openings. Resume at the unsent
+-- attachment instead of filling the last free slot with the same entry.
+local function SendEntry(b, reply)
+  local target = reply and reply.target
+  local stage = reply and reply.entry == b and reply.version == b.at and reply.stage or 0
+  if reply then reply.entry, reply.version, reply.stage = b, b.at, stage end
+  if stage < 1 then
+    local text = Bounty.Encode(b)
+    if not Bounty.Send(text, b.organization, target) then return false end
+    -- Updated peers receive absolute expiry before the legacy fallback.
+    stage = text:sub(1, 2) == "7:" and 1 or 2
+    if reply then reply.stage = stage end
+  end
+  if stage < 2 then
+    if not Bounty.Send(Bounty.Encode(b, true), b.organization, target) then return false end
+    if reply then reply.stage = 2 end
+  end
+  if stage < 3 and Bounty.Sightings then
+    if not Bounty.Sightings.SendGuild(b, target) and (target or not b.organization) then return false end
+    if reply then reply.stage = 3 end
+  end
+  if Bounty.Portraits and b.state ~= "removed" and not Bounty.Portraits.SendGuild(b.name, b.organization, target) then return false end
   return true
 end
 
 -- A guild/community entry changed here (bounty/State.lua).
 Bounty.Listen("publish", function(b)
-  local sent = SendEntry(b)
-  if not b.organization then
-    local guild, key = Bounty.Organizations.Get(), Bounty.Key(b.name)
-    pendingEntries[key] = not sent and guild and { value = b, guild = guild.id } or nil
-  end
+  if b.organization then SendEntry(b); return end
+  local guild, key = Bounty.Organizations.Get(), Bounty.Key(b.name)
+  local item = { value = b, guild = guild and guild.id }
+  pendingEntries[key] = not SendEntry(b, item) and guild and item or nil
 end)
 
 function Bounty.RequestSync(organization, limit)
@@ -91,29 +104,34 @@ function Bounty.RequestSync(organization, limit)
   return true
 end
 
-local replies = {}
-local pendingReply -- { due, heard = { [key] = true } } after a sync request
-Bounty.Listen("scope", function() pendingReply = nil; wipe(replies); wipe(queue); wipe(pendingEntries); Bounty.syncing = nil end)
+local pendingReply -- Guild requests share a broadcast and suppress entries heard on that channel.
+Bounty.Listen("scope", function() pendingReply = nil; wipe(queue); wipe(pendingEntries); Bounty.syncing = nil end)
 
-local function Reply(now, reply, organization)
+local function Reply(now, reply)
   if not reply or now < reply.due then return reply end
-  local guild = not organization and Bounty.Organizations.Get()
-  if not organization and (not guild or guild.id ~= reply.guild) then return end
-  -- Requests arriving within one reply window share a single answer.
-  if not reply.offers then
-    reply.offers = true
-    if Bounty.Public.ready then Bounty.Public.Broadcast(organization and "@organization" or "@guild", organization) end
+  local organization, target = reply.organization, reply.target
+  local P = Bounty.Public
+  if target then
+    if not reply.offersDone and not Bounty.Organizations.ReplyOffers(reply) then return reply end
+  else
+    local guild = Bounty.Organizations.Get()
+    if not guild or guild.id ~= reply.guild then return end
+    if not reply.offersDone and P.ready then P.Broadcast("@guild") end
   end
+  reply.offersDone = true
   local officer, me = Bounty.IsOfficer(nil, organization), Bounty.Me()
+  local review = target and Bounty.IsOfficer(target, organization)
   for key, b in pairs(Bounty.Guild(organization)) do
-    if not reply.heard[key] and (officer or (b.state == "pending" and b.by == me)) then
-      if not SendEntry(b) then return reply end -- Resume after queued frames leave.
+    if b.organization == organization and b.state ~= "personal" and not reply.heard[key]
+      and (officer or (b.state == "pending" and b.by == me))
+      and (not target or b.state ~= "pending" or target == b.by or review) then
+      if not SendEntry(b, reply) and (not target or P.FreeSlots() == 0) then return reply end
       reply.heard[key] = true
     end
   end
   if Bounty.Ledger then
     reply.settlements = reply.settlements or {}
-    if not Bounty.Ledger.Replay(organization, reply.settlements) then return reply end
+    if not Bounty.Ledger.Replay(organization, reply.settlements, target) then return reply end
   end
 end
 
@@ -121,14 +139,12 @@ function Bounty.Tick(now)
   local guild = next(pendingEntries) and Bounty.Organizations.Get()
   for key, item in pairs(pendingEntries) do
     if not guild or item.guild ~= guild.id then pendingEntries[key] = nil
-    elseif SendEntry(item.value) then pendingEntries[key] = nil
+    elseif SendEntry(item.value, item) then pendingEntries[key] = nil
     else break end
   end
   if Bounty.Ledger then Bounty.Ledger.Retry() end
   pendingReply = Reply(now, pendingReply)
-  for id, reply in pairs(replies) do
-    replies[id] = Reply(now, reply, id)
-  end
+  Bounty.Organizations.ReplyTick(now, Reply)
   Bounty.Flush()
 end
 
@@ -220,7 +236,7 @@ local function ReceiveEntry(rest, from, version, organization)
   if not (name and gold and at) or gold > Bounty.MAX_GOLD or at > time() + Bounty.CLOCK_SKEW or not Valid(name, by, approver, note) then return end
   local key = Bounty.Key(name)
   if not key then return end
-  local reply = organization and replies[organization] or not organization and pendingReply
+  local reply = not organization and pendingReply
   local state = STATE[code]
   local old = Bounty.Guild(organization)[key]
   local authorLink = (publicID or potID and old and potID == Bounty.Pot.ID(old)) and old and from == old.by and Core.Canon(by) == old.by
@@ -259,10 +275,10 @@ function Bounty.Receive(text, sender, organization)
     ReceiveEntry(rest, from, version, organization)
   elseif kind == "I" and Bounty.Portraits then
     Bounty.Portraits.ReceiveGuild(rest, from, organization)
-  elseif kind == "Q" then
+  elseif kind == "Q" and version == "1" and rest == "" then
     local lo, hi = Bounty.REPLY_DELAY[1], Bounty.REPLY_DELAY[2]
     if organization then
-      replies[organization] = replies[organization] or { due = GetTime() + lo + math.random() * (hi - lo), heard = {} }
+      Bounty.Organizations.ScheduleReply(organization, from, GetTime() + lo + math.random() * (hi - lo))
     else
       local guild = Bounty.Organizations.Get()
       pendingReply = pendingReply or guild and { due = GetTime() + lo + math.random() * (hi - lo), heard = {}, guild = guild.id }

@@ -7,7 +7,7 @@ local function Fixture(withTimers)
   if withTimers then
     env.C_Timer = { After = function(delay, fn) s.timers[#s.timers + 1] = { due = s.now + delay, fn = fn } end }
   end
-  s.ns = {}
+  s.env, s.ns = env, {}
   for _, file in ipairs({ "Util", "Events", "Throttle" }) do
     setfenv(assert(loadfile("libs/core/" .. file .. ".lua")), env)("Highground", s.ns)
   end
@@ -66,6 +66,23 @@ t.test("cancel drops a waiting run; failures are guarded and recorded", function
   t.equal(broken:Request(), false, "failure reported")
   t.equal(s.ns.Util.GuardStats["broken stage"].errors, 1, "failure recorded under its stage")
   t.equal(pcall(s.ns.Throttle.New, 0, function() end), false, "a window is required")
+end)
+
+t.test("a delayed timer cannot consume a restart before the new deadline", function()
+  local s = Fixture(true)
+  local throttle = s.throttle
+  throttle:Request()
+  throttle:Request()
+  local first = s.timers[1]
+  throttle:Cancel()
+  s:advance(0.3)
+  throttle:Run()
+  throttle:Request()
+  s:advance(0.2)
+  first.fn()
+  t.equal(s.runs, 2, "stale callbacks leave the new window alone")
+  s:advance(0.3)
+  t.equal(s.runs, 3, "the current window completes once")
 end)
 
 t.test("without timers every request runs", function()

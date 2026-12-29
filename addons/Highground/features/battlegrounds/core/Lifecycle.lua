@@ -241,7 +241,9 @@ function Core.ClearRoster()
   wipe(Core.displayOrder)
   Core.callEntry, Core.killNow = nil, nil
   Core.rosterAt, Core.rosterDirty = nil, nil
-  if hadTargets then Core.RefreshBoundTargets() end
+  if not hadTargets then return end
+  if ns.MapRosterChanged then ns.MapRosterChanged() end
+  Core.RefreshBoundTargets()
 end
 
 function Core.ClearMatch()

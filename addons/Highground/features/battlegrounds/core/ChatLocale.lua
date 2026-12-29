@@ -31,21 +31,27 @@ local function Pattern(format)
   return "^" .. format:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0")
     :gsub("%%%$n", "(.-)") .. "$"
 end
-local function Area(message, canonical)
+local function Area(message, canonical, mapID)
   local nodes = ns.Timers and ns.Timers.nodes or {}
+  local label
   for _, id in ipairs(AREAS[canonical] or {}) do
     local name = U.read(C_Map and C_Map.GetAreaInfo or GetAreaInfo, id)
-    if type(name) == "string" and nodes[name] then return name end
+    if type(name) == "string" and name ~= "" then
+      if nodes[name] or mapID and ns.AreaXY(mapID, name) then return name end
+      if mapID and not label then label = name end
+    end
   end
   local best
   local lower = message:lower()
   for name in pairs(nodes) do
     if lower:find(name:lower(), 1, true) and (not best or #name > #best) then best = name end
   end
-  return best
+  return best or label
 end
 
-function ns.LocalizedChat(message)
+-- The enemy map can receive an announcement before timer nodes load, or
+-- while timers are disabled. Keep its known objective key for positioning.
+function ns.LocalizedChat(message, mapID)
   if type(message) ~= "string" or U.secret(message) then return message end
   message = Clean(message)
   local locale = CLIENT
@@ -65,9 +71,12 @@ function ns.LocalizedChat(message)
   for _, row in ipairs(patterns[locale]) do
     local name = message:match(row[1])
     if name then
-      local area = row[2]:find("$AREA", 1, true) and Area(message, row[4])
+      local area = row[2]:find("$AREA", 1, true) and (Area(message, row[4], mapID) or mapID and row[4])
       if not row[2]:find("$AREA", 1, true) or area then
-        return (row[2]:gsub("%$n", function() return row[3] and name or "" end):gsub("%$AREA", function() return area or "" end))
+        local normalized = row[2]:gsub("%$n", function() return row[3] and name or "" end)
+          :gsub("%$AREA", function() return area or "" end)
+        if mapID then return normalized, row[4] end
+        return normalized
       end
     end
   end

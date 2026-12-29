@@ -21,7 +21,7 @@ function Intel.Landmarks(mapID)
     local ids = Util.call(C_AreaPoiInfo.GetAreaPOIForMap, mapID)
     for _, id in ipairs(type(ids) == "table" and ids or {}) do
       local info = Util.call(C_AreaPoiInfo.GetAreaPOIInfo, mapID, id)
-      if info and type(info.name) == "string" and info.name ~= "" and info.position
+      if type(info) == "table" and Intel.plain(info.name) and type(info.name) == "string" and info.name ~= "" and info.position
         and Intel.ValidXY(info.position.x, info.position.y) then
         list[#list + 1] = { name = info.name, x = info.position.x, y = info.position.y }
       end
@@ -53,7 +53,7 @@ end
 -- Checked for every sighting: compare each name as it is read, without a
 -- list, and ask for the map info (a new table) last.
 local function ZoneMatch(name, key)
-  if type(name) ~= "string" or name == "" then return false end
+  if not Intel.plain(name) or type(name) ~= "string" or name == "" then return false end
   name = name:lower()
   return name == key or name:find(key, 1, true) ~= nil or key:find(name, 1, true) ~= nil
 end
@@ -97,10 +97,10 @@ function Intel.DeathPos(fn, mapID)
   local pos = Util.call(f, mapID)
   if type(pos) == "table" then
     local x, y = pos.x, pos.y
-    if x == nil and pos.GetXY then
-      x, y = pos:GetXY()
+    if type(x) == "nil" and pos.GetXY then
+      x, y = Util.call(pos.GetXY, pos)
     end
-    if Intel.plain(x) and Intel.plain(y) and x and y and (x ~= 0 or y ~= 0) then
+    if Intel.ValidXY(x, y) then
       return x, y
     end
   end
@@ -115,28 +115,66 @@ function Intel.ReleaseXY(mapID)
 end
 ns.ReleaseXY = Intel.ReleaseXY
 
-local function MatchesArea(key, name)
-  local n = name:lower()
-  return n == key or key:find(n, 1, true) or n:find(key, 1, true)
+-- Exact landmarks take priority. A partial place name (Mine / Mines) may
+-- identify one point, never the first of several different matches.
+local function MatchPoint(key, points, nodes)
+  local match
+  for _, point in ipairs(points) do
+    local node = point
+    if nodes then node = point.node end
+    if node and node.name and Intel.ValidXY(node.x, node.y) then
+      local n = node.name:lower()
+      if key == n then return node.x, node.y end
+      if key:find(n, 1, true) or n:find(key, 1, true) then
+        if match == nil then match = node
+        elseif match and (match.x ~= node.x or match.y ~= node.y) then match = false end
+      end
+    end
+  end
+  if match then return match.x, match.y end
+end
+
+-- A bad saved bucket must not interrupt the scan. Reads never create data.
+function Intel.SavedAreas(field, mapID, create)
+  local db = Intel.DB()
+  if not db or not mapID then return end
+  local maps = db[field]
+  if type(maps) ~= "table" or maps == db then
+    if not create then return end
+    maps = {}
+    db[field] = maps
+  end
+  local entries = maps[mapID]
+  if type(entries) ~= "table" or entries == maps or entries == db then
+    if not create then return end
+    entries = {}
+    maps[mapID] = entries
+  end
+  return entries
+end
+
+local function Anchor(entries, key)
+  local a = entries and entries[key]
+  if type(a) == "table" and Intel.ValidXY(a[1], a[2]) then return a end
+end
+
+function Intel.SampleCount(n)
+  return type(n) == "number" and n > 0 and n % 1 == 0 and n or nil
 end
 
 function Intel.AreaXY(mapID, area)
-  if not (mapID and area) then
+  if not mapID or not Intel.plain(area) or type(area) ~= "string" or area == "" then
     return nil
   end
   local key = area:lower()
-  local db = Intel.DB()
   -- Legacy anchors included guessed flag-room samples from dropped-flag
   -- pickups. Keep that saved data untouched, but do not reuse its positions.
-  local l = db and db.observedAnchors and db.observedAnchors[mapID] and db.observedAnchors[mapID][key]
+  local l = Anchor(Intel.SavedAreas("observedAnchors", mapID), key)
   if l then
     return l[1], l[2], "learned"
   end
-  for _, p in ipairs(Intel.Landmarks(mapID)) do
-    if MatchesArea(key, p.name) then
-      return p.x, p.y, "landmark"
-    end
-  end
+  local x, y = MatchPoint(key, Intel.Landmarks(mapID))
+  if x then return x, y, "landmark" end
   local rules = Intel.RulesForMap(mapID)
   local map = rules and rules.map
   local r = map and map.anchors and map.anchors[key]
@@ -146,11 +184,10 @@ function Intel.AreaXY(mapID, area)
   -- Reuse configured capture points when live landmarks are unavailable.
   -- Only the control node locates the area; the graveyard itself does not.
   -- Use the same name matching as live POIs (e.g. Mine / Mines).
-  for _, graveyard in ipairs(rules and rules.graveyards and rules.graveyards.nodes or {}) do
-    local node = graveyard.node
-    if node and node.name and Intel.ValidXY(node.x, node.y) and MatchesArea(key, node.name) then
-      return node.x, node.y, "rough"
-    end
+  local nodes = rules and rules.graveyards and rules.graveyards.nodes
+  if nodes then
+    x, y = MatchPoint(key, nodes, true)
+    if x then return x, y, "rough" end
   end
   if map and map.zoneCenter and Intel.IsZoneKey(mapID, key) then
     return map.zoneCenter[1], map.zoneCenter[2], "centre"
@@ -161,29 +198,24 @@ ns.AreaXY = Intel.AreaXY
 -- Learned spots are running averages of the player's known flag position
 -- in that area. A pickup anywhere on the map cannot locate a flag room.
 function Intel.LearnAnchor(mapID, area, x, y)
-  local db = Intel.DB()
-  if not (db and mapID and area and x) then
-    return
-  end
-  db.observedAnchors = db.observedAnchors or {}
-  db.observedAnchors[mapID] = db.observedAnchors[mapID] or {}
+  if not Intel.plain(area) or type(area) ~= "string" or area == "" or not Intel.ValidXY(x, y) then return end
+  local entries = Intel.SavedAreas("observedAnchors", mapID, true)
+  if not entries then return end
   local key = area:lower()
-  local a = db.observedAnchors[mapID][key]
-  local n = a and math.min(a[3] or 1, 30) or 0
+  local a = Anchor(entries, key)
   if a then
-    db.observedAnchors[mapID][key] = { (a[1] * n + x) / (n + 1), (a[2] * n + y) / (n + 1), n + 1 }
+    local n = math.min(Intel.SampleCount(a[3]) or 1, 30)
+    a[1], a[2], a[3] = (a[1] * n + x) / (n + 1), (a[2] * n + y) / (n + 1), n + 1
   else
-    db.observedAnchors[mapID][key] = { x, y, 1 }
+    entries[key] = { x, y, 1 }
   end
   Intel.stats.learned = Intel.stats.learned + 1
 end
 
 function Intel.MyArea()
-  local a = GetSubZoneText and GetSubZoneText()
-  if not a or a == "" then
-    a = GetMinimapZoneText and GetMinimapZoneText()
-  end
-  return (a and a ~= "") and a or nil
+  local a = Util.read(GetSubZoneText)
+  if type(a) ~= "string" or a == "" then a = Util.read(GetMinimapZoneText) end
+  return type(a) == "string" and a ~= "" and a or nil
 end
 ns.MyArea = Intel.MyArea
 
@@ -263,6 +295,17 @@ function Intel.Guess(mapID, unit, name, now)
 end
 
 -- Text for a spot: its area name, else nearest landmark, else compass.
+-- Compass tokens are also used by graveyard matching and v3 timing reports.
+-- Translate only when rendering them.
+local DIRECTIONS = ns.Localization.Define({}, {
+  north = "battlegrounds.map.north", ["north-east"] = "battlegrounds.map.northeast",
+  east = "battlegrounds.map.east", ["south-east"] = "battlegrounds.map.southeast",
+  south = "battlegrounds.map.south", ["south-west"] = "battlegrounds.map.southwest",
+  west = "battlegrounds.map.west", ["north-west"] = "battlegrounds.map.northwest", mid = "battlegrounds.map.mid",
+})
+function Intel.PlaceLabel(name)
+  return DIRECTIONS[name] or name
+end
 local COMPASS = { "north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west" }
 function Intel.Place(x, y)
   if not x then

@@ -217,17 +217,24 @@ function Core.RefreshRoster()
       retired = true
     end
   end
-  if retired then Core.RefreshBoundTargets() end
+  if retired then
+    -- Drop old pins before the same key can return with a corrected class.
+    if ns.MapRosterChanged then ns.MapRosterChanged() end
+    Core.RefreshBoundTargets()
+  end
+  local added = false
   for _, r in ipairs(rows) do
     if not r.conflict and r.faction ~= Core.allyFaction then
       local e = Core.enemies[r.key]
       if not e then
         e = { key = r.key, display = Core.DisplayName(r.key) }
         Core.enemies[r.key] = e
+        added = true
       end
       ApplyRow(e, r)
     end
   end
+  if added and ns.MapRosterChanged then ns.MapRosterChanged() end
 end
 
 -- Remembered specs: at most HISTORY_MAX names per region, none unseen for

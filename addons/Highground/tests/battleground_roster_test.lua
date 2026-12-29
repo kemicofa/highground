@@ -80,6 +80,28 @@ t.test("a scoreboard filtered to one team keeps enemies and is reset once closed
   assert(Core.enemies["Late-Realm"], "a new enemy is added")
 end)
 
+t.test("enemy map aliases follow complete scoreboard changes and forget departed sightings", function()
+  local sim = new("cata", {})
+  local _, token = sim:enemy("Twins")
+  sim.units[token] = nil
+  sim:join()
+  local I = sim.ns.Intel
+  equal(I.EnemyKey("Twins"), "Twins-Realm", "initial short name")
+  I.Record("Twins-Realm", 0.1, 0.2, 3, I.myName, sim.now, nil, "coords")
+  I.mine["Twins-Realm"] = true
+  sim.scores[3] = { name = "Twins-Other", classToken = "MAGE", faction = 0 }
+  sim.ns.Core.RefreshRoster()
+  equal(I.EnemyKey("Twins"), nil, "a second player invalidates the alias")
+  equal(I.EnemyKey("Twins-Other"), "Twins-Other", "full identity still works")
+  sim:event("CHAT_MSG_BG_SYSTEM_HORDE", "Twins has assaulted the Stables!")
+  assert(not I.intel["Twins-Other"], "the announcement cannot pick a namesake")
+  table.remove(sim.scores, 2)
+  sim.ns.Core.RefreshRoster()
+  equal(I.EnemyKey("Twins"), "Twins-Other", "departure makes the short name unique again")
+  assert(not I.mine["Twins-Realm"] and not I.intel["Twins-Realm"], "drop both queued and visible stale reports")
+  sim:assertHealthy()
+end)
+
 t.test("Cata class names become class tokens", function()
   local sim = new("cata", {})
   sim:enemy("Plain")
@@ -124,18 +146,23 @@ t.test("a partially loaded scoreboard retains enemy state until a complete refre
   local Core = sim.ns.Core
   local known = assert(sim:entry("Kept"))
   known.lastDeath = sim.now - 1
+  local I = sim.ns.Intel
+  I.Record(known.key, 0.3, 0.4, 3, I.myName, sim.now, nil, "coords")
+  I.mine[known.key] = true
   local original = sim.scores[2]
   sim.scores[2] = { name = { secret = true }, classToken = "MAGE", faction = 0 }
   sim:enemy("Arriving")
   Core.RefreshRoster()
   assert(sim:entry("Arriving"), "readable new rows can already be listed")
   equal(sim:entry("Kept"), known, "one unreadable name cannot evict its earlier row")
+  assert(I.mine[known.key] and I.intel[known.key], "partial reads keep both queued and visible map reports")
   sim.scores[2] = original
   Core.RefreshRoster()
   equal(sim:entry("Kept").lastDeath, sim.now - 1, "the same enemy retains its death clock")
   table.remove(sim.scores, 2)
   Core.RefreshRoster()
   equal(sim:entry("Kept"), nil, "a complete read retires the departed enemy")
+  assert(not I.mine[known.key] and not I.intel[known.key], "the complete read also retires both map reports")
   sim:assertHealthy()
 end)
 
@@ -270,11 +297,15 @@ t.test("a class correction drops the earlier spec and a departure disarms stale 
   local C, env = sim.ns.Core, sim.env
   local first = assert(sim:entry("Chosen"))
   first.specID, first.lastDeath = 64, sim.now - 2
+  local I = sim.ns.Intel
+  I.Record(first.key, 0.3, 0.4, 3, I.myName, sim.now, nil, "coords")
+  I.mine[first.key] = true
   sim.scores[2].classToken, sim.scores[2].talentSpec = "ROGUE", nil
   C.RefreshRoster()
   local fresh = assert(sim:entry("Chosen"))
   assert(fresh ~= first and fresh.class == "ROGUE" and not fresh.specID and not fresh.lastDeath)
   assert(C.killNow ~= first and C.callEntry ~= first, "replacement cannot inherit the sticky target")
+  assert(not I.mine[first.key] and not I.intel[first.key], "the previous occupant loses map reports before replacement")
   sim:advance(0.5)
   C.killNow, C.callEntry = fresh, fresh
   C.ArmCalls()

@@ -21,23 +21,29 @@ function Intel.Record(key, x, y, r, by, seenAt, area, how, near)
     return
   end
   local cur = Intel.intel[key]
+  local latest = seenAt
   if cur then
     if cur.dead and seenAt <= cur.t then
       return
     end
     if not cur.dead then
-      if cur.t > seenAt + 1 then
+      -- A fresher but less precise report still proves the enemy was alive.
+      latest = math.max(cur.aliveAt or cur.t, seenAt)
+      cur.aliveAt = latest
+      if latest > seenAt + 1 then
         return
       end
       if math.abs(cur.t - seenAt) <= 1 then
         local currentRadius = cur.x and cur.r or math.huge
         local radius = x and r or math.huge
-        if currentRadius < radius then return end
+        if currentRadius < radius or (currentRadius == radius and cur.t > seenAt) then return end
       end
     end
   end
   local wasDead = cur and cur.dead
   Store(key, x, y, r, seenAt, by, area, how, near)
+  Intel.intel[key].aliveAt = latest
+  if by ~= Intel.myName then Intel.mine[key] = nil end
   if how == "recent" then
     Intel.stats.recent = (Intel.stats.recent or 0) + 1
   end
@@ -48,7 +54,7 @@ function Intel.Record(key, x, y, r, by, seenAt, area, how, near)
     -- zone-wide area names don't identify a graveyard
     local named = area and not Intel.IsZoneName(Intel.lastMapForRecord, area) and area or nil
     -- A recently left anchor is a guess, not evidence of a graveyard.
-    if how == "recent" then x, y = nil, nil end
+    if how == "recent" then x, y, named = nil, nil, nil end
     ns.OnEnemySighted(key, x, y, seenAt, wasDead, named)
   end
   return true
@@ -61,11 +67,16 @@ Intel.SAME_DEATH = 5
 function Intel.Died(key, t)
   local cur = Intel.intel[key]
   local e = ns.enemies and ns.enemies[key]
-  if not (cur and cur.dead) then
+  local alive = cur and (cur.aliveAt or (not cur.dead and cur.t))
+  if alive and t < alive then return end
+  -- The group may have missed the revival between two separate deaths.
+  if not (cur and cur.dead) or t - cur.t > Intel.SAME_DEATH then
     Store(key, nil, nil, nil, t, nil, nil, nil, nil, true)
+    Intel.mine[key] = nil
     if e and (not e.lastDeath or t - e.lastDeath > Intel.SAME_DEATH) then
       e.lastDeath = t -- resurrection-wave estimation
     end
+    return true
   elseif t < cur.t and cur.t - t <= Intel.SAME_DEATH then
     -- The same death, reported earlier than first heard (a teammate's exact
     -- time after an older client's arrival time): waves count from the
@@ -106,26 +117,41 @@ function Intel.AllyUnits(maxAge)
 end
 ns.AllyUnits = Intel.AllyUnits
 
--- Enemy key from a combat-log / chat name ("Name" or "Name-Realm").
-Intel.keyCache = {}
+-- Cache only unambiguous aliases from a complete, live scoreboard. While
+-- it is loading, resolve each name against what is available right now.
+local keyCache, hasRoster = {}, false
+function ns.MapRosterChanged()
+  wipe(keyCache)
+  hasRoster = ns.enemies and next(ns.enemies) ~= nil
+  for key in pairs(Intel.intel) do
+    if not hasRoster or not ns.enemies[key] then Intel.intel[key], Intel.mine[key] = nil, nil end
+  end
+end
+
+-- Roster membership can change between two events. A full name must match
+-- that realm. Resolve a short name only when it is still unambiguous.
 function Intel.EnemyKey(name)
   local e = ns.enemies
-  if not (e and name) then
-    return nil
+  if not e or not Intel.plain(name) or type(name) ~= "string" or name == "" then return end
+  if e[name] then return name end
+  if keyCache[name] and e[keyCache[name]] then return keyCache[name] end
+  if name:find("-", 1, true) then
+    local k = ns.Core.Canon and ns.Core.Canon(name)
+    return k and e[k] and k or nil
   end
-  if e[name] then
-    return name
-  end
-  local k = Intel.keyCache[name]
-  if k and e[k] then
-    return k
-  end
-  local short = name:match("^[^-]+")
+  local found, first
   for key, v in pairs(e) do
-    if v.display == name or v.display:match("^[^-]+") == short then
-      Intel.keyCache[name] = key
-      return key
+    if v.display == name or key:match("^[^-]+") == name then
+      if found then return nil end
+      found = key
+    elseif ns.GAME == "forever" and ns.Core.FirstName(v.display) == name then
+      first = first == nil and key or false
     end
   end
+  if found then
+    if hasRoster then keyCache[name] = found end
+    return found
+  end
+  if first and not Intel.allyUnit[name] then return first end
 end
 ns.EnemyKeyByName = Intel.EnemyKey

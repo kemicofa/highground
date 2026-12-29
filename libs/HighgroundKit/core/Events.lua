@@ -18,7 +18,7 @@ end
 -- The host addon's version, read once the client API wrapper has loaded.
 local version
 local function Version()
-  if version == nil and ns.Api then version = Util.value(ns.Api.AddOnMetadata(addon, "Version")) or false end
+  if version == nil and ns.Api then version = ns.Api.AddOnVersion(addon) or false end
   return version or nil
 end
 

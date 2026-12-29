@@ -39,7 +39,7 @@ t.test("Forever counts yourself on the reported prejoined channel without an ech
   t.equal(data.realm, 1, "local player belongs to the realmset")
   t.equal(data.contexts.CHANNEL, 1, "local player belongs to the joined channel")
   contains(P.Diagnostics(), "Counted users: 1 total; local player: 1; other users: 0")
-  s:event("CHAT_MSG_ADDON", P.PREFIX, "1|" .. P.scope .. "|" .. P.Version(),
+  s:event("CHAT_MSG_ADDON", P.PREFIX, "1|" .. P.scope .. "|" .. P.AnnouncementVersion(),
     "CHANNEL", "Friend-Realm", "", 0, 8, P.CHANNEL)
   contains(P.Diagnostics(), "Counted users: 2 total; local player: 1; other users: 1")
   P.SetPreference("peerDiscovery", false)

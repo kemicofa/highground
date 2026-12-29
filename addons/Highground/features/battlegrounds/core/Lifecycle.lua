@@ -223,6 +223,15 @@ function Core.ApplyKillOrder()
   if Core.UpdateTargetButton then Core.UpdateTargetButton() end
 end
 
+-- Disarm stale row, hero and keyboard actions as soon as the roster
+-- changes, even before the next render pass.
+function Core.RefreshBoundTargets()
+  if Core.UpdateTargetButton then Core.UpdateTargetButton() end
+  if Core.ArmCalls then
+    if InCombatLockdown() then Core.callsPending = true else Core.ArmCalls() end
+  end
+end
+
 -- Roster replacement also retires the sticky target and the actions bound
 -- to it. A new match can contain the same name with different observations.
 function Core.ClearRoster()
@@ -232,11 +241,7 @@ function Core.ClearRoster()
   wipe(Core.displayOrder)
   Core.callEntry, Core.killNow = nil, nil
   Core.rosterAt, Core.rosterDirty = nil, nil
-  if not hadTargets then return end
-  if Core.UpdateTargetButton then Core.UpdateTargetButton() end
-  if Core.ArmCalls then
-    if InCombatLockdown() then Core.callsPending = true else Core.ArmCalls() end
-  end
+  if hadTargets then Core.RefreshBoundTargets() end
 end
 
 function Core.ClearMatch()

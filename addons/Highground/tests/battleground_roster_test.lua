@@ -139,4 +139,166 @@ t.test("a partially loaded scoreboard retains enemy state until a complete refre
   sim:assertHealthy()
 end)
 
+t.test("missing rows expire after ten seconds of partial two-team reads", function()
+  local sim = new("retail", {})
+  sim:enemy("Kept")
+  sim:enemy("Here")
+  sim:join()
+  local C = sim.ns.Core
+  local known = assert(sim:entry("Kept"))
+  sim.scores[2] = {}
+  C.RefreshRoster()
+  assert(C.rosterStatus == sim.ns.Locale:Get("battlegrounds.roster.partial"), "partial read explained")
+  sim:advance(9)
+  C.RefreshRoster()
+  equal(sim:entry("Kept"), known, "hold only a brief gap in a two-team roster")
+  sim:advance(1.1)
+  C.RefreshRoster()
+  assert(not sim:entry("Kept") and sim:entry("Here"), "a permanently unreadable row cannot keep a stale player forever")
+  sim:assertHealthy()
+end)
+
+t.test("the player's row corrects an early team guess even on a filtered tab", function()
+  local sim = withoutOwnRow()
+  sim.faction = 0
+  join(sim)
+  local C = sim.ns.Core
+  equal(C.allyFaction, 0, "early team source")
+  assert(sim:entry("Ally"), "early guess while the player's row is missing")
+  local all = sim.scores
+  sim.scores = { { name = "Me-Realm", classToken = "MAGE", faction = 1 } }
+  C.RefreshRoster()
+  equal(C.allyFaction, 1, "the player's row takes priority")
+  equal(C.db.rosterDebug.allyFaction, 1, "diagnostics use this refresh's team")
+  assert(not next(C.enemies) and not C.callEntry, "cannot keep former teammates as targets")
+  sim.scores = all
+  C.RefreshRoster()
+  assert(sim:entry("Foe") and not sim:entry("Ally"), "correction persists across reads")
+  sim:assertHealthy()
+end)
+
+t.test("tied votes and duplicate scoreboard names never choose a team by iteration order", function()
+  local sim = withoutOwnRow()
+  sim.members = 4
+  for i, name in ipairs({ "Foe", "Ally", "Rival", "Buddy" }) do sim.units["raid" .. i] = { name = name } end
+  sim.env.GetBattlefieldArenaFaction = nil
+  join(sim)
+  local C = sim.ns.Core
+  equal(C.allyFaction, nil, "two votes each")
+  sim.members = 1
+  sim.scores[5] = sim.scores[3]
+  C.RefreshRoster()
+  equal(C.allyFaction, nil, "one group member cannot vote twice")
+  equal(C.db.rosterDebug.duplicates, 1, "duplicate counted once")
+  sim.scores[5] = { name = "Foe-Realm", faction = 1, classToken = "MAGE" }
+  sim.env.GetBattlefieldArenaFaction = function() return 1 end
+  C.RefreshRoster()
+  assert(sim:entry("Rival") and not sim:entry("Foe"), "conflicting teams for a single name")
+  sim:assertHealthy()
+end)
+
+t.test("score callers share safe count and row reads even on a stripped client", function()
+  local sim = new("retail", {})
+  sim:enemy("Kept")
+  sim:join()
+  local C, env, api = sim.ns.Core, sim.env, sim.ns.Api
+  local entry, count = sim:entry("Kept"), env.GetNumBattlefieldScores
+  local old = env.GetBattlefieldScore
+  env.GetBattlefieldScore = nil
+  assert(not table.concat(C.MissingAPI(), ","):find("ScoreInfo", 1, true), "modern score API is enough")
+  env.GetBattlefieldScore = old
+  C.db.rosterDebug = { invalid = true }
+  local saved = C.db.rosterDebug
+  local function checkReads()
+    C.RefreshRoster()
+    C.HarvestHistory()
+    sim.ns.MatchHistory.Scores()
+    sim:command("probe")
+    assert(C.db.lastProbe and C.db.lastProbe.lines, "probe completes")
+    equal(sim:entry("Kept"), entry, "missing information does not erase the board")
+  end
+  for _, n in ipairs({ false, "bad", 0/0, -1, 1.1, math.huge, 1e9, { secret = true } }) do
+    env.GetNumBattlefieldScores = function() return n end
+    equal(api.ScoreCount(), 0, "discard an invalid score count")
+    checkReads()
+  end
+  assert(saved.invalid, "diagnostics never wipe an unknown saved table")
+  env.GetNumBattlefieldScores = nil
+  checkReads()
+  env.GetNumBattlefieldScores = count
+  env.C_PvP.GetScoreInfo = function() error("modern API still loading") end
+  sim:enemy("Arriving")
+  checkReads()
+  assert(sim:entry("Arriving"), "fallback to an available legacy function")
+  env.GetBattlefieldScore = function() error("legacy API still loading") end
+  checkReads()
+  env.C_PvP, env.GetBattlefieldScore = nil, nil
+  assert(table.concat(C.MissingAPI(), ","):find("C_PvP.GetScoreInfo", 1, true), "report a missing pair")
+  checkReads()
+  sim:event("UPDATE_BATTLEFIELD_SCORE")
+  sim:assertHealthy()
+end)
+
+t.test("a bad row does not block a healthy neighbor or contaminate remembered specs", function()
+  local sim = new("cata", {})
+  sim:enemy("Early")
+  sim:enemy("Kept")
+  sim:join()
+  local C, get = sim.ns.Core, sim.env.GetBattlefieldScore
+  local known = assert(sim:entry("Early"))
+  sim.env.GetBattlefieldScore = function(i)
+    if i == 2 then error("row unavailable") end
+    return get(i)
+  end
+  sim:enemy("Next")
+  sim.scores[4].talentSpec = "Frost"
+  C.RefreshRoster()
+  C.HarvestHistory()
+  equal(C.db.rosterDebug.noInfo, 1, "one failed row")
+  equal(sim:entry("Early"), known, "state kept")
+  assert(sim:entry("Next") and sim:entry("Kept"))
+  equal(sim.ns.Scope.Saved("history", "social")["Next-Realm"].spec, "Frost", "next spec remembered")
+  sim.env.BattleGroundEnemiesDB = { global = { PlayerHistory = { ["Missing-Realm"] = true } } }
+  equal(C.HistoricSpec("Missing-Realm", "PRIEST"), nil, "ignore a broken external entry")
+  sim:assertHealthy()
+end)
+
+t.test("a class correction drops the earlier spec and a departure disarms stale recommendations", function()
+  local sim = new("retail", {})
+  sim:enemy("Chosen")
+  sim:join()
+  local C, env = sim.ns.Core, sim.env
+  local first = assert(sim:entry("Chosen"))
+  first.specID, first.lastDeath = 64, sim.now - 2
+  sim.scores[2].classToken, sim.scores[2].talentSpec = "ROGUE", nil
+  C.RefreshRoster()
+  local fresh = assert(sim:entry("Chosen"))
+  assert(fresh ~= first and fresh.class == "ROGUE" and not fresh.specID and not fresh.lastDeath)
+  assert(C.killNow ~= first and C.callEntry ~= first, "replacement cannot inherit the sticky target")
+  sim:advance(0.5)
+  C.killNow, C.callEntry = fresh, fresh
+  C.ArmCalls()
+  assert(env.HighgroundCallButton:GetAttribute("macrotext"):find("Chosen", 1, true), "prepared call")
+  sim.scores[2] = { name = "Here-Realm", classToken = "MAGE", faction = 0 }
+  C.RefreshRoster()
+  assert(not C.killNow and not C.callEntry and not C.boundKey, "no stale actions before the next render")
+  equal(env.HighgroundCallButton:GetAttribute("macrotext"), "", "cached call cleared on departure")
+  sim:assertHealthy()
+end)
+
+t.test("broken visibility counters cannot interrupt the roster or its diagnostics", function()
+  local stats = { maxVisible = "broken", health = { pct = 17, abs = true }, range = false, auras = { plain = {} } }
+  stats.loop = stats
+  local sim = new("retail", { liveStats = stats, auraErr = {} })
+  sim:enemy("Nearby")
+  sim:join()
+  local C = sim.ns.Core
+  assert(C.db.liveStats.maxVisible >= 1, "visibility recorded again")
+  assert(C.db.liveStats.health.pct >= 17, "sound data retained")
+  assert(not C.db.liveStats.loop and C.db.liveStats.health.abs ~= true, "broken counts dropped")
+  sim:command("err")
+  sim:command("why")
+  sim:assertHealthy()
+end)
+
 t.finish("Battleground roster: " .. t.tests .. " tests")

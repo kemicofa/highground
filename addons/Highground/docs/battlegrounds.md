@@ -21,6 +21,14 @@ The registry covers all eight standard Cataclysm battlegrounds, fifteen Retail b
 
 Each battleground has a file under [features/battlegrounds/config/battlegrounds/](../features/battlegrounds/config/battlegrounds/) that declares client support, implemented scope and rule provenance. Highground loads these through `features/battlegrounds/`. See [editing battleground rules](battleground-rules.md) for fields and override precedence.
 
+## Enemy roster
+
+Your own scoreboard row tells Highground which side you are on, including in cross-faction matches. Until it arrives, Highground looks for a clear majority with at least two matching group members, then tries the game's battleground faction. A corrected team clears targets from the previous list.
+
+A one-team scoreboard tab keeps the existing list. With both teams visible but some rows still loading, new opponents can appear immediately. A missing row keeps its last known details for up to 10 seconds of partial updates. A full update removes departed opponents immediately. Protected click bindings wait until combat ends.
+
+Use **Help and commands → Show errors in chat** (`/hg err`) for roster status, or **Inspect target in chat** (`/hg probe`) to check scoreboard availability and team counts.
+
 ## Class and targeting coverage
 
 Class tables cover 13 Retail classes, the 9 WoW Forever classes and 10 Cata classes. Spec-specific range overrides handle melee/ranged hybrids. Cata's explicit class-ID list includes Druid ID 11 despite the missing Monk ID 10. These profiles are targeting heuristics: only Retail Frost DK has hand-authored matchup adjustments. Talent and glyph cooldown changes are not modelled.

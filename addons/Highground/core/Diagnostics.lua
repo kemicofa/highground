@@ -19,10 +19,10 @@ function Core.Probe(say)
       local parts = {}
       for i = 2, math.max(res.n, 2) do
         local v = res[i]
-        if v == nil then
-          parts[#parts + 1] = "nil"
-        elseif Core.issecret(v) then
+        if Core.issecret(v) then
           parts[#parts + 1] = ns.Locale:Get("shared.copy.secret.3c3b27")
+        elseif v == nil then
+          parts[#parts + 1] = "nil"
         elseif type(v) == "table" then
           local okLen, n = pcall(function() return #v end)
           parts[#parts + 1] = okLen and Core.plain(n) and ("table#" .. n) or ns.Locale:Get("highground.diagnostics.table_secret_len.2b8979")
@@ -37,9 +37,10 @@ function Core.Probe(say)
   end
   local _, instanceType = IsInInstance()
   show("instance", function() return instanceType end)
-  show("IsRatedBattleground", C_PvP.IsRatedBattleground)
-  show("IsSoloRBG", C_PvP.IsSoloRBG)
-  show("GetActiveMatchState", C_PvP.GetActiveMatchState)
+  local pvp, auras = C_PvP or {}, C_UnitAuras or {}
+  show("IsRatedBattleground", pvp.IsRatedBattleground)
+  show("IsSoloRBG", pvp.IsSoloRBG)
+  show("GetActiveMatchState", pvp.GetActiveMatchState)
   show(ns.Locale:Get("highground.diagnostics.addon_active_enemies_allyfaction.8511f9"), function()
     local n = 0
     for _ in pairs(Core.enemies) do n = n + 1 end
@@ -49,12 +50,13 @@ function Core.Probe(say)
     show("InChatMessagingLockdown", C_ChatInfo.InChatMessagingLockdown)
   end
   show("NumBattlefieldScores", GetNumBattlefieldScores)
+  local count, legacy = ns.Api.ScoreCount(), {}
   show(ns.Locale:Get("highground.diagnostics.rows_per_team_faction_count.6f7513"), function()
     local counts = {}
-    for i = 1, GetNumBattlefieldScores() or 0 do
-      local info = Core.ScoreInfo(i)
+    for i = 1, count do
+      local info = ns.Api.ScoreInfo(i, legacy)
       local f = info and info.faction
-      if Core.plain(f) then
+      if Core.plain(f) and (f == 0 or f == 1) then
         counts[f] = (counts[f] or 0) + 1
       end
     end
@@ -64,9 +66,9 @@ function Core.Probe(say)
     end
     return table.concat(parts, " ")
   end)
-  if (GetNumBattlefieldScores() or 0) > 0 then
+  if count > 0 then
     show("score[1].name/class/spec/faction", function()
-      local i = Core.ScoreInfo(1)
+      local i = ns.Api.ScoreInfo(1, legacy)
       if i then return i.name, i.classToken, i.talentSpec, i.faction end
     end)
   end
@@ -84,10 +86,10 @@ function Core.Probe(say)
     end)
     show("UnitIsDeadOrGhost", UnitIsDeadOrGhost, u)
     show("UnitHealthPercent", UnitHealthPercent, u, true)
-    show(ns.Locale:Get("highground.diagnostics.big_defensive_auras.8141dc"), C_UnitAuras.GetUnitAuras, u, "HELPFUL|BIG_DEFENSIVE")
-    show(ns.Locale:Get("highground.diagnostics.external_defensive_auras.d8be86"), C_UnitAuras.GetUnitAuras, u, "HELPFUL|EXTERNAL_DEFENSIVE")
-    show(ns.Locale:Get("highground.diagnostics.crowd_control_auras.2c5213"), C_UnitAuras.GetUnitAuras, u, "HARMFUL|CROWD_CONTROL")
-    show(ns.Locale:Get("highground.diagnostics.important_non_def_auras.acc18a"), C_UnitAuras.GetUnitAuras, u, "HELPFUL|IMPORTANT|!BIG_DEFENSIVE|!EXTERNAL_DEFENSIVE")
+    show(ns.Locale:Get("highground.diagnostics.big_defensive_auras.8141dc"), auras.GetUnitAuras, u, "HELPFUL|BIG_DEFENSIVE")
+    show(ns.Locale:Get("highground.diagnostics.external_defensive_auras.d8be86"), auras.GetUnitAuras, u, "HELPFUL|EXTERNAL_DEFENSIVE")
+    show(ns.Locale:Get("highground.diagnostics.crowd_control_auras.2c5213"), auras.GetUnitAuras, u, "HARMFUL|CROWD_CONTROL")
+    show(ns.Locale:Get("highground.diagnostics.important_non_def_auras.acc18a"), auras.GetUnitAuras, u, "HELPFUL|IMPORTANT|!BIG_DEFENSIVE|!EXTERNAL_DEFENSIVE")
     show("GetRaidTargetIndex", GetRaidTargetIndex, u)
     show(ns.Locale:Get("highground.diagnostics.unitpowermax_mana.6d9b00"), UnitPowerMax, u, 0)
     show("UnitHealthMax", UnitHealthMax, u)

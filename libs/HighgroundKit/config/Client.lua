@@ -141,6 +141,37 @@ local function Call(fn, ...)
   if ok then return a, b, c, d, e, f, g end
 end
 
+-- A scoreboard can be unavailable during zoning. Allow room for backfills
+-- above a full 40 vs 40 match, but never iterate an invalid count.
+function Api.ScoreCount()
+  local n = ns.Util.read(GetNumBattlefieldScores)
+  if type(n) == "number" and n > 0 and n <= 1024 and n % 1 == 0 then return n end
+  return 0
+end
+
+-- The game supplies a table on modern clients. Keep restricted fields on
+-- that row for the caller's display checks. The old API uses 16 returns,
+-- so hot paths supply their own scratch row and consume it immediately.
+function Api.ScoreInfo(index, scratch)
+  local U = ns.Util
+  local modern = C_PvP and C_PvP.GetScoreInfo
+  if type(modern) == "function" then
+    local ok, row = pcall(modern, index)
+    if ok then
+      if U.plain(row) and type(row) == "table" then return row end
+      return
+    end
+  end
+  local name, kills, honorKills, deaths, honor, faction, _, class, token, damage, healing, _, _, _, _, spec =
+    U.call(GetBattlefieldScore, index)
+  if type(name) == "nil" then return end
+  local row = scratch or {}
+  row.name, row.faction, row.className, row.classToken, row.talentSpec = name, faction, class, token, spec
+  row.killingBlows, row.honorableKills, row.deaths, row.honorGained = kills, honorKills, deaths, honor
+  row.damageDone, row.healingDone = damage, healing
+  return row
+end
+
 -- The old UnitPopup dropdown has no submenu builder like Menu.ModifyMenu.
 -- Each feature supplies one action for a supported top-level player menu.
 function Api.LegacyUnitMenu(tags, action)

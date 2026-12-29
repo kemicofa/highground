@@ -38,12 +38,12 @@ Words in capitals are values; `a|b` means a choice. UI links open the relevant s
 | `/hg profile share [ADDON]` | Prepare a chat link to this character's settings for an addon. | Share in chat → `profiles` |
 | `/hg export [ADDON]` | Show this character's settings for an addon as a code. | Export → `profiles` |
 | `/hg import [CODE]` | Keep a profile code in Profiles without applying it. | Import → `profiles` |
-| `/hg err` | Print recorded errors and diagnostic counters in chat. | Show errors in chat |
+| `/hg err` | Show errors, counters and enemy roster status in chat. | Show errors in chat |
 | `/hg clearerr` | Clear recorded errors. | Clear recorded errors |
 | `/hg perf` | Print the latest performance capture in chat. | Show performance report |
 | `/hg perf start` | Capture callback allocations, time and FPS for 60 seconds. | Start performance capture |
 | `/hg perf stop` | Finish the current performance capture early. | Stop performance capture |
-| `/hg probe` | Print the information Highground can read from your target. | Inspect target in chat |
+| `/hg probe` | Check what Highground can read from the scoreboard and your target. | Inspect target in chat |
 
 ## Battlegrounds
 

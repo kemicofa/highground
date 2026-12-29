@@ -125,7 +125,7 @@ assert((ns.Locale or HighgroundLocale):Register("zhTW", {
   ["profiles.guide.copy_title"] = "從其他角色或好友複製",
   ["profiles.guide.copy_text"] = "請確認角色或匯入的設定檔。點擊兩次即可取代此插件的設定。刪除會移除所有插件的此設定檔。",
   ["profiles.guide.share_title"] = "與好友分享",
-  ["profiles.guide.share_text"] = "「匯出」會產生可傳送的代碼。「匯入」會以好友的角色名稱在此保存其代碼。「在聊天中分享」會在聊天框中放入連結。",
+  ["profiles.guide.share_text"] = "「匯出」和「匯入」使用代碼。「在聊天中分享」會在聊天框中插入連結。點擊連結可儲存設定檔，不會直接套用。下載時再次點擊可查看進度或重試。",
   ["enemy.appearance.color"] = "敵方生命顏色",
   ["enemy.appearance.custom"] = "自訂敵方顏色",
   ["enemy.appearance.texture"] = "敵方血條材質",

@@ -125,7 +125,7 @@ assert(ns.Locale:Register("enUS", {
   ["profiles.guide.copy_title"] = "Copy from another character or a friend",
   ["profiles.guide.copy_text"] = "Check the character or import. Click twice to replace this addon's settings. Delete removes the profile for every addon.",
   ["profiles.guide.share_title"] = "Share with friends",
-  ["profiles.guide.share_text"] = "Export gives a code to send. Import keeps a friend's code here under their character name. Share in chat puts a link in your chat box.",
+  ["profiles.guide.share_text"] = "Export and Import use codes. Share in chat drafts a link. Click a link to save a profile without applying it. During a download, click again to check progress or retry.",
   ["enemy.appearance.color"] = "Enemy health color",
   ["enemy.appearance.custom"] = "Custom enemy color",
   ["enemy.appearance.texture"] = "Enemy bar texture",

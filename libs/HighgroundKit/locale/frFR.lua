@@ -125,7 +125,7 @@ assert((ns.Locale or HighgroundLocale):Register("frFR", {
   ["profiles.guide.copy_title"] = "Copier depuis un autre personnage ou un ami",
   ["profiles.guide.copy_text"] = "Vérifiez le personnage ou le profil importé. Cliquez deux fois pour remplacer les réglages de cet addon. Supprimer efface le profil pour tous les addons.",
   ["profiles.guide.share_title"] = "Partager avec des amis",
-  ["profiles.guide.share_text"] = "« Exporter » fournit un code à envoyer. « Importer » conserve ici le code d'un ami sous le nom de son personnage. « Partager dans le chat » place un lien dans votre zone de saisie du chat.",
+  ["profiles.guide.share_text"] = "Exporter et Importer utilisent des codes. Partager dans le chat insère un lien. Cliquez pour garder le profil sans l’appliquer. Pendant le transfert, recliquez pour voir la progression ou réessayer.",
   ["enemy.appearance.color"] = "Couleur de vie des ennemis",
   ["enemy.appearance.custom"] = "Couleur ennemie personnalisée",
   ["enemy.appearance.texture"] = "Texture des barres ennemies",

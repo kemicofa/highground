@@ -125,7 +125,7 @@ assert((ns.Locale or HighgroundLocale):Register("koKR", {
   ["profiles.guide.copy_title"] = "다른 캐릭터나 친구의 설정 복사",
   ["profiles.guide.copy_text"] = "캐릭터나 가져온 프로필을 확인하세요. 두 번 클릭하면 이 애드온의 설정이 교체됩니다. 삭제하면 모든 애드온에서 이 프로필이 제거됩니다.",
   ["profiles.guide.share_title"] = "친구와 공유",
-  ["profiles.guide.share_text"] = "'내보내기'는 보낼 코드를 만듭니다. '가져오기'는 친구의 코드를 친구의 캐릭터 이름으로 여기에 보관합니다. '채팅에서 공유하기'는 채팅 입력창에 링크를 넣습니다.",
+  ["profiles.guide.share_text"] = "‘내보내기’와 ‘가져오기’는 코드를 사용합니다. ‘채팅에서 공유하기’를 누르면 링크가 입력됩니다. 링크를 클릭하면 프로필이 적용되지 않고 저장됩니다. 받는 중에 다시 클릭하면 진행률을 확인하거나 재시도할 수 있습니다.",
   ["enemy.appearance.color"] = "적 생명력 색상",
   ["enemy.appearance.custom"] = "사용자 지정 적 색상",
   ["enemy.appearance.texture"] = "적 막대 텍스처",

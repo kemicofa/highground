@@ -125,7 +125,7 @@ assert((ns.Locale or HighgroundLocale):Register("itIT", {
   ["profiles.guide.copy_title"] = "Copia da un altro personaggio o da un amico",
   ["profiles.guide.copy_text"] = "Controlla il personaggio o il profilo importato. Fai clic due volte per sostituire le impostazioni di questo addon. Elimina rimuove il profilo per tutti gli addon.",
   ["profiles.guide.share_title"] = "Condividi con gli amici",
-  ["profiles.guide.share_text"] = "«Esporta» fornisce un codice da inviare. «Importa» conserva qui il codice di un amico con il nome del suo personaggio. «Condividi in chat» inserisce un link nella casella della chat.",
+  ["profiles.guide.share_text"] = "Esporta e Importa usano codici. Condividi in chat inserisce un link. Fai clic per salvare il profilo senza applicarlo. Durante il download, fai di nuovo clic per vedere i progressi o riprovare.",
   ["enemy.appearance.color"] = "Colore salute dei nemici",
   ["enemy.appearance.custom"] = "Colore nemici personalizzato",
   ["enemy.appearance.texture"] = "Texture barre nemiche",

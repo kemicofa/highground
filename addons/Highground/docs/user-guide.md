@@ -14,7 +14,7 @@ The sidebar has:
 - **Battlegrounds**, **Arena**, **Nearby**, **Bounties**, **Reputation** and **Macros**: each addon's own section, marked with its crest, with **Overview and enable**, **Settings**, **Previews and guide**, **Commands**, and **Appearance** for Battlegrounds, Arena, Nearby and Bounties. Each section owns its feature switches, alert categories and panel controls.
 - **Shared preferences**: **General**, **Shared appearance** and **Alerts**: minimap button, master scale and sound, language, theme, accessibility, shared HUD styling and the overall alert level. **Language** (`/hg config general`) defaults to English. Choose another WoW language or **Use game language**; the choice applies to every character and is not part of profiles. Text without a translation stays in English, and slash commands and game spell names are unchanged.
 - **Saved setups**: **Playstyle presets** and **Profiles** (settings per character and addon). Addon enable switches are not part of profiles.
-- **Help**: **Addon users** and **Help and commands**.
+- **Help** includes **Addon users** and **Help and commands**. Open a command here or on its addon's **Commands** page to fill in its fields. Changing language keeps what you typed. If a choice becomes unavailable, pick a replacement before applying.
 
 ### Guides
 
@@ -163,7 +163,7 @@ Each character saves its own settings for Battlegrounds, Arena, Nearby, Bounties
 
 Check the row, then click the same button twice to confirm. Changing rows or addons cancels the first click. If several profiles match a command, Profiles opens without changing anything. Choose the row there or include the realm as shown, for example `/hg profile copy nearby Vale-East`. On WoW Forever include the surname. A damaged profile leaves your settings and preview unchanged. If a Battlegrounds export fails, check each size and try again.
 
-**Export** (`/hg export [ADDON]`) shows a code for the chosen addon. **Import** (`/hg import [CODE]`) keeps a code under the sender's name, such as **Jaina** or **Jaina (2)** when that name is taken. Your settings stay the same until you copy it. **Share in chat** (`/hg profile share [ADDON]`) puts a link in your chat box. Both players need Highground and must be online and able to whisper each other. Links last 30 minutes or until the sender reloads. Older codes and named profiles still work as imports for all addons. The built-in Default and automatic switching are gone. Macros, keybindings and records are never part of profiles.
+**Export** (`/hg export [ADDON]`) shows a code for the chosen addon. **Import** (`/hg import [CODE]`) keeps a code under the sender's name, such as **Jaina** or **Jaina (2)** when that name is taken. Your settings stay the same until you copy it. **Share in chat** (`/hg profile share [ADDON]`) puts a link in your chat box. Both players need Highground and must be online and able to whisper each other. Click the link to save a copy. During a download, click it again to see progress or retry a stalled transfer. If the sender is busy, try again shortly. Each link lasts 30 minutes from the last time the same settings were shared, or until the sender reloads. Older codes and named profiles still work as imports for all addons. The built-in Default and automatic switching are gone. Macros, keybindings and records are never part of profiles.
 
 ## Appearance
 

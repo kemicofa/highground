@@ -125,7 +125,7 @@ assert((ns.Locale or HighgroundLocale):Register("esES", {
   ["profiles.guide.copy_title"] = "Copiar de otro personaje o de un amigo",
   ["profiles.guide.copy_text"] = "Comprueba el personaje o la importación. Haz clic dos veces para reemplazar los ajustes de este accesorio. Eliminar borra el perfil para todos los accesorios.",
   ["profiles.guide.share_title"] = "Compartir con amigos",
-  ["profiles.guide.share_text"] = "«Exportar» genera un código para enviar. «Importar» guarda aquí el código de un amigo con el nombre de su personaje. «Compartir en chat» pone un enlace en tu cuadro de chat.",
+  ["profiles.guide.share_text"] = "Exportar e Importar usan códigos. Compartir en chat inserta un enlace. Haz clic para guardar el perfil sin aplicarlo. Durante la descarga, pulsa de nuevo para ver el progreso o reintentar.",
   ["enemy.appearance.color"] = "Color de salud enemiga",
   ["enemy.appearance.custom"] = "Color enemigo personalizado",
   ["enemy.appearance.texture"] = "Textura de barras enemigas",

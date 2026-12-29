@@ -17,67 +17,144 @@ end
 
 -- A bounded, reused form supplies labeled arguments, never a raw slash box.
 local form
-local function Form(row)
-  if not form then
-    form = ns.Localization.BindWidget(Kit.Dialog("HighgroundCommandForm", { title = ns.Locale:Get("highground.tools.command_controls.c26067"), width = 610, height = 420, child = true }), { title = "highground.tools.command_controls.c26067" })
-    O.commandForm = form
-    form.fields = {}
-    form.note = Theme.Text(form, "body", "text")
-    form.note:SetPoint("TOPLEFT", 24, -82); form.note:SetPoint("TOPRIGHT", -24, -82)
-    form.note:SetJustifyH("LEFT"); form.note:SetWordWrap(true)
-    form.status = Theme.Text(form, "body", "warning")
-    form.status:SetPoint("BOTTOMLEFT", 24, 64); form.status:SetPoint("BOTTOMRIGHT", -24, 64)
-    form.status:SetJustifyH("LEFT"); form.status:SetWordWrap(true)
-    form.apply = ns.Localization.Bind(Kit.Button(form, ns.Locale:Get("highground.profiles.apply.cfea41"), 180, 34, { onClick = function()
-      local values = {}
-      for i, field in ipairs(form.row.fields or {}) do
-        local control = form.fields[i]
-        values[i] = field.choices and control.select:GetValue() or control.input:GetText()
-      end
-      -- Close before dispatch so a command can open its own review dialog.
-      local message, problem = C.Format(form.row, values)
-      if not message then form.status:SetText(problem); return end
-      local selected = form.row
-      form:Hide()
-      local ok, err = Run(selected, message)
-      if not ok then ns.Util.Say(err) end
-    end }), "highground.profiles.apply.cfea41")
-    form.apply:SetPoint("BOTTOMRIGHT", -24, 20)
-    form.cancel = ns.Localization.Bind(Kit.Button(form, ns.Locale:Get("highground.root.cancel.77dfd2"), 120, 34, { onClick = function() form:Hide() end }), "highground.root.cancel.77dfd2")
-    form.cancel:SetPoint("RIGHT", form.apply, "LEFT", -12, 0)
+local function Values()
+  local values = {}
+  for i, field in ipairs(form.row.fields or {}) do
+    local control = form.fields[i]
+    if field.choices then values[i] = control.select:GetValue()
+    else values[i] = control.input:GetText() end
   end
-  form.row = row
+  return values
+end
+
+local function Paragraph(text, y, width)
+  Kit.Place(text, "TOPLEFT", form, "TOPLEFT", 24, -y)
+  text:SetWidth(width); text:SetHeight(0)
+  local height = math.ceil(text:GetStringHeight()) + 2
+  text:SetHeight(height)
+  return y + height
+end
+
+local function Layout()
+  form:LayoutHeader()
+  local width = form:GetWidth() - 48
+  local y = Paragraph(form.note, form.head:GetHeight() + 18, width) + 18
+  for i, field in ipairs(form.row.fields or {}) do
+    local control = form.fields[i]
+    y = Paragraph(control.label, y, width) + 8
+    local widget = field.choices and control.select or control.input
+    Kit.Place(widget, "TOPLEFT", form, "TOPLEFT", 24, -y, width, widget:GetHeight())
+    y = y + widget:GetHeight() + 16
+  end
+  y = Paragraph(form.status, y, width)
+  Kit.FitButton(form.apply, 180)
+  Kit.FitButton(form.cancel, 120)
+  form:SetHeight(math.max(300, y + 72))
+end
+
+local function Edited()
+  if not form.problem then return end
+  form.problem = nil
+  form.status:SetText("")
+end
+
+local function Field(i)
+  if form.fields[i] then return form.fields[i] end
+  local control = { label = Kit.Paragraph(form), input = Kit.Input(form, 530, "", { onChange = Edited }) }
+  control.select = Kit.Select(form, { width = 530, menu = true, onChange = Edited,
+    prompt = function()
+      return ns.Locale:Format("highground.commands.choose_field_label.106807", { field_label = control.label:GetText() })
+    end })
+  form.fields[i] = control
+  return control
+end
+
+-- Opening starts a fresh draft. Relabeling the active draft keeps authored
+-- text and selection keys, including an explicit prompt for a removed key.
+local function Refresh(opening, problem)
+  local row = form.row
+  if not Available(row) then form:Hide(); return end
+  local enabled = true
   form:SetTitle(C.Label(row))
   form.note:SetText(C.Description(row) .. (row.confirm and "\n\n" .. row.confirm or ""))
-  form.note:SetHeight(form.note:GetStringHeight())
-  form.status:SetText("")
-  form.apply:SetText(row.confirm and ns.Locale:Get("highground.tools.confirm.04a212") or ns.Locale:Get("highground.profiles.apply.cfea41"))
-  for _, field in ipairs(form.fields) do field.label:Hide(); field.input:Hide(); field.select:Hide() end
-  local y = 100 + form.note:GetHeight()
-  for i, field in ipairs(row.fields or {}) do
-    local control = form.fields[i]
-    if not control then
-      control = { label = Theme.Text(form, "body", "text"), input = Kit.Input(form, 530, ""),
-        select = Kit.Select(form, { width = 530, menu = true }) }
-      form.fields[i] = control
-      control.label:SetJustifyH("LEFT"); control.label:SetWordWrap(true)
+  ns.Localization.Bind(form.apply, row.confirm and "highground.tools.confirm.04a212" or "highground.profiles.apply.cfea41")
+  if opening then
+    Edited()
+    for _, field in ipairs(form.fields) do
+      field.label:Hide(); field.input:ClearFocus(); field.input:Hide(); field.select:Hide()
     end
-    ns.Localization.BindField(control.label, field, "label"); control.label:SetPoint("TOPLEFT", 24, -y); control.label:SetPoint("TOPRIGHT", -24, -y); control.label:Show()
-    local height = math.max(20, control.label:GetStringHeight())
-    control.label:SetHeight(height); y = y + height + 8
+  end
+  for i, field in ipairs(row.fields or {}) do
+    local control = Field(i)
+    ns.Localization.BindField(control.label, field, "label")
+    control.label:Show()
     local choices = C.Choices(field)
     if choices then
-      control.select:SetChoices(choices)
-      local current = field.current and field.current()
-      control.select:SetValue(current or field.default or choices[1] and choices[1].key, true)
-      control.select:SetPoint("TOPLEFT", 24, -y); control.select:Show()
+      control.input:Hide()
+      control.select:SetChoices(choices, opening)
+      if opening then
+        local current = field.current and field.current()
+        control.select:SetValue(current or field.default or choices[1] and choices[1].key, true)
+      end
+      control.select:SetEnabled(#choices > 0)
+      control.select:Show()
+      if #choices == 0 then enabled = false end
     else
-      control.input:SetText(field.default or ""); control.input:SetPoint("TOPLEFT", 24, -y)
-      control.input:Show(); control.input:ClearFocus()
+      control.select:Hide()
+      if opening then control.input:SetText(field.default or "") end
+      control.input:Show()
     end
-    y = y + 52
   end
-  form:SetHeight(math.max(300, y + 120))
+  if form.problem and not problem then
+    local _, translated = C.Format(row, Values())
+    problem = translated
+  end
+  form.problem = problem
+  form.status:SetText(form.problem or "")
+  form.apply:SetEnabled(enabled)
+  if form:IsVisible() then Layout() end
+end
+
+local function Apply()
+  if not form:IsVisible() or not form.apply:IsEnabled() then return end
+  local selected = form.row
+  if not Available(selected) then
+    form:Hide()
+    if selected.owner ~= "shared" then ns.Modules.Require(selected.owner) end
+    return
+  end
+  local message, problem = C.Format(selected, Values())
+  -- Dynamic choices can change while a dialog is open. Refresh the list on
+  -- failure without silently picking a replacement or validating twice.
+  if not message then Refresh(false, problem); return end
+  -- Close before dispatch so a command can open its own review dialog.
+  form:Hide()
+  local ok, err = Run(selected, message)
+  if not ok then ns.Util.Say(err) end
+end
+
+local function Form(row)
+  if not form then
+    form = Kit.Dialog("HighgroundCommandForm", { title = ns.Locale:Get("highground.tools.command_controls.c26067"),
+      titleRole = "title", wrapTitle = true, width = 610, height = 420, child = true })
+    O.commandForm = form
+    form.fields = {}
+    form.note = Kit.Paragraph(form)
+    form.status = Kit.Paragraph(form, "body", "warning")
+    form.apply = Kit.Button(form, "", 180, 34, { onClick = Apply })
+    form.apply:SetPoint("BOTTOMRIGHT", -24, 20)
+    form.cancel = ns.Localization.Bind(Kit.Button(form, "", 120, 34, { onClick = function() form:Hide() end }), "highground.root.cancel.77dfd2")
+    form.cancel:SetPoint("RIGHT", form.apply, "LEFT", -12, 0)
+    -- Native text can measure as zero before the dialog is visible.
+    form:HookScript("OnShow", Layout)
+    form:HookScript("OnHide", function()
+      for _, field in ipairs(form.fields) do if field.input:IsShown() then field.input:ClearFocus() end end
+    end)
+    Kit.OnLocale(form, function() if form:IsVisible() then Refresh(false) end end)
+    ns.Core.OnFontScaleChange(function() if form:IsVisible() then Layout() end end)
+  end
+  form.row = row
+  Refresh(true)
   Kit.Windows.Show(form)
 end
 

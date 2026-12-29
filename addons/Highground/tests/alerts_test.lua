@@ -15,8 +15,8 @@ local function Fixture()
   end
   env.print = function(line) s.said[#s.said + 1] = line end
   env.wipe = function(t) for k in pairs(t) do t[k] = nil end; return t end
-  s.db = {}
-  s.ns = { Core = { db = s.db, On = function() return true end }, Scope = { Listen = function() end },
+  s.env, s.db = env, {}
+  s.ns = { Core = { db = s.db, On = function() return true end }, Scope = { Listen = function(fn) s.scope = fn end },
     Saved = { Table = function(t, key) if type(t[key]) ~= "table" then t[key] = {} end; return t[key] end } }
   dofile("../../tests/locale_fixture.lua")(s.ns, env)
   for _, file in ipairs({ "Util", "Events", "Alerts" }) do
@@ -42,6 +42,55 @@ t.test("an idle queue schedules nothing", function()
   t.equal(polling, 1, "only the once-a-minute cleanup polls")
   s:advance(10)
   t.equal(#s.timers, 0, "still nothing while idle")
+end)
+
+t.test("text-only alerts speak once without creating a sound batch", function()
+  local s = Fixture()
+  assert(s.ns.Util.Notify("capture", "text", "Hello"))
+  assert(not s.ns.Util.Notify("capture", "text", "Hello"))
+  t.equal(#s.said, 1, "text keeps its existing cooldown")
+  t.equal(#s.timers, 0, "no sound timer")
+  t.equal(next(s.ns.Alerts.pending), nil, "no pending record")
+end)
+
+t.test("failed alert timers use a temporary frame and retire before the next batch", function()
+  local s, stale = Fixture()
+  local after = s.env.C_Timer.After
+  s.env.C_Timer.After = function(_, fn) stale = fn; error("timer denied") end
+  local U = s.ns.Util
+  U.Notify("nearby", "early", "Enemy", s:sound("early"))
+  U.Notify("capture", "base", "Base", s:sound("base"))
+  local frame = s.frames[#s.frames]
+  local update = assert(frame.scripts.OnUpdate)
+  update(frame, 0.1)
+  t.equal(#s.played, 0, "still collecting")
+  update(frame, 0.05)
+  t.equal(s.played[1], "base", "priority survives a native refusal")
+  t.equal(frame.scripts.OnUpdate, nil, "the frame is idle again")
+  s.env.C_Timer.After = after
+  U.Notify("lockon", "later", nil, s:sound("later"))
+  stale()
+  t.equal(#s.played, 1, "rejected timer cannot flush the new batch")
+  s:advance(0.15)
+  t.equal(s.played[2], "later", "future alerts still play")
+end)
+
+t.test("old scope and preset callbacks cannot flush a later alert", function()
+  for _, reset in ipairs({ "scope", "preset", "direct" }) do
+    local s = Fixture()
+    local U, A = s.ns.Util, s.ns.Alerts
+    U.Notify("nearby", "first", nil, s:sound("first"))
+    s:advance(0.10)
+    if reset == "scope" then s.scope()
+    elseif reset == "preset" then assert(A.SetMode("everything"))
+    else A.Flush() end
+    local before = #s.played
+    U.Notify("lockon", "second", nil, s:sound("second"))
+    s:advance(0.06)
+    t.equal(#s.played, before, reset .. " starts a fresh window")
+    s:advance(0.10)
+    t.equal(s.played[before + 1], "second", "the second alarm plays once")
+  end
 end)
 
 t.test("simultaneous sounds play only the highest priority after a short wait", function()

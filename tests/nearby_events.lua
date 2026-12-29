@@ -141,6 +141,43 @@ return function(addon)
       sim:assertHealthy()
     end)
 
+    test(build .. ": loading plates recover after failed timers and a tracking restart", function()
+      local sim = setup(client, build)
+      sim:advance(1.12)
+      local N, timers = sim.ns.Nearby, sim.env.C_Timer
+      local after, native, old = timers.After, timers.NewTimer
+      timers.After = function(delay, fn)
+        if delay == 0.05 then old = fn; return false end
+        return after(delay, fn)
+      end
+      timers.NewTimer = function(delay, fn)
+        if delay == 0.05 then error("timer denied") end
+        return native(delay, fn)
+      end
+      local function send(event, unit) N.events.scripts.OnEvent(N.events, event, unit) end
+      local token = "nameplate59"
+      sim.units[token] = { name = sim.env.UNKNOWNOBJECT, enemy = true, classID = 4 }
+      send("NAME_PLATE_UNIT_ADDED", token)
+      sim.units[token].name = "Recovered"
+      sim:advance(0.06)
+      assert(N.seen["Recovered-Realm"], "retry sees the player before the one-second poll")
+      send("NAME_PLATE_UNIT_REMOVED", token)
+      sim.units[token].name = sim.env.UNKNOWNOBJECT
+      send("NAME_PLATE_UNIT_ADDED", token)
+      sim.ns.Core.db.nearby = false
+      N.SyncEvents()
+      timers.After, timers.NewTimer = after, native
+      sim.ns.Core.db.nearby = true
+      N.SyncEvents()
+      send("NAME_PLATE_UNIT_ADDED", token)
+      sim.units[token].name = "Current"
+      old()
+      equal(N.seen["Current-Realm"], nil, "rejected timer cannot consume a new arrival")
+      sim:advance(0.06)
+      assert(N.seen["Current-Realm"], "fresh timer sees the new player")
+      sim:assertHealthy()
+    end)
+
     test(build .. ": 40 loading plates share bounded retries and never rescan the zone", function()
       local sim = setup(client, build)
       sim:advance(1.12)

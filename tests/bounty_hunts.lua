@@ -253,6 +253,29 @@ return function(addon)
     assert(not H.Exchange.Import(packet), "expiry rechecked after review")
   end)
 
+  t.test("kills while the UI is hidden wait their turn to show a poster", function()
+    local s = new("Hunter", 16001)
+    local B = s.ns.Bounty
+    B.Add("First", 1); B.Add("Second", 1)
+    s.env.UIParent:Hide()
+    kill(s, "First-Realm"); kill(s, "Second-Realm")
+    s:advance(1)
+    t.equal(s.screenshots, 0, "no screenshot with the UI hidden")
+    local w = B.Proof.win
+    t.equal(w.item.bounty.name, "First-Realm", "second kill cannot replace the waiting poster")
+    s.env.UIParent:Show()
+    w.scripts.OnShow(w) -- simulate the inherited visibility change
+    s:advance(0.3)
+    t.equal(s.screenshots, 1, "first poster has rendered")
+    s:event("SCREENSHOT_SUCCEEDED")
+    t.equal(w.item.bounty.name, "Second-Realm", "next poster is ready")
+    s:advance(0.3)
+    t.equal(s.screenshots, 2, "second poster has rendered")
+    s:event("SCREENSHOT_SUCCEEDED")
+    assert(w.check:IsShown() and not B.Proof.active)
+    s:assertHealthy()
+  end)
+
   t.test("two rapid kills each capture once and unrelated screenshot events do not certify another kill", function()
     local s = new("Hunter", 16001)
     local B = s.ns.Bounty

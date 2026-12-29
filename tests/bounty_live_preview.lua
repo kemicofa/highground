@@ -83,6 +83,25 @@ return function(addon)
       s:assertHealthy()
     end)
 
+    t.test(build .. ": dismissing the sample during retry keeps it closed", function()
+      local s = new(build)
+      local B = s.ns.Bounty
+      command(s, "test kill")
+      B.Preview.Capture("failed")
+      local proof = B.Proof.previewWin
+      flow.click(proof.retry)
+      s:advance(0.1)
+      flow.click(proof.close)
+      s:advance(0.7)
+      assert(not proof:IsShown(), "completion cannot reopen a dismissed sample")
+      command(s, "test kill")
+      s:advance(0.4)
+      assert(proof:IsVisible() and proof.check:IsShown(), "the next sample still completes")
+      command(s, "test stop")
+      t.equal(s.captures, 0, "no real screenshots")
+      s:assertHealthy()
+    end)
+
     t.test(build .. ": test opens gameplay UI with normal placement, timing and queue behavior", function()
       local s = new(build)
       local B, D = s.ns.Bounty, s.ns.Bounty.Preview

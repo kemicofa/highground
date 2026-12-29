@@ -147,12 +147,7 @@ function D.SelectTest(key, mode)
   elseif key == "shared" or key == "guild" then D.Replay()
   elseif key == "kill" then
     D.Replay()
-    local session = D.state
-    local revision = session.captureRevision
-    C_Timer.After(0.3, function()
-      if D.testing and D.state == session and session.captureRevision == revision and session.capture == "pending"
-        and D.scene.key == "kill" and B.Proof.previewWin:IsShown() then D.Capture("saved") end
-    end)
+    D.CompleteCapture(0.3)
   elseif key == "board" then return D.TestBoard()
   elseif key == "create" then return B.Form.Open(D.Sample("create").name, mode or "personal", nil, true)
   elseif key == "gold" then return B.GoldView.Open(true)

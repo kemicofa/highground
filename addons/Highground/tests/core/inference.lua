@@ -189,7 +189,8 @@ end)
 
 test("pruning a full history and repeated talent casts build no table per entry", function()
   local _, ns, env, core = client("cata")
-  jit.off() -- trace compilation would count as allocation
+  local compiling = jit and jit.status()
+  if compiling then jit.off() end -- trace compilation would count as allocation
   local history, now = {}, env.time and env.time() or os.time()
   for i = 1, core.HISTORY_MAX + 50 do history["Old" .. i .. "-Realm"] = { class = "MAGE", spec = "MAGE1", t = now - i } end
   collectgarbage("collect"); collectgarbage("stop")
@@ -209,7 +210,7 @@ test("pruning a full history and repeated talent casts build no table per entry"
   for _ = 1, 200 do assert(select(2, ns.SpecFromCast(class, spell)) == reason) end
   kib = collectgarbage("count") - before
   collectgarbage("restart")
-  jit.on()
+  if compiling then jit.on() end
   assert(kib < 1, "a repeated cast reuses its reason: " .. kib .. " KiB")
 end)
 

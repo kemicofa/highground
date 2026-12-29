@@ -37,7 +37,10 @@ return function(sim, env)
   -- ({ Highground = true } makes a standalone addon stand by) and
   -- load-on-demand folders beside it (sim:loadAddOn, runtime.lua).
   env.C_AddOns = {
-    GetAddOnMetadata = function(name, field) if name == sim.addon then return (sim.metadata or EMPTY)[field] end end,
+    GetAddOnMetadata = function(name, field)
+      if name == sim.addon then return (sim.metadata or EMPTY)[field] end
+      return ((sim.addonMetadata or EMPTY)[name] or EMPTY)[field]
+    end,
     IsAddOnLoaded = function(name)
       return name == sim.addon or (sim.otherAddons or EMPTY)[name] == true or sim.addons[name] ~= nil
     end,

@@ -20,8 +20,8 @@
 --                     C_AddOns.LoadAddOn reports missing or disabled
 -- and add game APIs, sim methods or health checks (sim.checks). saved is
 -- installed as env[sim.savedVariable] after the last configure.
--- Paths in the TOC are relative to the working directory: run from the
--- addon's folder.
+-- TOC entries are relative to the manifest's folder. Run from the addon
+-- folder for the default manifest. sim.addonSaved supplies sibling saves.
 ---------------------------------------------------------------------------
 local Runtime = {}
 Runtime.__index = Runtime
@@ -49,23 +49,7 @@ local function compile(path)
   return cached.chunk
 end
 
-function Runtime:load(path)
-  self.loaded[#self.loaded + 1] = path
-  if path:match("%.lua$") then
-    setfenv(compile(path), self.env)(self.addon, self.ns)
-  elseif path:match("%.xml$") then
-    local file = assert(io.open(path)); local xml = file:read("*a"); file:close()
-    for kind, relative in xml:gmatch('<(%w+)%s+file="([^"]+)"') do
-      assert(kind == "Script" or kind == "Include", "Unsupported XML dependency: " .. kind)
-      self:load((path:match("^(.*)/") or ".") .. "/" .. relative)
-    end
-    for name, attributes, body in xml:gmatch('<Frame%s+name="([^"]+)"(.-)>(.-)</Frame>') do
-      self.templates[name] = { mixin = assert(attributes:match('mixin="([^"]+)"')), body = body }
-    end
-  else
-    error("Unsupported manifest entry: " .. path)
-  end
-end
+compile(HERE .. "manifest.lua")()(Runtime, compile)
 
 -- Errors the addon recorded with the shared core's error log: the saved
 -- variables' errors table ({ trace } per name) and ns.Util.GuardStats for
@@ -86,27 +70,6 @@ local function loggedErrors(sim, db)
   return errors
 end
 Runtime.NONE = NONE
-
--- C_AddOns.LoadAddOn: runs a sibling folder's TOC (../<name>/<name>.toc)
--- once, in the addon's own namespace as in the game. Returns loaded, reason:
--- "MISSING" without that folder or when sim.missingAddons[name] is set,
--- "DISABLED" when sim.disabledAddons[name] is set.
-function Runtime:loadAddOn(name)
-  if name == self.addon or self.addons[name] then return true end
-  if (self.disabledAddons or NONE)[name] then return false, "DISABLED" end
-  local folder = "../" .. name .. "/"
-  local manifest = not (self.missingAddons or NONE)[name] and io.open(folder .. name .. ".toc")
-  if not manifest then return false, "MISSING" end
-  local ns = {}
-  self.addons[name] = ns
-  for line in manifest:lines() do
-    line = line:match("^%s*(.-)%s*$")
-    if line ~= "" and line:sub(1, 1) ~= "#" then setfenv(compile(folder .. line), self.env)(name, ns) end
-  end
-  manifest:close()
-  self:event("ADDON_LOADED", name)
-  return true
-end
 
 -- Fails with every error found by sim.checks (each check(sim, db) returns a
 -- list of messages). Runs after every event, clock step and click.
@@ -183,25 +146,6 @@ function Runtime:setCombat(on)
   self:event(on and "PLAYER_REGEN_DISABLED" or "PLAYER_REGEN_ENABLED")
 end
 
--- SavedVariables of load-on-demand folders: sim.addonSaved[global] becomes
--- each global the folder's TOC names (## SavedVariables) when it loads,
--- before its ADDON_LOADED. (The game applies them after the folder's files,
--- so its code must not assign them unconditionally.)
-local loadAddOn = Runtime.loadAddOn
-function Runtime:loadAddOn(name)
-  local manifest = name ~= self.addon and not self.addons[name] and not (self.disabledAddons or NONE)[name]
-    and not (self.missingAddons or NONE)[name] and io.open("../" .. name .. "/" .. name .. ".toc")
-  if manifest then
-    local globals = manifest:read("*a"):match("\n##%s*SavedVariables:%s*([^\n]*)")
-    manifest:close()
-    for global in (globals or ""):gmatch("[%w_]+") do
-      local value = (self.addonSaved or NONE)[global]
-      if value ~= nil then self.env[global] = value end
-    end
-  end
-  return loadAddOn(self, name)
-end
-
 -- Unit flags for combatLog fields (COMBATLOG_OBJECT_* combinations).
 Runtime.combatFlags = { mine = 0x511, friendlyPlayer = 0x518, hostilePlayer = 0x548, hostileNPC = 0xa48 }
 
@@ -263,15 +207,7 @@ return function(client, saved, ...)
   sim.savedVariable = sim.savedVariable or sim.addon .. "DB"
   env[sim.savedVariable] = saved
   local manifest = sim.manifest or (sim.addon .. (sim.client == "cata" and "_Cata" or "") .. ".toc")
-  sim.metadata = {} -- "## Field: value" lines, for C_AddOns.GetAddOnMetadata
-  for line in io.lines(manifest) do
-    local field, value = line:match("^##%s*([%w%-]+):%s*(.-)%s*$")
-    if field then sim.metadata[field] = value end
-  end
-  for line in io.lines(manifest) do
-    line = line:match("^%s*(.-)%s*$")
-    if line ~= "" and line:sub(1, 1) ~= "#" then sim:load(line) end
-  end
+  sim:loadManifest(manifest)
   sim:event("ADDON_LOADED", sim.addon)
   sim:event("PLAYER_LOGIN")
   return sim

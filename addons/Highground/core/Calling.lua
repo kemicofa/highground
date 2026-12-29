@@ -11,7 +11,7 @@ local CHAT_TYPES = { s = "SAY", i = "INSTANCE_CHAT", raid = "RAID", y = "YELL", 
 -- Use the game client's chat commands, independently of the addon language.
 if ns.GAME == "forever" then
   for key, chatType in pairs(CHAT_TYPES) do
-    for _, i in ipairs({ 1, 3, 2 }) do
+    for _, i in ipairs({ "1", "3", "2" }) do
       local slash = _G["SLASH_" .. chatType .. i]
       if type(slash) == "string" and not ns.Util.secret(slash) and slash:match("^/[^/%s|%c]+$") then
         Core.CALL_CHANNELS[key] = slash .. " "

@@ -54,7 +54,7 @@ function Timers.Reset(mapID)
   Timers.downtimeOverride = nil
   wipe(Timers.periodVotes)
   wipe(Timers.downtimes)
-  ns.flagRespawnAt = nil
+  -- Core owns flag respawns. Toggling timer panels does not end a flag reset.
   Timers.currentMap, Timers.currentRulesKey = mapID, mapID and Timers.RulesKey()
   Timers.currentMatch = ns.MatchSerial
   -- Graveyard positions learned in earlier matches on this map.

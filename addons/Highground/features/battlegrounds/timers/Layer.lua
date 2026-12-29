@@ -44,24 +44,29 @@ local function Capping(team)
 end
 
 local function GraveyardTip(tt, item)
-  local g, c, nw, cap, now = item.g, item.ring, item.nw, item.cap, item.now
+  local g, c, cap, now = item.g, item.ring, item.cap, GetTime()
+  if not Timers.CurrentGraveyard(g) then return false end
+  local nw, _, source = Timers.NextWave(g, now)
   Tip(tt, ns.Locale:Format("battlegrounds.layer.value1_graveyard_value3.8368c3", { value1 = (g.team == Timers.MyTeam() and ns.Locale:Get("battlegrounds.layer.your.ba596f") or ns.Locale:Get("battlegrounds.layer.enemy.a25632")), value3 = Timers.GYName(g) }), c)
   if nw then
-    Tip(tt, ns.Locale:Format("battlegrounds.layer.next_res_in_value1_value2.944c3a", { value1 = string.format("%s", Timers.Clock(nw - now)), value2 = Timers.WaveSources[item.source] or "" }), "white")
+    Tip(tt, ns.Locale:Format("battlegrounds.layer.next_res_in_value1_value2.944c3a", { value1 = string.format("%s", Timers.Clock(nw - now)), value2 = Timers.WaveSources[source] or "" }), "white")
   else
     Tip(tt, ns.Locale:Get("battlegrounds.layer.res_timer_unknown_yet.39019e"), "textMuted")
   end
-  if cap then
+  if cap and cap.assault and not cap.resolution then
     Tip(tt, ns.Locale:Format("battlegrounds.layer.value1_capping_cap_name_value4.d9f5e0", { value1 = Capping(cap.assault), cap_name = cap.name, value4 = (cap.capEnd and (": " .. Timers.Clock(cap.capEnd - now)) or "") }), Timers.TeamColor(cap.assault))
   end
 end
 
 local function FlagTip(tt, item)
-  Tip(tt, ns.Locale:Format("battlegrounds.layer.flag_respawns_in_value2.245d42", { value2 = Timers.Clock(ns.flagRespawnAt - item.now) }), "white")
+  local left = item.deadline - GetTime()
+  if ns.flagRespawnAt ~= item.deadline or left <= 0 then return false end
+  Tip(tt, ns.Locale:Format("battlegrounds.layer.flag_respawns_in_value2.245d42", { value2 = Timers.Clock(left) }), "white")
 end
 
 local function NodeTip(tt, item)
-  local n, now = item.n, item.now
+  local n, now = item.n, GetTime()
+  if Timers.nodes[n.name] ~= n or not n.assault or n.resolution then return false end
   Tip(tt, n.name, "gold")
   Tip(tt, ns.Locale:Format("battlegrounds.layer.value1_capping_value3.18befe", { value1 = Capping(n.assault), value3 = (n.capEnd and (": " .. Timers.Clock(n.capEnd - now)) or "") }), item.labelColor)
 end
@@ -116,7 +121,7 @@ AddLayer(function(mapID, _, _, _, _, owner)
     -- A spot taken from the base icon sits below it; a known one is exact.
     item.x, item.y, item.size = g.x, g.y + ((g.configured or g.exact) and 0 or 0.025), 16
     item.ring, item.icon, item.labelColor, item.alpha = c, "Interface\\Icons\\Spell_Holy_Resurrection", c, nw and 1 or 0.6
-    item.g, item.nw, item.source, item.cap, item.now = g, nw, it.source, cap, now
+    item.g, item.cap = g, cap
     GraveyardLabel(item, g, nw, est, cap, now)
   end
   if ns.flagRespawnAt and ns.flagRespawnAt > now then
@@ -126,7 +131,7 @@ AddLayer(function(mapID, _, _, _, _, owner)
     local label = ns.Locale:Format("battlegrounds.layer.flag_value2.b526b8", FLAG_ARGS)
     for i, at in ipairs(flags and flags.spawns or MID) do
       local item = Item(p, "flag", i, FlagTip)
-      item.x, item.y, item.size, item.ring, item.label, item.now = at[1], at[2], 14, ns.Theme.Rgb("white"), label, now
+      item.x, item.y, item.size, item.ring, item.label, item.deadline = at[1], at[2], 14, ns.Theme.Rgb("white"), label, ns.flagRespawnAt
     end
   end
   for _, n in pairs(Timers.nodes) do
@@ -135,7 +140,7 @@ AddLayer(function(mapID, _, _, _, _, owner)
       -- Timer text only, in the capturing team's color, above the base icon.
       item.x, item.y, item.size = n.x, n.y - 0.03, 12
       item.label, item.labelColor = n.capEnd and Timers.Clock(n.capEnd - now) or "?", Timers.TeamColor(n.assault)
-      item.n, item.now = n, now
+      item.n = n
     end
   end
   Sweep(p)

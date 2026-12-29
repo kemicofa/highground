@@ -109,7 +109,7 @@ local function ShowTip(b)
     Timers.TipLine(GameTooltip, HeldText(m) .. "  " .. Timers.Clock(m.heldLeft), "white")
     Timers.TipLine(GameTooltip, ns.Locale:Get("shared.windows.projection_if_contested_bases_are_defended.bdf5c7"), "info")
   end
-  Timers.TipLine(GameTooltip, ns.Core.TimerShareHint(), "textMuted")
+  if Timers.CanReport(Timers.foreWin) then Timers.TipLine(GameTooltip, ns.Core.TimerShareHint(), "textMuted") end
   GameTooltip:Show()
 end
 
@@ -186,6 +186,7 @@ end
 function Timers.ShowForecast(m)
   local w = Timers.ForecastWindow()
   local b, opening = w.block, not w:IsShown()
+  w.reportMatch, w.reportPreview = ns.MatchSerial, Timers.previewing
   b.data = m
   -- The live model is mutated in place. Compare scalar values so a
   -- language change or a freshly reused preview cannot leave old text.

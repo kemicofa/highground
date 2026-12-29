@@ -146,6 +146,8 @@ Use `new("forever", savedSettings)` for the Retail manifest with WoW Forever’s
 
 `luajit tests/forever_reports_test.lua` follows a ghost through a live-style Warsong Gulch countdown, checks the release action and its cleanup, and exercises instance, raid and party selection, combat and local samples. `luajit tests/battleground_share_test.lua` also covers missing template metadata, the older-client draft path and protected kill calls. These cases check the action passed to the game. To verify delivery in WoW Forever, have a teammate confirm the current time in chat after a Ctrl-click and after a Shift-click with `/hg call i` while out of combat.
 
+Run `luajit tests/active_reports_test.lua` to click between a game event and a panel update. The tests cover corrected waves, a newly contested graveyard, stopped or delayed casts, flag resets, stale map tooltips, match changes and an unfinished whisper.
+
 `tests/battleground_forecast_test.lua` exercises scoreboard updates, localized thousands separators, hidden and mismatched widgets, incomplete learning intervals, damaged rates, simultaneous captures, defenses and the translated forecast shown on screen and in chat.
 
 `luajit tests/teammate_names_test.lua` exercises ambiguous names, Forever surnames, quoted icons, role changes, delayed names, roster moves and both command pages. Run `luajit tests/simulation_test.lua teamhealers` for late, missing, cancelled or rejected inspections and to check that opening WoW’s Inspect window takes priority.

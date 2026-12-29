@@ -40,6 +40,7 @@ function Timers.ObjectiveRows(now)
     row.color = Timers.TeamColor(row.team)
     row.text = k.c.node and (k.e.short .. "  " .. k.c.node) or k.e.short
     row.who, row.place = k.e.short, k.c.node
+    row.enemy, row.deadline = k.e.key, k.c.finish
     row.left, row.total, row.est = left, k.c.finish - k.c.start, k.c.est
     row.time = string.format("%s%.1fs", k.c.est and "~" or "", left)
   end
@@ -53,7 +54,9 @@ function Timers.ObjectiveRows(now)
       row.color = Timers.TeamColor(row.team)
       row.text = (a.me and ns.Locale:Get("battlegrounds.objectives.you.905cb3") or a.name) .. (node and ("  " .. node) or "")
       row.who, row.place = a.name, node
-      row.left, row.total, row.time = left, a.finish - a.start, string.format("%.1fs", left)
+      row.ally, row.deadline = a.key, a.finish
+      row.left, row.total, row.est = left, a.finish - a.start, a.est
+      row.time = string.format("%s%.1fs", a.est and "~" or "", left)
     end
   end
   -- Captures in progress.
@@ -85,7 +88,8 @@ function Timers.ObjectiveRows(now)
     local row = pool:Add()
     Timers.Tag(row, n.holdEnd and "LOCK" or "RESET")
     row.color, row.team = n.owner and Timers.TeamColor(n.owner) or ns.Theme.Rgb("textMuted"), n.owner
-    row.text, row.place, row.left, row.est = n.name, n.name, (n.holdEnd or n.resetEnd) - now, true
+    row.node, row.deadline = n, n.holdEnd or n.resetEnd
+    row.text, row.place, row.left, row.est = n.name, n.name, row.deadline - now, true
     row.total = n.holdEnd and capture.holdSeconds or capture.resetSeconds
   end
   if ns.flagRespawnAt and ns.flagRespawnAt > now then
@@ -93,7 +97,7 @@ function Timers.ObjectiveRows(now)
     Timers.Tag(row, "FLAG")
     row.color, row.left, row.icon = ns.Theme.Rgb("white"), ns.flagRespawnAt - now, Timers.FLAG_ICON
     row.text = ns.Locale:Get("battlegrounds.objectives.respawn.1b63d8")
-    row.total = Timers.FlagRespawnTime()
+    row.deadline, row.total = ns.flagRespawnAt, Timers.FlagRespawnTime()
   end
   if Timers.AddOverview then Timers.AddOverview(out, now, pool) end
   if Timers.Mechanics then Timers.Mechanics.Append(out, now, pool) end
@@ -107,11 +111,21 @@ end
 -- combat the game keeps the button from changing its message. The preview
 -- and the guide only print the sample.
 ---------------------------------------------------------------------------
+-- Only the match (or local sample) that painted the window may use it.
+function Timers.CanReport(w)
+  if Timers.previewing then return true end
+  if w.reportPreview or w.reportMatch ~= ns.MatchSerial or not ns.IsActive()
+    or not Timers.Enabled() or Timers.MatchOver() then return false end
+  if w == Timers.foreWin then return ns.Core.On("forecast") end
+  if w == Timers.objWin then return ns.Core.On("objectives") end
+  return true
+end
+
 -- A timer row or the forecast block on parent. text(data) is its line, or
 -- nil; data is the frame's current row (frame.data).
 function Timers.ShareFrame(parent, text)
   local function Line(f)
-    if f.data and (Timers.previewing or ns.IsActive()) then return text(f.data) end
+    if f.data and Timers.CanReport(parent) then return text(f.data) end
   end
   return ns.Chat.ShareButton(parent, function(f, group)
     if Timers.previewing then return end
@@ -134,11 +148,73 @@ function Timers.ShareFrame(parent, text)
   end)
 end
 
+-- Look up the event behind the last painted row only on hover or click.
+-- Repaint owns the reusable rows. Never rebuild them from a click handler.
+local function SameWave(row, now)
+  local g = row.graveyard
+  if g.team ~= row.team or not Timers.CurrentGraveyard(g) then return false end
+  local name = Timers.GYName(g)
+  if row.place ~= (name ~= "" and name or nil) then return false end
+  local at, estimate = Timers.NextWave(g, now)
+  return at and math.abs(at - row.deadline) < 0.001 and estimate == row.est
+end
+
+local reading = {}
+local function StillCasting(unit, key, start, finish)
+  -- A player can stop, be delayed, or lose their nameplate between the
+  -- last scan and this click. Do not rely on the cached bar alone.
+  if not unit or ns.Core.CanonUnit(unit) ~= key then return false end
+  local c = ns.Core.CaptureCastOf(unit, reading)
+  return c and c.start == start and c.finish == finish
+end
+
+local function SameAttempt(row)
+  if row.enemy then
+    local e = ns.enemies[row.enemy]
+    local c = e and ns.Capping(e)
+    return c and c.finish == row.deadline and c.node == row.place and c.est == row.est
+      and (c.est or StillCasting(e.unit, row.enemy, c.start, c.finish))
+  end
+  for _, a in ipairs(ns.AllyCaptures()) do
+    if a.key == row.ally then
+      return a.finish == row.deadline and a.name == row.who and (not a.node or a.node == row.place)
+        and a.est == row.est and (not a.unit or StillCasting(a.unit, a.key, a.start, a.finish))
+    end
+  end
+  return false
+end
+
+local function ReportTime(row)
+  if not row.deadline then
+    -- Preview samples use relative times, independent of any live match.
+    return row.time ~= "" and row.time or row.left and ((row.est and "~" or "") .. Timers.Clock(row.left)) or nil
+  end
+  local now, kind = GetTime(), row.kind
+  local left = row.deadline - now
+  if kind == "CAPPING" then
+    if left < 0.05 or not SameAttempt(row) then return nil end
+    return string.format("%s%.1fs", row.est and "~" or "", left)
+  end
+  if left < 0.5 then return nil end
+  if row.graveyard then
+    if not SameWave(row, now) then return nil end
+  elseif kind == "FLAG" then
+    if row.deadline ~= ns.flagRespawnAt then return nil end
+  elseif row.node then
+    local n = row.node
+    if Timers.nodes[row.place] ~= n then return nil end
+    if kind == "CAP" and (n.assault ~= row.team or n.capEnd ~= row.deadline) then return nil end
+    if kind == "LOCK" and (n.owner ~= row.team or n.holdEnd ~= row.deadline) then return nil end
+    if kind == "RESET" and n.resetEnd ~= row.deadline then return nil end
+  end
+  return (row.est and "~" or "") .. Timers.Clock(left)
+end
+
 local share = {}
 local function ShareArgs(row)
   wipe(share)
   share.team, share.place, share.who = row.team and TEAM_NAME[row.team], row.place, row.who
-  share.time = row.time ~= "" and row.time or row.left and ((row.est and "~" or "") .. Timers.Clock(row.left)) or nil
+  share.time = ReportTime(row)
   return share
 end
 
@@ -156,15 +232,6 @@ local ROW_KEYS = { CAP = "battlegrounds.share.cap", LOCK = "battlegrounds.share.
 function Timers.ObjectiveChatText(row)
   local a, kind = ShareArgs(row), row.kind
   if not a.time then return nil end
-  -- A POI can change between painting a row and releasing the mouse.
-  -- Never send the last assault after a defense or a new contest.
-  if kind == "CAP" and row.node then
-    local n = row.node
-    if Timers.nodes[row.place] ~= n or n.assault ~= row.team or not n.capEnd or n.capEnd ~= row.deadline then return nil end
-    local left = n.capEnd - GetTime()
-    if left < 0.5 then return nil end -- rounds to zero
-    a.time = Timers.Clock(left)
-  end
   if kind == "CAPPING" then
     return a.who and a.team and ns.Locale:Format(a.place and "battlegrounds.share.capping" or "battlegrounds.share.capping_unplaced", a) or nil
   end

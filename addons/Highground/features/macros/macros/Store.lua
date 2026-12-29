@@ -137,13 +137,25 @@ end
 -- Why nothing can be written now; read at use, in the selected language.
 function Macros.CombatMessage() return Locale:Get("macros.store.leave_combat_first_macros_can_t_change.6a7314") end
 
+-- Tab names are display text. Scope keys and exported flags stay stable.
+function Macros.TabName(perCharacter, sentence)
+  local tab = perCharacter and Locale:Get("macros.backups.character.ee9946") or Locale:Get("highground.hub.general.9239ee")
+  if sentence and Locale:GetLocale() == "enUS" then return tab:lower() end
+  return tab
+end
+
+-- Validate the trimmed destination just as it will be passed to WoW.
+function Macros.ValidName(name)
+  return type(name) == "string" and name ~= "" and #name <= Macros.NAME_MAX and not name:find("%c")
+end
+
 -- Returns ok, message.
 function Macros.Save(name, body, perCharacter, expected, batch)
   if InCombatLockdown() then return false, Macros.CombatMessage() end
   name = type(name) == "string" and Host.Trim(name) or ""
-  if name == "" or #name > Macros.NAME_MAX or name:find("%c") then return false, Locale:Get("macros.name.limit") end
+  if not Macros.ValidName(name) then return false, Locale:Get("macros.name.limit") end
   if type(body) ~= "string" or #body > Macros.BODY_MAX then return false, Locale:Format("macros.body.limit", { limit = Macros.BODY_MAX }) end
-  local tab = perCharacter and "character" or "general"
+  local tab = Macros.TabName(perCharacter, true)
   local old, readable = Macros.Unique(name, perCharacter, batch)
   if not readable then return false, Locale:Format("macros.save.unverified", { name = name }) end
   if expected ~= nil and expected ~= (old and old.body or false) then

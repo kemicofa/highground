@@ -4,11 +4,11 @@
 
 Highground uses Lua 5.1 (LuaJIT in tests) and the repository's shared HighgroundKit library. It has no external Lua dependencies. Each file gets the addon namespace through `local _, ns = ...`; there is no `require`.
 
-Highground loads its own code (kill order, settings, setup, the Highground window and `/hg`), HighgroundKit through `libs/`, and feature files through `features/<name>/` links to their owning addons. Bounties and nearby enemies live in the library; `features/bounties/` supplies the bounty sound. The [monorepo](../../../docs/monorepo.md) guide covers ownership and source installation.
+Highground owns its feature code and command catalogs in `features/<name>/`. The `libs/` link loads HighgroundKit, including the Bounties and Nearby implementations. `features/bounties/sounds/` holds the bounty cue. The [monorepo](../../../docs/monorepo.md) guide covers ownership and source installation.
 
 ## Repository layout
 
-Unless marked as repository-root paths, paths below are relative to `addons/Highground/`. Edit shared files at their source location; the `libs/` and `features/` links resolve there.
+Unless marked as repository-root paths, paths below are relative to `addons/Highground/`. Edit feature files here and shared files under `libs/HighgroundKit/` at the repository root.
 
 | Location | Responsibility |
 | --- | --- |
@@ -255,7 +255,7 @@ The state audit covers these shared boundaries:
 | Browser data and actions | Explicit loading/error/unavailable/disabled/filtered/empty states, stale selection checks, action eligibility, error-tone recovery; `tests/ui_states.lua` in every UI package |
 | Claims storage | Unsupported saved-data versions show a storage error and disable actions instead of presenting an empty payment ledger; covered in all three bounty clients |
 | Selectors and toggles | Renamed/removed choices, disabled or hidden menu owners, native enabled state and theme repaint; the same shared UI suite |
-| Native organizations | `Organizations.List()` and `Members(id)` return a second readiness result; reputation distinguishes a pending roster from a failed search; Reputation's `states_test.lua` exercises the shared browser in both hosts |
+| Native organizations | `Organizations.List()` and `Members(id)` return a second readiness result; reputation distinguishes a pending roster from a failed search; `tests/reputation_states_test.lua` exercises the shared browser on all three clients |
 | Bounty board selection | Returning to a departed organization resolves a live selection consistently in the model and control; preview choices use the same contract |
 | Screenshot capture | Per-attempt deadlines, unsupported API, cancellation, failure and retry; `tests/bounty_hunts.lua` (run by Highground's `hunts_test.lua` on Cata, Retail and Forever) plus `tests/async_test.lua` |
 | Profile transfers | `Profiles.Chat.receiving` and `.sending` use `Async` to retain success, failure and cancellation. Only the current request can time out. A repeated click shows progress or retries a stalled download with the same verified chunks. Separate import validation still precedes saving. One timer covers the export cache. See the `profileshare` simulations and `tests/profile_transfers_test.lua` |
@@ -306,7 +306,7 @@ A file can use another module at load time only if it loads earlier. Otherwise l
 
 - No globals. `tests/validate.py` fails on global writes outside its allowlist (saved variables, slash commands, key bindings, names XML needs). Declare names `local` or put them on `ns`.
 - The validator also fails on unused locals, on global reads of a file-level local before its declaration (such as calling a `local function` defined further down) and on unknown lowercase globals. Pre-existing unused locals are listed in `tools/lint/baseline.txt`; remove an entry when fixing it. Entries that no longer occur only warn, so fixes on other branches do not fail yours; `--strict` turns them into errors for cleanup. From the repository root, `python3 tools/lint/lint.py` lints every runtime module and also prints report-only warnings: shadowed locals, allocations in `OnUpdate` handlers and literal UI text that bypasses localization. `python3 tools/lint/lint.py --dead` reports possibly unused functions, locals, locale keys, unloaded files and unreferenced assets, ranked by confidence; it matches names and module aliases, so review each finding before removing code.
-- Every runtime file must be in both TOCs (or only the client's own folder); the validator checks.
+- `tests/validate.py` checks each client’s Lua and XML files against its TOC, including XML dependencies and automatic bindings. Both manifests load shared code. Retail also loads Forever data. Non-English catalogs load through their own addons.
 - Colours are theme tokens ([design system](design-system.md)).
 - Chat output through `Util.Say`, errors through `Util.Guard`.
 - **400 lines** per maintained text file, aim for under 300. Split at functions and features. TOC manifests are exempt: they list one loaded file per line.

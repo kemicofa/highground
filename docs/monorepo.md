@@ -36,11 +36,11 @@ It links Highground, its three data addons, all six module folders and the ten l
 ## Who owns what
 
 - Highground owns the kill order, settings, profiles, setup, main window, `/hg` and its half of `Macros.Host`.
-- Macros, battlegrounds, arena and reputation implementations live in `addons/Highground/features/<name>/`, alongside feature command catalogs and the bounty alert sound. These are real directories, not links to other addons.
+- Macros, battlegrounds, arena and reputation implementations live in `addons/Highground/features/<name>/`, alongside feature command catalogs and the bounty alert sound. Edit the source in these directories.
 - Bounty and Nearby runtime code live in `libs/HighgroundKit/`. Shared stealth cues and source attribution live in `libs/HighgroundKit/sounds/`.
-- Highground links `libs -> ../../libs/HighgroundKit`. Storage-only and module addons have no library link. Each language addon links only its catalog from `libs/HighgroundKit/locale/`.
+- Highground links `libs -> ../../libs/HighgroundKit`. Storage-only and module addons have no library link. Each language addon links its catalog from `libs/HighgroundKit/locale/`.
 
-`tests/test_layout.py` enforces the owned feature directories and twenty-folder bundle. Data/module folders may link their declared brand icon, with no other runtime links; language folders also link their catalog. Put feature code in Highground and reusable services in the library.
+`tests/test_layout.py` checks the owned feature directories, all twenty folders, the repository license and the exact targets of the bundled icon and language links. `addons/Highground/tests/validate.py` checks the Lua and XML files each client loads, including nested catalogs, map pins and `Bindings.xml`. Put feature code in Highground and reusable services in the library.
 
 ### Bundled modules and data
 

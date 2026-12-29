@@ -216,3 +216,14 @@ test("Automatic role icons: the role Highground knows, else the class; the leade
   W.Close()
   sim:assertHealthy()
 end)
+
+test("a refused delay cannot strand the leader's next icon update", function()
+  local s = new("retail")
+  party(s)
+  s.env.C_Timer.After = function() return false end
+  s.env.C_Timer.NewTimer = nil
+  assert(s.ns.Core.SetTeamIcon("party1", "flag"))
+  s:advance(0.5)
+  equal(#sent(s), 1, "the current group gets the changed icon")
+  s:assertHealthy()
+end)

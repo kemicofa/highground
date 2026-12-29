@@ -151,3 +151,65 @@ test("Right-click a group member: Team icon sets roles at once, others in a subm
   equal(entry(sim, "MENU_UNIT_RAID_PLAYER", "party1"), nil, "nothing in a battleground, where it would break the menu")
   sim:assertHealthy()
 end)
+
+test("the picker and unit menu keep the person chosen through a roster change", function()
+  local s = new("retail", nil, menus)
+  local C = s.ns.Core
+  party(s)
+  s:event("GROUP_ROSTER_UPDATE")
+  local brann, lunara = C.CanonUnit("party1"), C.CanonUnit("party2")
+  local menu = entry(s, "MENU_UNIT_PARTY", "party1")
+  s:command("icon Brann")
+  local p = s.ns.TeamIconPicker.frame
+  assert(p:IsShown(), "picker opened for Brann")
+  s.units.party1, s.units.party2 = s.units.party2, s.units.party1
+  s:event("GROUP_ROSTER_UPDATE")
+  p.none:Click()
+  equal(C.TeamIconMarks()[lunara], nil, "the new occupant receives nothing")
+  equal(C.TeamIconMarks()[brann].icon, "none", "the picker follows Brann")
+  find(menu, "Tank").run()
+  equal(C.TeamIconMarks()[brann].icon, "tank", "the menu follows Brann too")
+  s:command("icon Lunara")
+  -- The game can reuse the token before delivering the roster event.
+  s.units.party1 = { name = "Lunara-Away", classID = 5, guid = "Player-2-02" }
+  p.none:Click()
+  find(menu, "Automatic").run()
+  equal(next(C.TeamIconMarks()), nil, "no mark for a different Lunara or the one who left")
+  s:assertHealthy()
+end)
+
+test("a same-size replacement gets a fresh copy of the leader's icons", function()
+  local s = new("retail")
+  party(s)
+  s:event("GROUP_ROSTER_UPDATE")
+  local C = s.ns.Core
+  assert(C.SetTeamIcon("party1", "caller"))
+  assert(C.SetTeamIcon("party2", "flag"))
+  s:advance(8); s.env.wipe(s.sent)
+  s.units.party2 = { name = "Other", classID = 5, guid = "Player-2-02" }
+  s:event("GROUP_ROSTER_UPDATE"); s:advance(1)
+  s:event("GROUP_ROSTER_UPDATE"); s:advance(6)
+  local updates = 0
+  for _, msg in ipairs(s.sent) do
+    if msg.prefix == C.TEAM_ICON_PREFIX then
+      updates = updates + 1
+      assert(msg.message:find("Brann", 1, true) and not msg.message:find("Lunara", 1, true))
+    end
+  end
+  equal(updates, 1, "one fresh copy, no repeats on unchanged rosters")
+  s:assertHealthy()
+end)
+
+test("a damaged saved mark is harmless even before the login event", function()
+  local s = new("retail")
+  party(s)
+  local C = s.ns.Core
+  local key = C.CanonUnit("party1")
+  C.TeamIconMarks()[key] = 4
+  s:event("GROUP_ROSTER_UPDATE")
+  assert(C.TeamIconsResolved()[key].auto)
+  assert(C.SetTeamIcon("party2", "flag"))
+  assert(C.SetTeamIcon("party1", "flag"))
+  equal(C.TeamIconMarks()[key].color, 2, "recovered the second outline")
+  s:assertHealthy()
+end)

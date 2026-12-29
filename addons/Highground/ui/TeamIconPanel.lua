@@ -50,7 +50,7 @@ local function Build()
     create = function(body)
       return W.MemberRow(body, W.ROW, W.BADGE, function(self)
         if self.item and not Core.TeamIconLock() then
-          W.OpenPicker({ key = self.item.key, unit = self.item.unit, name = self.item.name }, self, true)
+          W.OpenPicker({ key = self.item.key, name = self.item.name }, self, true)
         end
       end)
     end,

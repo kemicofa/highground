@@ -69,7 +69,7 @@ end
 function W.Members(out, units)
   wipe(out)
   for _, unit in ipairs(Core.TeamUnits(units)) do
-    local key = Core.TeamKey(unit)
+    local key = Core.CanonUnit(unit)
     local _, class = ns.Util.call(UnitClass, unit)
     if key then
       out[#out + 1] = { unit = unit, key = key, name = Core.DisplayName(Core.FullUnitName(unit)),
@@ -103,7 +103,7 @@ function W.OpenPicker(target, anchor, others)
       Core.MarkTeamIcon(W.sampleMarks, target.key, icon)
       W.Refresh()
     else
-      local ok, why = Core.SetTeamIcon(target.unit, icon)
+      local ok, why = Core.SetTeamIconFor(target.key, icon)
       if not ok then ns.Util.Say(W.WhyText(why)) end
     end
   end, anchor, others)
@@ -124,10 +124,10 @@ function W.PickFor(unit, say)
   say = say or ns.Util.Say
   local lock = Core.TeamIconLock()
   if lock then return say(Core.TeamIconLockText(lock)) end
-  local key, member = Core.TeamIconMember(unit)
+  local key = Core.TeamIconMember(unit)
   if not key then return say(W.WhyText("unit")) end
-  -- The group token: the mouse may move on before a click.
-  W.OpenPicker({ key = key, unit = member, name = Core.DisplayName(Core.FullUnitName(unit)) })
+  -- Keep the key even when the mouse or group order changes.
+  W.OpenPicker({ key = key, name = Core.DisplayName(Core.FullUnitName(unit)) })
 end
 
 Highground_TeamIcon = function() W.PickHovered() end
@@ -249,7 +249,7 @@ local function Build()
     create = function(body)
       return W.MemberRow(body, ROW, BADGE, function(self)
         if self.item and not W.Lock() then
-          W.OpenPicker({ key = self.item.key, unit = self.item.unit, name = self.item.name, sample = W.sample }, self)
+          W.OpenPicker({ key = self.item.key, name = self.item.name, sample = W.sample }, self)
         end
       end)
     end,

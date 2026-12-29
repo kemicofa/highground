@@ -1,10 +1,6 @@
 local _, ns = ...
 local Core, Commands = ns.Core, ns.Commands
-local function Usage(id)
-  local catalog = ns.CommandCatalog
-  local row = catalog.byId[id]
-  return (row[1]:gsub("|", "||")) .. "  " .. catalog.Description(row)
-end
+local Usage = ns.CommandCatalog.Usage
 
 -- Enemy-panel styling uses the same setters as its Appearance controls.
 function Commands.enemy(arg, msg, say)
@@ -37,7 +33,7 @@ function Commands.enemy(arg, msg, say)
   -- value. Validate arguments independently from the deferred-layout result.
   if not ok and InCombatLockdown() then
     if key == "height" or key == "line" or key == "row" or key == "width" then
-      local n = tonumber(value); ok = n and n == n and math.abs(n) ~= math.huge
+      ok = ns.Util.Number(value) ~= nil
     elseif key == "style" then
       for _, choice in ipairs(Core.THEME.appearance.healthStyles) do if choice.key == value then ok = true end end
     end

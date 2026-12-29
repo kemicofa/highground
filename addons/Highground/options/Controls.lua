@@ -94,7 +94,7 @@ function Options.Wire(row, minus, plus, step)
     Options.RefreshPage(row.page)
   end)
   row.box:SetScript("OnEnterPressed", function(self)
-    local v = tonumber(self:GetText())
+    local v = ns.Util.Number(self:GetText())
     if v then
       Options.Set(row, v)
     elseif row.kind == "kitspell" and self:GetText():match("^%s*$") then

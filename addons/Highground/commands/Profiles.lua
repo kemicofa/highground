@@ -32,9 +32,9 @@ end
 -- /hg profile [ADDON] | copy ADDON NAME | delete NAME | share [ADDON]
 function Commands.profile(arg, msg, say)
   local CS = ns.CharacterSettings
-  local sub, word = arg:match("^(%S*)%s*(%S*)")
+  local sub, rest = arg:match("^(%S*)%s*(.-)$")
   if sub == "copy" then
-    local addon, name = Addon(word), (msg or ""):match("^%S+%s+%S+%s+%S+%s+(.+)$") -- keep the name's case
+    local addon, name = Addon(rest:match("^%S+")), (msg or ""):match("^%S+%s+%S+%s+%S+%s+(.+)$") -- keep the name's case
     local item = addon and name and Find(addon, name)
     if not item then return say(ns.Locale:Get(addon and name and "profiles.list.missing" or "profiles.commands.usage")) end
     local ok, problem = CS.Copy(item.source, addon)
@@ -47,11 +47,12 @@ function Commands.profile(arg, msg, say)
     end
     return say(ns.Locale:Get(name and "profiles.list.missing" or "profiles.commands.usage"))
   elseif sub == "share" then
-    local addon = word == "" and "battlegrounds" or Addon(word)
+    local addon = rest == "" and "battlegrounds" or Addon(rest)
     if not addon then return say(ns.Locale:Get("profiles.commands.usage")) end
     local _, message = Options.Profiles.Chat.ToChat(addon)
     return say(message)
   end
+  if rest ~= "" then return say(ns.Locale:Get("profiles.commands.usage")) end
   local addon = sub == "" and "battlegrounds" or Addon(sub)
   if not addon then return say(ns.Locale:Get("profiles.commands.usage")) end
   local names = {}

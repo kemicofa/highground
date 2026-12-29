@@ -2,13 +2,7 @@ local _, ns = ...
 local Core, Options, Commands = ns.Core, ns.Options, ns.Commands
 local Hex = ns.Theme.TipHex -- chat
 
--- One usage line from a command's catalog entry: its syntax, then what it
--- does. Pipes are doubled so chat shows them instead of reading escapes.
-local function Usage(id)
-  local C = ns.CommandCatalog
-  local row = C.byId[id]
-  return (row[1]:gsub("|", "||")) .. "  " .. C.Description(row)
-end
+local Usage, Number = ns.CommandCatalog.Usage, ns.Util.Number
 
 -- The Highground window pages that list scoring values, in sidebar order.
 local function ScoringPages()
@@ -28,12 +22,14 @@ end
 
 function Commands.points(arg, msg, say)
   local key, val = arg:match("^(%S+)%s*(%S*)$")
+  local number = Number(val)
   local real
   for k in pairs(Core.POINT_DEFAULT) do
     if key and k:lower() == key:lower() and Core.PointAvailable(k) then
       real = k
     end
   end
+  if not key and arg ~= "" then return say(Usage("points-value")) end
   if not key then
     local n = 0
     for k, v in pairs(Core.db.points or {}) do
@@ -54,8 +50,8 @@ function Commands.points(arg, msg, say)
     if not ok then say(err); return end
     say(ns.Locale:Format("highground.settings.real_reset_to_value3.553ad8", { real = real, value3 = Options.Format(Core.POINT_DEFAULT[real]) }))
     Options.PointsChanged()
-  elseif tonumber(val) then
-    local ok, err = Core.SetTuning("point", real, tonumber(val))
+  elseif number then
+    local ok, err = Core.SetTuning("point", real, number)
     if not ok then say(err); return end
     say(real .. " = " .. val)
     Options.PointsChanged()
@@ -75,6 +71,7 @@ function Commands.weight(arg, msg, say)
   if arg == "" then return Commands.weights(arg, msg, say) end
   local name, val = arg:match("^(%S+)%s*(.-)$")
   if name == "reset" then
+    if val ~= "" then return say(Usage("weight reset")) end
     Core.db.weights = {}
     say(ns.Locale:Get("highground.settings.all_coefficients_reset_to_1_0.4c31eb"))
   else
@@ -84,7 +81,7 @@ function Commands.weight(arg, msg, say)
         known = w
       end
     end
-    local x = tonumber(val)
+    local x = Number(val)
     if known and x then
       local ok, err = Core.SetTuning("weight", name, x)
       if not ok then say(err); return end
@@ -97,6 +94,7 @@ function Commands.weight(arg, msg, say)
 end
 
 function Commands.live(arg, msg, say)
+  if arg ~= "" then return say(Usage("live")) end
   Core.SetTuning("option", "liveSort", not Core.O("liveSort"))
   say(ns.Locale:Format("highground.settings.live_re_ordering_value2.b523e7", { value2 = (Core.O("liveSort") and ns.Locale:Get("highground.settings.on_defensives_cc_burst_range_move_rows.60ae03") or ns.Locale:Get("highground.settings.off_stable_order_live_state_shown_as.eef75f")) }))
   Options.PointsChanged()
@@ -105,6 +103,7 @@ end
 -- /hg all: unrated 10v10 matches (the 10v10 size's run switches). Without
 -- rated play every 10v10 match follows the 10v10 switch.
 function Commands.all(arg, msg, say)
+  if arg ~= "" then return say(Usage("all")) end
   if not ns.Caps.rated then return say(ns.Locale:Get("sizes.unrated.none")) end
   local on = not Core.SizeEnabled("unrated")
   Core.SetSizeEnabled("unrated", on)
@@ -119,7 +118,7 @@ function Commands.rows(arg, msg, say)
   local list = LISTS[arg]
   if list then
     Core.SetEnemyList(list)
-  elseif not tonumber(arg) then
+  elseif not Number(arg) then
     return say(Usage("rows"))
   elseif not Core.SetRows(arg) then
     return say(ns.Locale:Format("highground.settings.choose_a_whole_number_of_enemies_from.8566b5", { Core_MAX_ROWS = Core.MAX_ROWS }))
@@ -131,14 +130,16 @@ function Commands.rows(arg, msg, say)
 end
 
 function Commands.scale(arg, msg, say)
-  if not tonumber(arg) then return say(Usage("scale")) end
-  local applied = ns.SetUIScale(tonumber(arg))
+  local value = Number(arg)
+  if not value then return say(Usage("scale")) end
+  local applied = ns.SetUIScale(value)
   say(ns.Locale:Format(applied and "highground.settings.ui_scale_scale.c5adb8" or "highground.settings.ui_scale_scale_applies_after_combat.e090f1",
     { scale = string.format("%d", math.floor(Core.db.scale * 100 + 0.5)) }))
 end
 
 function Commands.compact(arg, msg, say)
-  local on = arg == "on" or (arg ~= "off" and not Core.IsCompact())
+  if arg ~= "" and arg ~= "on" and arg ~= "off" then return say(Usage("compact")) end
+  local on = arg == "on" or (arg == "" and not Core.IsCompact())
   Core.SetFeature("compact", on)
   local applied = Core.compact == on -- in combat the layout waits
   say(ns.Locale:Get(on and (applied and "highground.settings.compact_layout_on.c07ef3" or "highground.settings.compact_layout_on_applies_after_combat.bc8a1e")
@@ -149,9 +150,9 @@ end
 -- nameplate settings that markers need (ns.Nameplates in ui/HealerMarks.lua).
 function Commands.nameplates(arg, msg, say)
   local N = ns.Nameplates
-  local sub, value = arg:match("^(%S*)%s*(%S*)")
+  local sub, value = arg:match("^(%S*)%s*(.-)$")
   if sub == "range" then
-    local yards = tonumber(value)
+    local yards = Number(value)
     if not yards then return say(Usage("nameplates range")) end
     local kept, err = N.Set("range", yards)
     if not kept then return say(err, "error") end
@@ -165,6 +166,8 @@ function Commands.nameplates(arg, msg, say)
     if value ~= "on" and value ~= "off" then return say(Usage("nameplates " .. sub)) end
     local kept, err = N.Set(sub, value == "on")
     if kept == nil then return say(err, "error") end
+  elseif sub ~= "" then
+    return say(Usage("nameplates"))
   end
   local function State(key)
     local on = N.Get(key)
@@ -177,14 +180,16 @@ function Commands.nameplates(arg, msg, say)
 end
 
 function Commands.opacity(arg, msg, say)
-  if not tonumber(arg) then return say(Usage("opacity")) end
-  ns.SetBgAlpha(tonumber(arg) / 100)
+  local value = Number(arg)
+  if not value then return say(Usage("opacity")) end
+  ns.SetBgAlpha(value / 100)
   say(ns.Locale:Format("highground.settings.background_opacity_value1.68cc4a", { value1 = string.format("%d", math.floor(Core.BgAlpha() * 100 + 0.5)) }))
 end
 
 function Commands.exec(arg, msg, say)
-  if not tonumber(arg) then return say(Usage("exec")) end
-  local ok, err = Core.SetTuning("option", "executePct", tonumber(arg) / 100)
+  local value = Number(arg)
+  if not value then return say(Usage("exec")) end
+  local ok, err = Core.SetTuning("option", "executePct", value / 100)
   if not ok then say(err); return end
   Options.PointsChanged()
   say(ns.Locale:Format("highground.settings.execute_highlight_below_value1.7bf2ca", { value1 = string.format("%d", math.floor(Core.db.executePct * 100 + 0.5)) }))
@@ -261,7 +266,9 @@ function Commands.nearby(arg, msg, say)
   elseif arg == "layers all" or arg == "layers mine" then
     if not ns.WorldLayer.SetAll(arg == "layers all") then return say(ns.Locale:Get("layers.unsupported")) end
   elseif verb == "mark" then
-    return Mark(arg:match("^mark%s+(%S+)") or "", say)
+    local kind = arg:match("^mark%s+(%S+)$")
+    if not kind then return say(ns.Locale:Get("marks.usage")) end
+    return Mark(kind, say)
   elseif arg == "fights on" or arg == "fights off" then
     -- The Open world size's run switch (Battlegrounds settings).
     Core.SetSizeEnabled("world", arg == "fights on")
@@ -316,7 +323,7 @@ function Commands.setup() ns.Setup.Open() end
 -- less lists the alerts or that alert's sounds. Lock-on keeps /hg sniper sound.
 local function AlertSound(arg, say)
   local A = ns.Alerts
-  local category, key = arg:match("^(%S*)%s*(%S*)")
+  local category, key = arg:match("^(%S*)%s*(.-)$")
   local def
   for _, d in ipairs(A.categories) do if d.key == category and A.Choosable(d.key) then def = d end end
   if not def then
@@ -325,7 +332,7 @@ local function AlertSound(arg, say)
     return say(ns.Locale:Format("alerts.sound.usage", { alerts = table.concat(keys, ", ") }))
   end
   if ns.Modules and not ns.Modules.Active(def.module) then return say(ns.Locale:Get("alerts.sample.disabled")) end
-  if key ~= "" and A.SetSound(def.key, key) then
+  if key ~= "" and not key:find("%s") and A.SetSound(def.key, key) then
     A.Play(def.key)
     return say(ns.Locale:Format("alerts.sound.set", { alert = def.label, sound = A.SoundLabel(key) }))
   end
@@ -337,8 +344,8 @@ end
 -- /hg alerts preset NAME sets every alert's switches, like the Alerts
 -- window's preset choice; anything else lists the presets.
 local function AlertPreset(arg, say)
-  local A, key = ns.Alerts, arg:lower():match("^(%S*)")
-  if A.SetMode(key) then
+  local A, key = ns.Alerts, arg:lower()
+  if key ~= "" and not key:find("%s") and A.SetMode(key) then
     if A.win and A.win:IsShown() then A.win:Refresh() end
     return say(ns.Locale:Format("alerts.preset.set", { preset = A.PresetLabel(key) }))
   end

@@ -16,15 +16,14 @@ local function Status(say)
 end
 
 local function Usage(say)
-  local row = ns.CommandCatalog.byId.sizes
-  say((row[1]:gsub("|", "||")) .. "  " .. ns.CommandCatalog.Description(row))
+  say(ns.CommandCatalog.Usage("sizes"))
 end
 
 function Commands.sizes(arg, msg, say)
   local CS = ns.CharacterSettings
   local first, rest = arg:match("^(%S*)%s*(.-)$")
   if first == "" then return Status(say) end
-  if first == "preview" then
+  if first == "preview" and rest == "" then
     local ok, problem = CS.TogglePreview()
     return say(not ok and problem or L:Get(CS.Previewing() and "sizes.preview.started" or "sizes.preview.stopped"))
   end

@@ -133,7 +133,7 @@ local general = Options.FeaturePage("general", nil, function(general)
   row.minus:SetScript("OnClick", function() ns.SetUIScale(Core.db.scale - scale.step) end)
   row.plus:SetScript("OnClick", function() ns.SetUIScale(Core.db.scale + scale.step) end)
   row.box:SetScript("OnEnterPressed", function(self)
-    local value = tonumber((self:GetText():gsub("%%", "")))
+    local value = ns.Util.Number((self:GetText():gsub("%%%s*$", "")))
     if value then ns.SetUIScale(value / 100) end
     ns.RefreshUIScaleOption(); self:ClearFocus()
   end)

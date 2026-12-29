@@ -269,7 +269,7 @@ function ns.PressureCommand(arg, say)
   local db = DB()
   if not db then return end
   local sub, value = arg:match("^(%S*)%s*(.-)$")
-  if sub == "on" or sub == "off" then
+  if arg == "on" or arg == "off" then
     db.pressure, preview = sub == "on", false
   elseif sub == "count" then
     local n = tonumber(value)
@@ -277,16 +277,16 @@ function ns.PressureCommand(arg, say)
       say("/hg pressure count 1-" .. config.limit); return
     end
     db.pressureCount = n
-  elseif sub == "test" then
+  elseif arg == "test" then
     preview = not preview
-  elseif sub ~= "" and sub ~= "status" then
+  elseif arg ~= "" and arg ~= "status" then
     say("/hg pressure [on||off||count 1-" .. config.limit .. "||test]"); return
   end
   ns.UpdatePressure()
   if preview then
     say(ns.Locale:Get("highground.focus.enemy_focus_preview_shield_with_4_targeting.1b0baf"))
   else
-    say(ns.Locale:Format("highground.focus.enemy_focus_markers_value2_up_to_value4.843948", { value2 = (ns.Core.On("pressure") and "on" or "OFF"), value4 = Limit(db) }))
+    say(ns.Locale:Format("highground.focus.enemy_focus_markers_value2_up_to_value4.843948", { value2 = ns.Locale:Get(ns.Core.On("pressure") and "shared.copy.on.db3d40" or "shared.copy.off.ad5048"), value4 = Limit(db) }))
     for _, ally in ipairs(ranked) do say(ns.Locale:Format("highground.focus.value1_ally_count_enemies_targeting.ceb231", { value1 = ns.Core.DisplayName(ally.key:match("^[^-]+"), true), ally_count = ally.count })) end
   end
   if db.pressureError then say(ns.Locale:Format("highground.focus.last_marker_error_db_pressureerror.1831e9", { db_pressureError = db.pressureError })) end

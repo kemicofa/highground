@@ -1,6 +1,8 @@
 local _, ns = ...
 local Core, Commands = ns.Core, ns.Commands
 local Hex = ns.Theme.TipHex -- chat
+local Usage, Number = ns.CommandCatalog.Usage, ns.Util.Number
+local function State(on) return ns.Locale:Get(on and "shared.copy.on.db3d40" or "shared.copy.off.ad5048") end
 -- Command syntax shown as text: chat reads "|r" in "s|i|raid" as an escape.
 local function Syntax(text) return (text:gsub("|", "||")) end
 
@@ -18,9 +20,10 @@ function Commands.intel(arg, msg, say)
     Core.SetFeature("intelShare", arg == "share on")
   elseif arg == "circles off" or arg == "circles on" then
     Core.SetFeature("intelRings", arg == "circles on")
-    say(ns.Locale:Format("highground.display.fight_circles_value.ec8fcb", { value = Core.On("intelRings") and ns.Locale:Get("shared.copy.on.db3d40") or ns.Locale:Get("shared.copy.off.ad5048") }))
+    say(ns.Locale:Format("highground.display.fight_circles_value.ec8fcb", { value = State(Core.On("intelRings")) }))
   end
-  say(ns.Locale:Format("highground.display.intel_map_value1_sharing_with_teammates_value2.4a53da", { value1 = string.format("%s", Core.On("intel") and ns.Locale:Get("shared.copy.on.db3d40") or ns.Locale:Get("shared.copy.off.ad5048")), value2 = string.format("%s", Core.ShareOn() and ns.Locale:Get("shared.copy.on.db3d40") or ns.Locale:Get("shared.copy.off.ad5048")) }))
+  say(ns.Locale:Format("highground.display.intel_map_value1_sharing_with_teammates_value2.4a53da", {
+    value1 = State(Core.On("intel")), value2 = State(Core.ShareOn()) }))
   if ns.IntelStatus then
     say(ns.IntelStatus())
   end
@@ -33,14 +36,14 @@ function Commands.timers(arg, msg, say)
     ns.TimersWindowReset()
     say(ns.Locale:Get("highground.display.res_timers_and_bases_windows_moved_back.73c2d4"))
   end
-  say(ns.Locale:Format("highground.display.timers_value2_value3.698da2", { value2 = (Core.On("timers") and ns.Locale:Get("shared.copy.on.db3d40") or ns.Locale:Get("shared.copy.off.ad5048")), value3 = (ns.TimersStatus and (" | " .. ns.TimersStatus()) or ns.Locale:Get("highground.display.timer_modules_not_loaded_restart_the_client.2270ae")) }))
+  say(ns.Locale:Format("highground.display.timers_value2_value3.698da2", { value2 = State(Core.On("timers")), value3 = (ns.TimersStatus and (" | " .. ns.TimersStatus()) or ns.Locale:Get("highground.display.timer_modules_not_loaded_restart_the_client.2270ae")) }))
 end
 
 function Commands.priority(arg, msg, say)
   if arg == "off" or arg == "on" then
     Core.SetFeature("killorder", arg == "on")
   end
-  say(ns.Locale:Format("highground.display.target_recommendations_value2_value3_hg_priority_on.59f573", { value2 = (Core.PriorityOn() and ns.Locale:Get("shared.copy.on.db3d40") or ns.Locale:Get("shared.copy.off.ad5048")), value3 = (Core.PriorityOn() and "" or ns.Locale:Get("highground.display.scope_follows_your_target.4e7ba6")) }))
+  say(ns.Locale:Format("highground.display.target_recommendations_value2_value3_hg_priority_on.59f573", { value2 = State(Core.PriorityOn()), value3 = (Core.PriorityOn() and "" or ns.Locale:Get("highground.display.scope_follows_your_target.4e7ba6")) }))
 end
 
 function Commands.arena(arg, msg, say)
@@ -53,7 +56,7 @@ function Commands.arena(arg, msg, say)
     say(on and ns.Locale:Get("highground.display.preview_on_drag_to_move_hg_arena.7301b3") or ns.Locale:Get("highground.display.preview_off.90af6a"))
     return
   end
-  say(ns.Locale:Format("highground.display.arena_value2_hg_arena_on_off.0858c2", { value2 = (Core.On("arena") and "on" or "off") }))
+  say(ns.Locale:Format("highground.display.arena_value2_hg_arena_on_off.0858c2", { value2 = State(Core.On("arena")) }))
 end
 -- Games without arenas have no Arena module, so no command (core/Modules.lua).
 if not ns.Modules.byKey.arena then Commands.arena = nil end
@@ -78,7 +81,7 @@ end
 function Commands.mark(arg, msg, say)
   local sub, val = arg:match("^(%S*)%s*(.-)$")
   local icons = ns.CommandCatalog.byId["mark icon"].fields[1].choices
-  local icon = tonumber(val)
+  local icon = Number(val)
   if sub == "icon" and not ns.Caps.enemyMarks then
     say(Syntax(ns.Locale:Get("highground.display.raid_icons_can_t_go_on_enemy.118b4d")))
   elseif sub == "icon" and Core.SavedValid(Core.SavedDefs.markIcon, icon) then
@@ -120,7 +123,7 @@ function Commands.burst(arg, msg, say)
       or ns.Locale:Get("highground.display.burst_marker_test_off.2ea98a"))
   end
   local list = type(Core.db.burstDiag) == "table" and Core.db.burstDiag or {}
-  say(ns.Locale:Format("highground.display.burst_markers_value2_enemy_burst_buffs_seen.c84a72", { value2 = (Core.On("burstMarks") and "on" or "off"), value4 = #list }))
+  say(ns.Locale:Format("highground.display.burst_markers_value2_enemy_burst_buffs_seen.c84a72", { value2 = State(Core.On("burstMarks")), value4 = #list }))
   for i = 1, math.min(6, #list) do
     local d = type(list[i]) == "table" and list[i] or {}
     say(ns.Locale:Format("highground.display.d_t_value2_value3_value4_value5.de2e47", { d_t = string.format("%s", tostring(d.t)), value2 = string.format("%s", tostring(d.who):match("^[^-]+")), value3 = string.format("%s", tostring(d.name)), value4 = string.format("%s", tostring(d.mode)), value5 = string.format("%s", d.answer and ns.Locale:Format("shared.copy.marker_answer.842892", { answer = ns.Text.Upper(tostring(d.answer)) }) or not d.nameplate and ns.Locale:Get("highground.display.no_nameplate_too_far_or_plates_off.7dd2bd")
@@ -215,12 +218,14 @@ function Commands.cap(arg, msg, say)
   local bars = Core.On("timers") and Core.On("capPlates")
   say(ns.Locale:Format("highground.display.nameplate_value2_nameplate_bars_value4.6a339f", {
     value2 = e.plateUnit or ns.Locale:Get("highground.display.none_enemy_nameplates_off_or_out_of.5c63e2"),
-    value4 = ns.Locale:Get(bars and "shared.copy.on.db3d40" or "shared.copy.off.ad5048") }))
+    value4 = State(bars) }))
 end
 
 function Commands.sniper(arg, msg, say)
   local sub, val = arg:match("^(%S*)%s*(.-)$")
+  local number = Number(val)
   if sub == "test" then
+    if val ~= "" then return say(Usage("sniper test")) end
     Core.sniperTest.on = not Core.sniperTest.on
     Core.sniperTest.go = false
     if Core.sniperTest.on then
@@ -256,7 +261,9 @@ function Commands.sniper(arg, msg, say)
     local key = sub == "skull" and "sniperSkull" or "sniperAnimate"
     local on = val == "on" or (val == "" and not Core.On(key))
     Core.SetFeature(key, on)
-    say(ns.Locale:Format("highground.display.sniper_value2_value4_value5.751167", { value2 = (sub == "skull" and "skull" or "animation"), value4 = (on and "on" or "off"), value5 = (sub == "animate" and on and Core.ReducedMotion() and ns.Locale:Get("highground.display.reduced_motion_keeps_it_steady.885a25") or "") }))
+    local label = ns.CommandCatalog.Label(ns.CommandCatalog.byId["sniper " .. sub])
+    local note = sub == "animate" and on and Core.ReducedMotion() and ns.Locale:Get("highground.display.reduced_motion_keeps_it_steady.885a25")
+    say(label .. " · " .. State(on) .. (note or ""))
   elseif sub == "style" then
     if Core.SetSniperStyle(val) then say(ns.Locale:Format("highground.display.sniper_style_val.79eadb", { val = val }))
     else say("/hg sniper style layered||legacy") end
@@ -264,17 +271,17 @@ function Commands.sniper(arg, msg, say)
     if Core.SetSniperPlacement(val) then
       say(ns.Locale:Format("highground.display.sniper_placement_value2_hg_sniper_x_n.2d8714", { value2 = Core.SniperPlacement().label }))
     else say("/hg sniper place body||head||left||right||above") end
-  elseif (sub == "x" or sub == "y" or sub == "padding") and tonumber(val) then
+  elseif (sub == "x" or sub == "y" or sub == "padding") and number then
     local key = sub == "padding" and "sniperPadding" or (sub == "x" and "sniperX" or "sniperY")
-    Core.SetSniperNumber(key, tonumber(val))
+    Core.SetSniperNumber(key, number)
     say(ns.Locale:Format("highground.display.sniper_sub_value4_px_value6.a89a86", { sub = sub, value4 = Core.db[key], value6 = (sub == "padding" and ns.Locale:Get("highground.display.left_right_and_above_placements.12acf7") or ns.Locale:Get("highground.display.positive_right_up.373565")) }))
-  elseif sub == "size" and tonumber(val) then
-    Core.SetSniperNumber("sniperScale", tonumber(val))
+  elseif sub == "size" and number then
+    Core.SetSniperNumber("sniperScale", number)
     say(ns.Locale:Format("highground.display.sniper_size_x_core_db_sniperscale.cd3631", { Core_db_sniperScale = Core.db.sniperScale }))
   elseif sub == "sound" then
     -- 0 turns off the lock-on Sound switch; a sound number picks it and
     -- turns the switch back on.
-    local n = tonumber(val)
+    local n = number
     if n == 0 then
       ns.Alerts.SetChannel("lockon", "sound", false)
       say(ns.Locale:Format("highground.display.lock_on_sound_value2.598f52", { value2 = ns.Locale:Get("highground.profileassignments.off.e3de5a") }))
@@ -314,24 +321,26 @@ function Commands.sniper(arg, msg, say)
     end
   elseif sub == "" then
     local on = Core.SetFeature("sniper", not Core.On("sniper"))
-    say(ns.Locale:Format("highground.display.sniper_scope_over_the_value2_value4_hg.de3545", { value2 = (Core.PriorityOn() and ns.Locale:Get("highground.display.kill_target.0d01b7") or ns.Locale:Get("highground.display.your_target.487d8f")), value4 = (on and "on" or "off") }))
+    say(ns.Locale:Format("highground.display.sniper_scope_over_the_value2_value4_hg.de3545", { value2 = (Core.PriorityOn() and ns.Locale:Get("highground.display.kill_target.0d01b7") or ns.Locale:Get("highground.display.your_target.487d8f")), value4 = State(on) }))
   else
     say("/hg sniper [test||why||style layered||legacy||place body||head||left||right||above||padding N||x N||y N||color NAME||size X||sound N||skull on||off||animate on||off]")
   end
 end
 
 function Commands.sound(arg, msg, say)
+  if arg ~= "" then return say(Usage("sound")) end
   local on = Core.SetFeature("sound", not Core.On("sound"))
-  say(ns.Locale:Format("highground.display.highground_sounds_value2.9814c6", { value2 = (on and "on" or "off") }))
+  say(ns.Locale:Format("highground.display.highground_sounds_value2.9814c6", { value2 = State(on) }))
 end
 
 function Commands.go(arg, msg, say)
+  if arg ~= "" then return say(Usage("go")) end
   if Core.sniperTest.on then
     Core.sniperTest.go = not Core.sniperTest.go
     if Core.sniperTest.go and Core.On("sound") then
       Core.PlayGoSound()
     end
-    say(ns.Locale:Format("highground.display.sniper_test_kill_window_look_value2.d9b790", { value2 = (Core.sniperTest.go and "on" or "off") }))
+    say(ns.Locale:Format("highground.display.sniper_test_kill_window_look_value2.d9b790", { value2 = State(Core.sniperTest.go) }))
     return
   end
   if not Core.testMode and Core.order[1] then
@@ -350,16 +359,19 @@ function Commands.go(arg, msg, say)
 end
 
 function Commands.lock(arg, msg, say)
+  if arg ~= "" then return say(Usage("lock")) end
   Core.SetPanelsLocked(true)
-  say("locked")
+  say(ns.Locale:Get("shared.panelcontrols.panels_locked.0d4345"))
 end
 
 function Commands.unlock(arg, msg, say)
+  if arg ~= "" then return say(Usage("unlock")) end
   Core.SetPanelsLocked(false)
   say(InCombatLockdown() and ns.Locale:Get("highground.display.unlocked_drag_panel_headers_after_combat.de173e") or ns.Locale:Get("highground.display.unlocked_drag_panel_headers_to_move.57df3c"))
 end
 
 function Commands.reset(arg, msg, say)
+  if arg ~= "" then return say(Usage("reset")) end
   -- The main panel holds secure buttons: it cannot move in combat.
   if InCombatLockdown() then return say(ns.Locale:Get("highground.display.leave_combat_first.8497e3")) end
   Core.pos.point = nil

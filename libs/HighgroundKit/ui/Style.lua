@@ -343,8 +343,8 @@ function Core.SetPanelTransparency(on)
 end
 
 function ns.SetBgAlpha(value)
-  value = tonumber(value)
-  if not Core.db or not value or value ~= value then return false end
+  value = ns.Util.Number(value)
+  if not Core.db or not value then return false end
   local o = Core.THEME.opacity
   Core.db.bgAlpha = math.max(o.min, math.min(o.max, math.floor(value / o.step + 0.5) * o.step))
   ns.ApplyOpacity()

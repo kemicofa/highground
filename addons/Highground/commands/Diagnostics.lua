@@ -84,6 +84,7 @@ function Commands.err(arg, msg, say)
 end
 
 function Commands.clearerr(arg, msg, say)
+  if arg ~= "" then return say(ns.CommandCatalog.Usage("clearerr")) end
   ns.Util.ClearErrors()
   say(ns.Locale:Get("highground.diagnostics.errors_cleared.9d8a45"))
 end

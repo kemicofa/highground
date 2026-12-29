@@ -233,7 +233,7 @@ function Options.MakePage(key)
   f:SetScript("OnShow", function()
     if config.module and ns.Modules and not ns.Modules.Active(config.module) then
       f:Hide()
-      if ns.Hub then ns.Hub.Open("module-" .. config.module) end
+      if ns.Hub and Options.LeaveNative() then ns.Hub.Open("module-" .. config.module) end
       return
     end
     Options.BuildPage(page)
@@ -244,7 +244,7 @@ function Options.MakePage(key)
   Options.byKey[key] = page
   ns.Localization.Watch(page, function()
     page.name, page.frame.name = config.name, config.name
-    if page.category and page.category.SetName then page.category:SetName(config.name) end
+    if page.category then ns.Util.call(page.category.SetName, page.category, config.name) end
     if key ~= "general" then
       t:SetText(config.module and config.name or ns.Locale:Format("highground.controls.highground_name.7435db", { name = config.name }))
       h:SetText(config.hint .. (config.stepper == false and "" or ns.Locale:Get("highground.controls.applies_instantly_shift_click_for_bigger_steps.9fc66c")))

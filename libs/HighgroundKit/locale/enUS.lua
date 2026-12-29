@@ -406,6 +406,7 @@ assert(ns.Locale:Register("enUS", {
   ["highground.commands.browse_highground.def826"] = "Browse Highground",
   ["highground.commands.open_the_native_blizzard_addon_settings_panel.883cf3"] = "Open the native Blizzard addon settings panel.",
   ["highground.commands.open_blizzard_settings.2c91f1"] = "Open Blizzard settings",
+  ["settings.native.unavailable"] = "Blizzard settings are unavailable. You can edit the same settings in Highground.",
   ["highground.commands.choose_playstyle_presets_and_place_panels.7f827e"] = "Choose playstyle presets and place panels.",
   ["highground.commands.open_playstyle_presets.c74b26"] = "Open playstyle presets",
   ["highground.commands.browse_addons_or_start_and_resume_a.950156"] = "Browse Addons or start and resume a specific walkthrough.",

@@ -83,7 +83,6 @@ local function Build()
   p.header:SetPoint("TOPLEFT"); p.header:SetPoint("TOPRIGHT")
   -- Shown in Blizzard's settings, where this page is Highground's root.
   O.openHub = Kit.Button(p, L:Get("profiles.page.open"), 150, 28, { onClick = function()
-    if HideUIPanel and SettingsPanel then pcall(HideUIPanel, SettingsPanel) end
     if ns.Hub then ns.Hub.Open() end
   end })
   p.header:SetActions({ O.openHub })

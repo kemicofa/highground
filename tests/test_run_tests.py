@@ -159,6 +159,28 @@ t.finish("Example: " .. t.tests .. " tests")
         self.assertEqual(subprocess.call(["luajit", str(script)], stdout=subprocess.DEVNULL), 1,
                          "a suite that ran nothing fails")
 
+    def test_harness_assertions_only_format_failures_and_allow_missing_messages(self):
+        script = self.root / "assertions.lua"
+        script.write_text("""
+local t = dofile(arg[1])("examples")
+local opaque = setmetatable({}, { __tostring = function() error("unexpected formatting") end })
+t.test("equal", function() t.equal(false, false) end)
+t.test("numeric", function() t.close(0.1 + 0.2, 0.3) end)
+t.test("fallback", function() t.close(nil, nil) end)
+t.test("opaque", function() t.equal(opaque, opaque, "same object") end)
+t.test("mismatch", function() t.equal(opaque, nil) end)
+t.test("far", function() t.close(1, 2) end)
+t.test("after", function() t.equal(t.checks, 6, "one check per comparison") end)
+t.finish(t.checks .. " checks, " .. t.failures .. " failures")
+""")
+        result = subprocess.run(["luajit", str(script), str(ROOT / "tools/harness.lua")],
+                                text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn("unexpected formatting", result.stdout)
+        self.assertIn("expected nil, got <table>", result.stdout)
+        self.assertIn("expected 2, got 1", result.stdout)
+        self.assertEqual(result.stdout.splitlines()[-2:], ["PASS examples: after", "7 checks, 2 failures"])
+
     def test_simulation_discovery_covers_every_registered_group_once(self):
         addon = ROOT / "addons/Highground"
         groups = subprocess.check_output(["luajit", "tests/simulation_test.lua", "--list-groups"],

@@ -141,12 +141,24 @@ function M.MatchesClaim(c, b)
   return c.organization == b.organization and c.name == b.name and c.by == b.by and (c.offerAt == b.at or c.contract and c.contract.id == M.ID(b))
 end
 
-function M.All()
+-- A single open reward should not rebuild and sort every pot on the board.
+local function Collect(only)
   local groups, out, candidates = {}, {}, {}
-  for _, p in pairs(P.Data().offers) do if M.Visible(p) and M.Live(p) then candidates[#candidates + 1] = p end end
-  for _, b in ipairs(B.Organizations.Entries()) do if M.Live(b) and not b.publicID then candidates[#candidates + 1] = b end end
-  for _, b in pairs(B.Personal()) do if M.Live(b) then candidates[#candidates + 1] = b end end
-  for _, b in pairs(M.Originals()) do if M.Live(b) then candidates[#candidates + 1] = b end end
+  for _, p in pairs(P.Data().offers) do
+    if (not only or B.Key(p.name) == only) and M.Visible(p) and M.Live(p) then candidates[#candidates + 1] = p end
+  end
+  for _, b in ipairs(B.Organizations.Entries(only)) do
+    if not b.publicID and M.Live(b) then candidates[#candidates + 1] = b end
+  end
+  if only then
+    local b = B.Personal()[only]
+    if b and B.Key(b.name) == only and M.Live(b) then candidates[#candidates + 1] = b end
+  else
+    for _, b in pairs(B.Personal()) do if M.Live(b) then candidates[#candidates + 1] = b end end
+  end
+  for _, b in pairs(M.Originals()) do
+    if (not only or B.Key(b.name) == only) and M.Live(b) then candidates[#candidates + 1] = b end
+  end
   -- Prefer the authoritative shared record over an old private/guild copy.
   table.sort(candidates, function(a, b)
     if (a.id ~= nil) ~= (b.id ~= nil) then return a.id ~= nil end
@@ -185,9 +197,11 @@ function M.All()
   return out
 end
 
+function M.All() return Collect() end
+
 function M.Find(name)
   local key = B.Key(name)
-  for _, pot in ipairs(M.All()) do if B.Key(pot.name) == key then return pot end end
+  if key then return Collect(key)[1] end
 end
 
 function M.Networked()

@@ -166,7 +166,7 @@ Other shared services worth knowing before adding a feature:
 | Claims and kills | `Ledger.lua`, `Kills.lua`, `Proof.lua`, `Terms.lua` | Claim reports and proof posters, hunt terms. An observed death can be recorded locally. `Kills.Reportable` excludes it from local and incoming claims. A report never proves a kill or payment. |
 | Gold | `Gold.lua`, `Funding.lua`, `GoldView.lua`, `GoldTooltip.lua`, `Currency.lua` | Account gold per realm or ruleset, reserved obligations and whole-gold inputs with amount presets |
 | Suggestions | `Suggestions.lua`, `SuggestionSync.lua`, `SuggestionView.lua` | Death-report suggestions and their guild messages |
-| Sharing | `Share.lua`, `Import.lua`, `Exchange*.lua` | Chat links, export codes and Discord posts, reviewed imports |
+| Sharing | `Share.lua`, `Import.lua`, `Exchange*.lua`, `Exports.lua`, `PotExchange.lua` | Chat drafts, audience-specific links, posts and codes, live refresh and reviewed imports |
 | Views | `Board*.lua`, `Form*.lua`, `Wanted.lua`, `Poster.lua`, `Portraits.lua`, `Details.lua`, `Navigation.lua`, `Widgets.lua` | The board, creation form, recent personal encounters, wanted posters and portraits. Regenerate the action icons and portrait fallback with `tools/bounty_icons.py` |
 | Previews | `Preview*.lua` | `/hg bounty test` and `/hg bounty guide` samples; they never touch live stores |
 | Boundaries | `Scope.lua` | Scoped storage and wire envelopes (game, region, realm, Forever ruleset) |

@@ -9,6 +9,7 @@
 - [Configuration map](configuration.md): where settings live and how shared and per-addon controls relate.
 - [Commands](commands.md): every `/hg` command, preview and key binding.
 - [Nearby enemies](nearby.md) covers sightings, map marks, tracking and open-world fights.
+- [Sharing a bounty](bounty-sharing.md) covers audiences, copy formats, importing and optional Discord posts.
 - [Player reputation](reputation.md): organizations, reports, moderation and chat filtering.
 - [Script macros](macro-scripts.md): utility presets, builder actions and API checks.
 - [Battleground coverage](battlegrounds.md): supported battlegrounds and their limits.

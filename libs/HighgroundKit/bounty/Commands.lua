@@ -13,6 +13,30 @@ local function NameArg(text)
   return text ~= "" and text or nil
 end
 
+-- Optional audience and format follow a semicolon, never part of a name.
+local function Export(text, say)
+  local name, options = text:match("^([^;]*)(.*)$")
+  local board, format
+  for value in options:gmatch(";([^;]*)") do
+    value = ns.Util.Trim(value):lower()
+    if not format and (value == "link" or value == "code" or value == "post") then
+      format = value
+    elseif not format and not board and (value == "private" or value == "global"
+        or value == "guild" or ns.Bounty.Organizations.ValidID(value)) then
+      board = value
+    else return say(ns.CommandCatalog.Usage("bounty export")) end
+  end
+  local target = NameArg(name)
+  if not target then return say(ns.CommandCatalog.Usage("bounty export")) end
+  local E = ns.Bounty.Exchange
+  local b = E.ForName(target, board)
+  if not b then
+    E.RetireShare()
+    return say(ns.Locale:Get("shared.commands.no_bounty_to_export.4b6690"))
+  end
+  E.Show(b, ns.Bounty.Pot.Audience(b), format)
+end
+
 -- /hg bounty: bounties (bounty/). Names may contain spaces. Actions and
 -- their messages are shared with the board (bounty/Messages.lua).
 function Commands.bounty(arg, msg, say)
@@ -28,12 +52,7 @@ function Commands.bounty(arg, msg, say)
   elseif sub == "import" then
     Bounty.Exchange.OpenImport(rest)
   elseif sub == "export" then
-    local b = Bounty.Entry(NameArg(rest))
-    if not b then return say(ns.Locale:Get("shared.commands.no_bounty_to_export.4b6690")) end
-    if b.state == "public" then
-      local p = Bounty.Public.Own(b.name) or b.contributions[1]
-      Bounty.Exchange.Show(p, "global")
-    else Bounty.Exchange.Show(b, Bounty.Pot.Audience(b)) end
+    Export(rest, say)
   elseif sub == "claims" then
     Bounty.Ledger.Open()
   elseif sub == "gold" then

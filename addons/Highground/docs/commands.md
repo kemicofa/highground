@@ -198,7 +198,7 @@ Words in capitals are values; `a|b` means a choice. UI links open the relevant s
 | `/hg bounty shared publish on\|off` | Enable or disable publishing shared bounties. | Shared bounty publishing → `bounty` |
 | `/hg bounty shared threshold GOLD` | Set the minimum shared bounty gold value for alerts. | Shared bounty alert threshold → `bounty` |
 | `/hg bounty share NAME` | Prepare a bounty chat link; review it before sending. | Prepare bounty share |
-| `/hg bounty export NAME` | Prepare a bounty code and post to copy outside the game. | Export a bounty |
+| `/hg bounty export NAME [; private\|guild\|club:ID\|global] [; link\|post\|code]` | Choose an audience and prepare a link, full post or raw code to copy. | Export a bounty |
 | `/hg bounty import [CODE]` | Review a bounty link, code or complete post before importing. | Import a bounty |
 | `/hg bounty submit NAME` | Submit a personal bounty to your guild. | Submit bounty to guild |
 | `/hg bounty remove NAME` | Remove a bounty you can manage. | Remove a bounty |

@@ -39,11 +39,16 @@ local function Collect(scope, pending, organization)
     for _, p in pairs(P.Data().offers) do
       if (p.audience == "guild" and B.Organizations.ID(organization) == nil and P.GuildOffer(p)
         or p.audience == "community" and p.organization == organization and B.Pot.Visible(p) and B.Pot.Live(p))
-        and P.Active(p) and not pending then Row(p.name).offer = P.Own(p.name) or p end
+        and P.Active(p) and not pending then
+        local r = Row(p.name)
+        if not r.offer or P.Mine(p) then r.offer = p end
+      end
     end
   else
     for _, b in ipairs(P.All()) do
-      local r = Row(b.name); r.shared, r.offer = b, P.Own(b.name)
+      local r = Row(b.name)
+      r.shared = b
+      for _, p in ipairs(b.contributions) do if P.Mine(p) then r.offer = p; break end end
       local guild = B.Guild(r.offer and r.offer.organization)[B.Key(b.name)]
       if guild and guild.state ~= "removed" and B.Visible(guild) and B.LinkedOffer(guild) then r.guild = guild end
     end

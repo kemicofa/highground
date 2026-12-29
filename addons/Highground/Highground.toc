@@ -346,6 +346,7 @@ libs/bounty/Import.lua
 libs/bounty/ExchangeData.lua
 libs/bounty/Exchange.lua
 libs/bounty/PotExchange.lua
+libs/bounty/Exports.lua
 libs/bounty/PotView.lua
 libs/bounty/Driver.lua
 libs/bounty/PublicView.lua

@@ -831,6 +831,7 @@ assert((ns.Locale or HighgroundLocale):Register("zhTW", {
   ["highground.coachsamples.find_the_enemy_flag_carrier.a2d424"] = "找到敵方旗艦",
   ["highground.coachsamples.enable_flag_carrier_panel_in_game.91a521"] = "在遊戲中啟用旗杆面板",
   ["highground.coachsamples.the_crest_on_each_carrier_s_class.0bc6ea"] = "Vexa 的徽記表示她是敵方隊員。將滑鼠移到她所在的列。比賽中，左鍵點擊可選取旗手，右鍵點擊可設為專注目標。戰鬥中，遊戲必須先辨識出旗手，這兩種操作才會生效。",
+  ["highground.coachsamples.flag_return"] = "計時條顯示奪旗後旗幟還要多久才會回到基地。如果 Highground 已知旗幟返回所需的時間，即使錯過公告，也能在一方得分時開始計時。",
   ["highground.coachsamples.meet_your_opponents.da736c"] = "認識你的對手",
   ["highground.coachsamples.enable_arena_panel_in_game.25e1b6"] = "在遊戲中啟用競技場面板",
   ["highground.coachsamples.these_sample_arena_opponents_show_the_panel.a3348a"] = "這些競技場對手範例顯示了比賽中使用的面板。槽位標籤標示每個對手。",

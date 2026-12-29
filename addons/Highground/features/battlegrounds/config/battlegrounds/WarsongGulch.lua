@@ -14,17 +14,20 @@ ns.RegisterBattleground({
   id = "warsong_gulch", gameName = "Warsong Gulch", kind = "ctf", size = 10,
   coverage = T"battlegrounds.warsonggulch.carrier_tracking_and_stacks_one_fixed_cata.fefd99",
   games = {
-    retail = { ui = { 1339, 1460 }, inst = { 2106, 489 } },
+    -- Retail has one double score bar. Forever and Cata have a score
+    -- icon per side (Alliance, Horde). Only read those exact widgets.
+    retail = { ui = { 1339, 1460 }, inst = { 2106, 489 }, rules = { flags = { scoreWidgets = { 2 } } } },
     -- Map 1460 confirmed live. Both base graveyards from the start: they
     -- share the start clock, so your own countdown times the enemy's too.
     -- Flags came back 10.9-12.6 s after each capture in a live match.
     forever = { ui = { 1460 }, inst = { 489 }, rules = {
       graveyards = { static = BASE_GRAVEYARDS },
-      flags = { respawnSeconds = 11, spawns = FLAG_ROOMS },
+      flags = { respawnSeconds = 11, spawns = FLAG_ROOMS, scoreWidgets = { 1891, 1892 } },
     } },
     -- Flags respawn 23 s after a capture (BG_WS_FLAG_RESPAWN_TIME).
     cata = { ui = { 1339, 1460 }, inst = { 489 }, rules = {
-      flags = { firstStackSeconds = 180, stackInterval = 60, maxStacks = 10, respawnSeconds = 23, spawns = FLAG_ROOMS },
+      flags = { firstStackSeconds = 180, stackInterval = 60, maxStacks = 10, respawnSeconds = 23, spawns = FLAG_ROOMS,
+        scoreWidgets = { 1891, 1892 } },
       graveyards = {
         static = BASE_GRAVEYARDS,
       },

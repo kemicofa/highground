@@ -50,6 +50,10 @@ local function Objectives()
     { id = "carrier", title = ns.Locale:Get("highground.coachsamples.find_the_enemy_flag_carrier.a2d424"), target = function() return ns.Flags.frows[2] end, event = "OnEnter",
       feature = "flags", settingLabel = ns.Locale:Get("highground.coachsamples.enable_flag_carrier_panel_in_game.91a521"),
       text = ns.Locale:Get("highground.coachsamples.the_crest_on_each_carrier_s_class.0bc6ea") },
+    { id = "respawn", title = ns.Locale:Get("shared.windows.flag_respawn_countdown.819f0d"),
+      target = function() return ns.Timers.objWin.rows[2] end, event = "OnEnter",
+      feature = "objectives", settingLabel = ns.Locale:Get("highground.coachsamples.enable_objective_timers_in_game.015f04"),
+      text = ns.Locale:Get("highground.coachsamples.flag_return") },
   }
 end
 

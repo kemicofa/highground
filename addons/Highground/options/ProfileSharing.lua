@@ -8,8 +8,11 @@ P.Chat = Share
 -- Clicking requests it by whisper; only the requested sender/id can complete
 -- it. Receipt adds it to the profile list under the sender's character name,
 -- never applies settings.
-local LINK, MAX, CHUNK, TTL = "addon:HighgroundP:", 32768, 200, 1800
-local cache, serial, pruning = {}, 0, false
+local LINK, MAX, CHUNK, TTL, TIMEOUT = "addon:HighgroundP:", 32768, 200, 1800, 90
+local cache, serial = {}, 0
+local prune = ns.Util.Delay("profile expiry")
+local replies = ns.Util.Delay("profile replies")
+local deadline = ns.Util.Delay("profile timeout", true)
 
 local function Name(name)
   if type(name) ~= "string" or Core.issecret(name) or #name > 96 or name:find("[%c|:%[%]%%]") then return end
@@ -36,10 +39,7 @@ local function Prune()
   end
   -- Refreshing an existing link can extend its lifetime. One pending wake-up
   -- covers every export and reschedules against the earliest remaining one.
-  if earliest and not pruning then
-    pruning = true
-    C_Timer.After(earliest - now + 0.05, function() pruning = false; Prune() end)
-  end
+  if earliest and not prune.pending then prune.Start(earliest - now + 0.05, Prune) end
 end
 
 -- Put a link to this character's settings for addon in the chat box.
@@ -69,7 +69,7 @@ function Share.ToChat(addon)
       or problem == "locked" and ns.Locale:Get("shared.chat.locked") or ns.Locale:Get("highground.profilesharing.chat_is_not_available.9a9d1b")
   end
   cache[id] = { text = text, at = GetTime() }
-  if not pruning then Prune() end
+  if not prune.pending then Prune() end
   return true, ns.Locale:Get("highground.profilesharing.link_added_to_chat_press_enter_to.b98ca4")
 end
 
@@ -84,7 +84,8 @@ end
 
 local function Finish(attempt, state, message)
   if not Share.receiving:Finish(attempt, state, message) then return false end
-  if attempt.timer then attempt.timer:Cancel(); attempt.timer = nil end
+  deadline.Stop()
+  attempt.timer = nil
   attempt.value.parts = nil
   return true
 end
@@ -136,11 +137,10 @@ function Share.OnLink(link)
     return Fail(attempt, Share.protocolProblem or ns.Locale:Get("highground.profilesharing.could_not_request_this_profile_try_the.a30b8c"))
   end
   local function Timeout()
-    attempt.timer = nil
     if not Share.receiving:IsCurrent(attempt) then return end
     Fail(attempt, ns.Locale:Get("highground.profilesharing.profile_unavailable_the_sender_must_be_online.5f237f"))
   end
-  if C_Timer.NewTimer then attempt.timer = C_Timer.NewTimer(90, Timeout) else C_Timer.After(90, Timeout) end
+  attempt.timer = deadline.Start(TIMEOUT, Timeout)
 end
 
 -- A small independent allowance for status whispers lets a second reader
@@ -164,7 +164,7 @@ local function DrainReplies()
     waiting[sender] = nil
     if reply then Answer(reply.id, sender, reply.status) end
   end
-  if #queue > 0 then C_Timer.After(1, DrainReplies) end
+  if #queue > 0 then replies.Start(1, DrainReplies) end
 end
 local function Reply(id, sender, status)
   if #queue == 0 and GetTime() >= resetAt then ResetReplies() end
@@ -174,7 +174,33 @@ local function Reply(id, sender, status)
   if answers < 3 then return Answer(id, sender, status) end
   if #queue >= 40 then return end
   queue[#queue + 1], waiting[sender] = sender, { id = id, status = status }
-  if #queue == 1 then C_Timer.After(math.max(0.05, resetAt - GetTime()), DrainReplies) end
+  if #queue == 1 then replies.Start(math.max(0.05, resetAt - GetTime()), DrainReplies) end
+end
+
+-- Only one reader owns the stream. Its deadline also releases the slot
+-- when the client accepts a ticker but never delivers another tick.
+local upload, uploading
+local uploadDeadline = ns.Util.Delay("profile upload expiry", true)
+local function EndUpload(attempt, state)
+  if not attempt or attempt ~= uploading then return end
+  Share.sending:Finish(attempt, state)
+  uploadDeadline.Stop()
+  upload.Stop()
+  uploading, attempt.value.text = nil, nil
+end
+
+local function SendPart()
+  local attempt = uploading
+  if not Share.sending:IsCurrent(attempt) then return EndUpload(attempt, "cancelled") end
+  local item = attempt.value
+  local chunk = item.text:sub((item.part - 1) * CHUNK + 1, item.part * CHUNK)
+  local sent, result = Send(table.concat({ "1:D", item.id, item.part, item.count, chunk }, ":"), item.sender)
+  if sent then
+    item.part, item.failures = item.part + 1, 0
+  elseif Share.protocolProblem or Comms.Final(result) then item.failures = 3
+  else item.failures = item.failures + 1 end
+  if item.part > item.count then EndUpload(attempt, "succeeded")
+  elseif item.failures >= 3 then EndUpload(attempt, "failed") end
 end
 
 local function Respond(id, sender)
@@ -185,23 +211,14 @@ local function Respond(id, sender)
   if current then return Reply(id, sender, "busy") end
   waiting[sender] = nil -- A retry won the slot before its queued busy reply.
   local item = { text = cache[id].text, sender = sender, id = id, part = 1, failures = 0 }
-  local count = math.ceil(#item.text / CHUNK)
+  item.count = math.ceil(#item.text / CHUNK)
+  if uploading then EndUpload(uploading, "cancelled") end
+  upload = upload or ns.Util.Ticker(0.4, SendPart, "profile send")
   local attempt = Share.sending:Start(item)
-  -- Below the normal addon-message budget; one transfer at a time.
-  item.ticker = C_Timer.NewTicker(0.4, function()
-    if not Share.sending:IsCurrent(attempt) then item.ticker:Cancel(); return end
-    local chunk = item.text:sub((item.part - 1) * CHUNK + 1, item.part * CHUNK)
-    local sent, result = Send(table.concat({ "1:D", id, item.part, count, chunk }, ":"), sender)
-    if sent then
-      item.part, item.failures = item.part + 1, 0
-    elseif Share.protocolProblem or Comms.Final(result) then item.failures = 3
-    else item.failures = item.failures + 1 end
-    if item.part > count or item.failures >= 3 then
-      Share.sending:Finish(attempt, item.part > count and "succeeded" or "failed")
-      item.ticker:Cancel()
-      item.text = nil
-    end
-  end)
+  uploading = attempt
+  uploadDeadline.Start(TIMEOUT, function() EndUpload(attempt, "failed") end)
+  -- Below the normal addon-message budget. Reuse the fallback frame.
+  upload.Start()
 end
 
 function Share.Receive(text, channel, sender)

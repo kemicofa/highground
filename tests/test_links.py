@@ -60,6 +60,17 @@ class LinkCheckTests(unittest.TestCase):
         self.write("README.md", "`[a](missing.md)`\n\n```md\n[b](missing.md)\n```\n\n~~~\n## Not a heading\n~~~\n[c](#not-a-heading)\n")
         self.assertEqual(self.problems(), ["README.md:10: no heading for #not-a-heading in #not-a-heading"])
 
+    def test_examples_cannot_hide_real_links_or_create_fake_anchors(self):
+        self.write("README.md", "\n".join([
+            'Example: `<a id="example"></a>` and `<!--`.',
+            "[broken](missing.md)",
+            "[anchor](#example)",
+        ]))
+        self.assertEqual(self.problems(), [
+            "README.md:2: missing missing.md",
+            "README.md:3: no heading for #example in #example",
+        ])
+
     def test_setext_headings_and_mixed_case_html_ids(self):
         self.write("guide.md", "Setext title\n============\n\nSecond part\n---\n\n<a id=\"MixedCase\"></a>\n")
         self.write("README.md", "[a](guide.md#setext-title) [b](guide.md#second-part) [c](guide.md#MixedCase)\n")

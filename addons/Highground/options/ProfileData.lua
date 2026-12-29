@@ -96,7 +96,7 @@ Profiles.Encode64, Profiles.Decode64 = ns.Codec.Encode64, ns.Codec.Decode64
 
 -- Chat links reserve up to 40 bytes for the name. Keep whole characters.
 function Profiles.CleanName(name)
-  name = ns.Util.Trim((tostring(name or ""):gsub("[;=|]", "")))
+  name = ns.Util.Trim((tostring(name or ""):gsub("[;=|]", ""):gsub("%c+", " ")))
   name = ns.Text.ClipBytes(name, 40)
   return name ~= "" and name or nil
 end

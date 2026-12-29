@@ -32,7 +32,10 @@ for _, client in ipairs({ "cata", "retail", "forever" }) do
     -- WoW Forever has no arenas, so no Arena choice.
     equal(p.addons.byKey.arena == nil, client == "forever", "Arena only where the game has arenas")
     local function below(a, b) local x, y = s.bounds(a), s.bounds(b); assert(x[2] + x[4] <= y[2] + 1, "vertical controls do not overlap") end
-    local function left(a, b) local x, y = s.bounds(a), s.bounds(b); assert(x[1] + x[3] <= y[1] + 1, "columns do not overlap") end
+    local function before(a, b)
+      local x, y = s.bounds(a), s.bounds(b)
+      assert(x[1] + x[3] <= y[1] + 1 or x[2] + x[4] <= y[2] + 1, "labels and actions do not overlap")
+    end
     local function fits(b, why) assert(b.label:GetStringWidth() <= b:GetWidth() - 12, why .. " label fits") end
     for _, scale in ipairs({ 1, 1.5 }) do for _, theme in ipairs({ "highground", "parchment" }) do
       s.ns.Theme.Use(theme); C.SetFontScale(scale); s:advance(1); p.RefreshProfiles()
@@ -40,10 +43,12 @@ for _, client in ipairs({ "cata", "retail", "forever" }) do
       assert(p.list:GetHeight() > 60, "the list remains usable at large text")
       for _, button in ipairs({ p.export, p.import, p.chat }) do fits(button, "footer") end
       local r = row(p, "Healer with a longer name")
-      left(r.name, r.copy); left(r.copy, r.delete); fits(r.copy, "copy"); fits(r.delete, "delete")
+      assert(r.name:GetUnboundedStringWidth() <= r.name:GetWidth() + 1, "the whole name fits")
+      before(r.name, r.copy); before(r.detail, r.copy); before(r.copy, r.delete); fits(r.copy, "copy"); fits(r.delete, "delete")
       click(r.copy)
       assert(r.copy:IsArmed() and r.copy:GetText() == "Replace Battlegrounds settings?", "the first click asks to confirm")
-      left(r.name, r.copy); left(r.copy, r.delete); fits(r.copy, "armed copy")
+      assert(r.name:GetUnboundedStringWidth() <= r.name:GetWidth() + 1, "the whole name fits")
+      before(r.name, r.copy); before(r.detail, r.copy); before(r.copy, r.delete); fits(r.copy, "armed copy")
       r.copy:Disarm()
       s:assertHealthy()
     end end
@@ -56,7 +61,7 @@ for _, client in ipairs({ "cata", "retail", "forever" }) do
     equal(p.items[1].kind, "self"); assert(not p.rows[1].delete:IsShown(), "this character cannot be deleted")
     local delete = row(p, "Spare").delete
     click(delete)
-    assert(delete:IsArmed() and delete:GetText() == "Click again to delete", "the first click asks for confirmation")
+    assert(delete:IsArmed() and delete:GetText() == "Delete for all addons?", "the first click asks for confirmation")
     assert(imported(s, "Spare"), "nothing is deleted yet")
     s:advance(5.1)
     assert(not delete:IsArmed() and delete:GetText() == "Delete", "an unanswered confirmation times out")

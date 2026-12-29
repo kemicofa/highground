@@ -256,6 +256,19 @@ test("Retail: a tag refused by chat lockdown goes out once sending is allowed", 
   equal(#tagsSent(sim), 1, "no repeats after delivery")
 end)
 
+test("Retail: a held spec tag is dropped when its enemy disappears", function()
+  local sim, C, e = retailMatch()
+  sim.chatLockdown = true
+  C.SetSpecTag(e, 2)
+  C.enemies[e.key] = nil
+  sim.chatLockdown = false
+  C.ShareSpecTags()
+  C.enemies[e.key] = e
+  sim:advance(C.SPEC_TAG_RETRY + 0.1)
+  equal(#tagsSent(sim), 0, "a later retry cannot recreate the dropped update")
+  sim:assertHealthy()
+end)
+
 test("/hg bg test tags stay in the preview: nothing saved or sent", function()
   local sim = new("retail")
   sim:command("bg test")

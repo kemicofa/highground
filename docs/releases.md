@@ -68,7 +68,9 @@ GitHub receives `vX.Y.Z` at the tested commit, with the ZIP, checksum and releas
 
 CurseForge uploads use `CURSEFORGE_TOKEN`, TOC interface versions and the upload API; there is no webhook. Wago uses `WAGO_API_KEY` and matches TOC interfaces to Wago's patch lists. A missing secret skips that destination; a missing upload tag keeps the version unpublished for retry. New CurseForge files may await moderation.
 
-A `<tag>-pending` tag, such as `curseforge-vX.Y.Z-pending`, exists while an upload runs. It is removed when the site refuses the upload. If the upload may have arrived without its tag, a retry stops instead of uploading again: check the site's files, create the missing tag at the release commit if the file is there, delete the pending tag and retry.
+A `<tag>-pending` tag, such as `curseforge-vX.Y.Z-pending`, reserves the upload while CI prepares and sends it. Preparation failures, refused connections and explicit rejections such as HTTP 422 allow a retry. Success requires a positive [CurseForge file ID](https://support.curseforge.com/support/solutions/articles/9000197321-curseforge-api) or a [Wago 201 response](https://docs.wago.io/api/releases). Completed upload tags must point to the GitHub release commit.
+
+After a timeout during upload, a server error or an unconfirmed response, the reservation remains to prevent a duplicate. Check the project's file list, including files awaiting review. If the file exists, create the missing upload tag at the release commit. Once the outcome is known, delete the pending tag and retry the original release workflow. An upload with a confirmed tag will be skipped.
 
 ## Alpha and beta releases
 
@@ -97,7 +99,7 @@ python3 scripts/discord_release.py --repository kemicofa/highground --check
 
 An empty release map with empty changes and notice schedules no announcement. Keep a pending plan intact for retries. Write a fresh plan for each release rather than relabeling a delivered one.
 
-CI uses `DISCORD_BOT_TOKEN` and `DISCORD_ANNOUNCEMENTS_CHANNEL_ID`; the bot needs View Channel, Send Messages and Read Message History. The script waits for GitHub, CurseForge and Wago completion, then posts with mentions and link previews disabled. A `discord-<digest>` tag, stable nonce and channel-history recovery prevent duplicates. The job summary links to the message. A delivery failure can be retried without undoing published downloads.
+CI uses `DISCORD_BOT_TOKEN` and `DISCORD_ANNOUNCEMENTS_CHANNEL_ID`; the bot needs View Channel, Send Messages and Read Message History. The script checks that the CurseForge and Wago tags point to the GitHub release commit before posting with mentions and link previews disabled. This also applies if a later commit retries an announcement. A `discord-<digest>` tag, stable nonce and channel-history recovery prevent duplicates. The job summary links to the message. A delivery failure can be retried without undoing published downloads.
 
 ## Shared files
 

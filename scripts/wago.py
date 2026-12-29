@@ -34,11 +34,13 @@ def known_patches():
     return uploads.request("GET", API + "/api/data/game", {"Accept": "application/json"})["patches"]
 
 
-def upload(project, token, archive, changelog, label, game_versions, stability="stable"):
+def upload(project, token, archive, changelog, label, game_versions, stability="stable", *, before_send=None):
     """Upload archive as a stable, beta or alpha version; returns Wago's reply."""
     metadata = {"label": label, "stability": stability, "changelog": changelog,
                 **patches(known_patches(), game_versions)}
     body, content_type = uploads.multipart(metadata, archive)
+    if before_send:
+        before_send()
     return uploads.request("POST", f"{API}/api/projects/{project}/version",
                            {"Authorization": f"Bearer {token}", "Accept": "application/json",
-                            "Content-Type": content_type}, body)
+                            "Content-Type": content_type}, body, expected_status=201)

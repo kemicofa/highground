@@ -21,6 +21,7 @@ import json
 import os
 from pathlib import Path
 import re
+import socket
 import subprocess
 import urllib.error
 
@@ -77,28 +78,61 @@ def delete_tag(repository, tag):
     gh("api", "-X", "DELETE", f"repos/{repository}/git/refs/tags/{tag}")
 
 
+def refused(error):
+    """Only explicit refusals and failures to connect are safe to retry after starting a POST."""
+    if isinstance(error, urllib.error.HTTPError):
+        return error.code in {400, 401, 403, 404, 405, 413, 415, 422, 429}
+    if isinstance(error, urllib.error.URLError):
+        error = error.reason
+    return isinstance(error, (ConnectionRefusedError, socket.gaierror))
+
+
+def upload_recorded(repository, tag, commit):
+    """Only an upload marker for the matching GitHub release confirms delivery."""
+    existing = lookup(f"repos/{repository}/git/ref/tags/{tag}")
+    if not existing:
+        return False
+    target = existing["object"]
+    if target.get("type") == "tag":  # An annotated tag created during manual recovery.
+        target = lookup(f"repos/{repository}/commits/{tag}")
+    if not target or target["sha"] != commit:
+        raise ValueError(f"Existing upload tag {tag} belongs to another commit")
+    return True
+
+
 def upload_once(repository, tag, commit, upload):
-    """Call upload() unless tag records it, then create tag at commit.
+    """Call upload(before_send) unless tag records it, then create tag at commit.
 
     <tag>-pending exists while the outcome is unknown. It stays when the upload
     may have arrived but tag was not created; a retry then stops for a check.
     """
-    if lookup(f"repos/{repository}/git/ref/tags/{tag}"):
+    if upload_recorded(repository, tag, commit):
         print(f"{tag} already published; leaving unchanged")
         return
     pending = f"{tag}-pending"
     if lookup(f"repos/{repository}/git/ref/tags/{pending}"):
         raise ValueError(f"An earlier upload may have finished without its {tag} tag. If the site has this "
                          f"version, create {tag} at {commit}. Then delete {pending} and retry.")
+    started = False
+
+    def before_send():
+        nonlocal started
+        started = True
+
     create_tag(repository, pending, commit)
     try:
-        upload()
-    except (urllib.error.URLError, ValueError):
-        # Nothing was uploaded: a check failed, the site refused it (HTTPError) or never got
-        # the whole request. A connection lost while awaiting the reply keeps the pending tag.
-        delete_tag(repository, pending)
+        # A concurrent publisher could finish between the first lookup and our reservation.
+        completed = upload_recorded(repository, tag, commit)
+        if not completed:
+            upload(before_send)
+    except Exception as error:
+        # Patch discovery and multipart preparation are read-only. Once sending,
+        # a timeout, server error or malformed success reply needs a site check.
+        if not started or refused(error):
+            delete_tag(repository, pending)
         raise
-    create_tag(repository, tag, commit)
+    if not completed:
+        create_tag(repository, tag, commit)
     delete_tag(repository, pending)
 
 
@@ -132,10 +166,10 @@ def publish_curseforge(addon, repository, version, commit, directory, token):
         raise ValueError(f"{addon.name}: its TOCs need ## X-Curse-Project-ID")
     name = title(addon, version)
 
-    def upload():
+    def upload(before_send):
         ids = curseforge.game_version_ids(token, addon.game_versions)
         file_id = curseforge.upload(addon.project, token, archive, notes.read_text(), name, ids,
-                                    release_type=addon.release_type)
+                                    release_type=addon.release_type, before_send=before_send)
         print(f"Uploaded {name} to CurseForge project {addon.project} as {addon.release_type}: file {file_id}")
 
     upload_once(repository, addon.curseforge_tag(version), commit, upload)
@@ -184,10 +218,10 @@ def publish_wago(addon, repository, version, commit, directory, token):
 
     stability = "stable" if addon.release_type == "release" else addon.release_type
 
-    def upload():
+    def upload(before_send):
         # The label names the type too: an alpha and a beta of one version are separate uploads.
         wago.upload(addon.wago, token, archive, notes.read_text(), addon.label(version), addon.game_versions,
-                    stability=stability)
+                    stability=stability, before_send=before_send)
         print(f"Uploaded {addon.title} {addon.label(version)} to Wago project {addon.wago} as {stability}")
 
     upload_once(repository, addon.wago_tag(version), commit, upload)

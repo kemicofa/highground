@@ -232,6 +232,8 @@ end)
 test("WoW Forever two-part names keep the flag carrier's team and identity", function()
   local sim = twoPartMatch(2524, 2997, "Darkspear Islands")
   local F = sim.ns.Flags
+  sim.env.GetUnitName = nil
+  equal(sim.ns.Core.FullUnitName("raid1"), "Ally Person", "legacy surname stays separate from the realm")
   sim:event("CHAT_MSG_BG_SYSTEM_HORDE", "Ally Person has taken the flag!")
   local me = sim.ns.Timers.MyTeam()
   equal(F.carriers[me] and F.carriers[me].name, "Ally Person", "teammate carries for your team")

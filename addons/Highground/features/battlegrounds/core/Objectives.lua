@@ -51,17 +51,22 @@ function Core.DetectMap()
   return true
 end
 
-Core.obj = { mode = nil, assaultStart = nil, allyHas = false, hordeHas = false, trusted = false }
+-- A and H track the flag each team can carry. A drop is distinct from
+-- a return. A late join starts with both locations unknown.
+Core.obj = { trusted = false }
 
 function Core.ObjectiveStart()
   Core.DetectMap()
   Core.obj.mode = Core.currentBG and Core.currentBG.rules.objective or nil
   ns.flagRespawnAt, Core.flagCapturedAt = nil, nil
-  Core.obj.assaultStart, Core.obj.allyHas, Core.obj.hordeHas = nil, false, false
+  Core.playerObjective, Core.obj.flagEnemy = nil, nil
+  Core.obj.assaultStart = nil
   -- Joined mid-match: an unseen assault clock may already be running, so
   -- don't trust stack counts until both flags are seen home.
-  local runtime = GetBattlefieldInstanceRunTime and GetBattlefieldInstanceRunTime() or 0
-  Core.obj.trusted = runtime < 90000
+  local runtime = ns.Util.read(GetBattlefieldInstanceRunTime)
+  Core.obj.trusted = type(runtime) == "number" and runtime >= 0 and runtime < 90000
+  Core.obj.A = Core.obj.trusted and "home" or nil
+  Core.obj.H = Core.obj.A
 end
 
 function Core.FlagStacks()
@@ -89,55 +94,41 @@ function Core.CarrierStacks(e)
   end
 end
 
--- Whether you or a teammate has this first name (UnitName's first part on
--- WoW Forever, where the second return is a surname).
-local function TeamFirstName(name)
-  if ns.Util.read(UnitName, "player") == name then return true end
-  local units, n = ns.UnitTokens.Group()
-  for i = 1, n do
-    if ns.Util.read(UnitName, units[i]) == name then return true end
-  end
-  return false
-end
-
 function Core.EnemyByChatName(name)
-  if type(name) ~= "string" then
-    return nil
-  end
+  if type(name) ~= "string" or not Core.plain(name) then return nil end
   name = name:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
-  local key = Core.Canon(name)
-  if key and Core.enemies[key] then
-    return Core.enemies[key]
-  end
-  -- A unique short name, else (WoW Forever: first name and surname) a unique
-  -- first name; Forever announcements can use the first name alone.
-  local found, first
-  for _, e in pairs(Core.enemies) do
-    local short = e.display:match("^[^-]+")
-    if short == name then
-      if found then
-        return nil -- ambiguous short name
-      end
-      found = e
-    elseif Core.FirstName(short) == name then
-      first = first == nil and e or false -- false: ambiguous first name
-    end
-  end
-  if found then return found end
-  -- A first name you or a teammate also goes by could be either team's.
-  if first and TeamFirstName(name) then return nil end
-  return first or nil
+  local _, key = ns.UnitTokens.Participant(name)
+  return key and Core.enemies[key] or nil
 end
 
 function Core.ClearCarriers()
+  Core.obj.flagEnemy, Core.playerObjective = nil, nil
   for _, e in pairs(Core.enemies) do
-    e.carrier, e.orbSince = false, nil
+    e.carrier, e.orbSince, e.carrierSeen = false, nil, nil
   end
 end
 
+local function SetFlagEnemy(e)
+  local previous = Core.obj.flagEnemy
+  if e == previous then return end
+  if previous then previous.carrier = false end
+  if e then e.carrier = true end
+  Core.obj.flagEnemy = e
+end
+
 function Core.ResetAssault()
-  Core.obj.assaultStart, Core.obj.allyHas, Core.obj.hordeHas = nil, false, false
-  Core.obj.trusted = true
+  Core.obj.assaultStart, Core.obj.A, Core.obj.H, Core.obj.trusted = nil, "home", "home", true
+end
+
+local function FlagState(team, state)
+  local obj = Core.obj
+  if not team or obj.mode ~= "flag" or obj[team] == state then return end
+  obj[team] = state
+  if obj.A == "home" and obj.H == "home" then
+    Core.ResetAssault()
+  elseif obj.trusted and obj.A == "held" and obj.H == "held" and not obj.assaultStart then
+    obj.assaultStart = time()
+  end
 end
 
 function Core.OnObjectiveChat(event, msg)
@@ -145,60 +136,56 @@ function Core.OnObjectiveChat(event, msg)
     return
   end
   if ns.LocalizedChat then msg = ns.LocalizedChat(msg) end
+  if msg:find("|", 1, true) then msg = msg:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") end
   if Core.obj.mode == "carry" then
     -- Eye of the Storm (and Deephaul Ravine): one neutral flag.
     --   "X has taken the flag!"  "The flag has been dropped."
     --   "The Alliance have captured the flag!"  (respawns after 21s)
     local taker = msg:match("^(.+) has taken the flag!")
     if taker then
-      Core.ClearCarriers()
-      Core.flagCapturedAt = nil -- picked up: no reset to time
-      local e = Core.EnemyByChatName(taker)
-      if e then
-        e.carrier = true -- your own team's carrier: no enemy carrier
-      end
+      Core.flagCapturedAt, ns.flagRespawnAt = nil, nil
+      SetFlagEnemy(Core.EnemyByChatName(taker))
       return
     end
-    if msg:find("flag has been dropped") or msg:find("flag has been reset") or msg:find("captured the") then
+    if msg:find("flag has been dropped") or msg:find("flag has been reset") or msg:find("captured the [Ff]lag") then
       Core.ClearCarriers()
       local now, Timers = GetTime(), ns.Timers
-      if msg:find("captured the") then
-        local seconds = Timers and Timers.FlagRespawnTime()
-        Core.flagCapturedAt, ns.flagRespawnAt = now, seconds and (now + seconds) or nil
+      if msg:find("captured the [Ff]lag") then
+        local over = ns.Util.read(C_PvP and C_PvP.IsMatchComplete) == true
+        local seconds = Timers and not over and Timers.FlagRespawnTime()
+        Core.flagCapturedAt, ns.flagRespawnAt = not over and now or nil, seconds and (now + seconds) or nil
       elseif msg:find("flag has been reset") and Core.flagCapturedAt then
         -- The capture's flag is back: learn the gap for the next countdown.
         if Timers then Timers.LearnFlagRespawn(now - Core.flagCapturedAt) end
         Core.flagCapturedAt, ns.flagRespawnAt = nil, nil
       else
-        Core.flagCapturedAt = nil
+        Core.flagCapturedAt, ns.flagRespawnAt = nil, nil
       end
       return
     end
   end
-  if event == "CHAT_MSG_BG_SYSTEM_NEUTRAL" then
-    if msg:find("placed at their bases") or msg:find("wins") then
-      Core.ResetAssault()
-      Core.ClearCarriers()
-      -- Flags back after a capture: learn the gap for the next countdown.
-      local Timers = ns.Timers
-      if Core.flagCapturedAt and Timers and msg:find("placed at their bases") then
-        Timers.LearnFlagRespawn(GetTime() - Core.flagCapturedAt)
-      end
-      Core.flagCapturedAt, ns.flagRespawnAt = nil, nil
+  if event == "CHAT_MSG_BG_SYSTEM_NEUTRAL" and (msg:find("placed at their bases") or msg:find("%f[%a]wins%f[%A]")) then
+    Core.ResetAssault()
+    Core.ClearCarriers()
+    -- Flags back after a capture: learn the gap for the next countdown.
+    local Timers = ns.Timers
+    if Core.flagCapturedAt and Timers and msg:find("placed at their bases") then
+      Timers.LearnFlagRespawn(GetTime() - Core.flagCapturedAt)
     end
+    Core.flagCapturedAt, ns.flagRespawnAt = nil, nil
     return
   end
   -- "The Horde flag was picked up by X": the flag's name, not the chat
   -- channel (the carrier's character faction in cross-faction games).
   local flagName = msg:match("The (%a+) [Ff]lag")
-  local allianceChannel = flagName and flagName == "Horde" or (not flagName and event == "CHAT_MSG_BG_SYSTEM_ALLIANCE")
+  local team = flagName == "Horde" and "A" or flagName == "Alliance" and "H" or nil
 
   if Core.obj.mode == "orb" then
     local who = msg:match("^(.-) has taken the")
     if who and Core.IsMe(who) then Core.playerObjective = GetTime() end
     local e = who and Core.EnemyByChatName(who)
     if e then
-      e.carrier, e.orbSince, e.carrierSeen = true, time(), GetTime()
+      e.carrier, e.orbSince, e.carrierSeen = true, e.orbSince or time(), GetTime()
     end
     return
   end
@@ -206,33 +193,17 @@ function Core.OnObjectiveChat(event, msg)
   local picker = msg:match("picked up by (.+)!")
   local dropper = msg:match("dropped by (.+)!")
   if picker then
-    local e = Core.EnemyByChatName(picker)
-    if e then
-      Core.ClearCarriers() -- one enemy carrier at a time on flag maps
-      e.carrier = true
-    end
-    if Core.obj.mode == "flag" then
-      if allianceChannel then Core.obj.hordeHas = true else Core.obj.allyHas = true end
-      if Core.obj.trusted and Core.obj.allyHas and Core.obj.hordeHas and not Core.obj.assaultStart then
-        Core.obj.assaultStart = time()
-      end
-    end
+    if team ~= ns.Util.MyTeam() then SetFlagEnemy(Core.EnemyByChatName(picker)) end
+    Core.flagCapturedAt, ns.flagRespawnAt = nil, nil
+    FlagState(team, "held")
   elseif dropper then
-    local e = Core.EnemyByChatName(dropper)
-    if e then
-      e.carrier = false
-    end
-    if Core.obj.mode == "flag" then
-      if allianceChannel then Core.obj.hordeHas = false else Core.obj.allyHas = false end
-    end
+    if ns.Flags and ns.Flags.OlderDrop(team, dropper) then return end
+    if team ~= ns.Util.MyTeam() then SetFlagEnemy(nil) end
+    FlagState(team, "dropped")
   elseif msg:find("returned to its base") then
-    if Core.obj.mode == "flag" then
-      if allianceChannel then Core.obj.hordeHas = false else Core.obj.allyHas = false end
-      if not Core.obj.allyHas and not Core.obj.hordeHas then
-        Core.ResetAssault()
-      end
-    end
-  elseif msg:find("captured the") then
+    if team and team ~= ns.Util.MyTeam() then SetFlagEnemy(nil) end
+    FlagState(team, "home")
+  elseif msg:find("captured the %a+ [Ff]lag") then
     Core.ClearCarriers()
     if Core.obj.mode == "flag" then
       Core.ResetAssault()
@@ -248,33 +219,39 @@ end
 
 -- Arena tokens point at objective carriers anywhere on the map.
 function Core.ScanCarrierTokens()
-  if not Core.obj.mode then
+  if not Core.obj.mode then return end
+  local now, U = GetTime(), ns.Util
+  if Core.obj.mode ~= "orb" then
+    local flags = ns.Flags
+    if not flags then return end
+    flags.Refresh(now)
+    if Core.obj.mode == "flag" then
+      local a, h = flags.carriers.A, flags.carriers.H
+      if a then FlagState("A", a.name and "held" or "dropped") end
+      if h then FlagState("H", h.name and "held" or "dropped") end
+    end
+    local carrier = flags.carriers[ns.Timers.Other(U.MyTeam())]
+    local e = carrier and carrier.key and Core.enemies[carrier.key]
+    SetFlagEnemy(e and not e.dead and e or nil)
     return
   end
-  local now = GetTime()
-  -- Orbs have no reliable drop message: a carrier whose arena token has been
-  -- gone for 3s, or who died, no longer holds an orb (it resets on drop).
-  if Core.obj.mode == "orb" then
-    for _, e in pairs(Core.enemies) do
-      if e.carrier and (e.dead or now - (e.carrierSeen or 0) > 3) then
-        e.carrier, e.orbSince = false, nil
-      end
+  -- A dropped orb has no reliable announcement. Keep it through brief
+  -- visibility gaps but never reapply one from a dead or friendly token.
+  for _, e in pairs(Core.enemies) do
+    if e.carrier and (e.dead or now - (e.carrierSeen or 0) > 3) then
+      e.carrier, e.orbSince, e.carrierSeen = false, nil, nil
     end
   end
   for i = 1, 4 do
     local unit = ns.UnitTokens.arena[i]
-    local ok, exists = pcall(UnitExists, unit)
-    if ok and Core.plain(exists) and exists then
+    if U.read(UnitExists, unit) and U.read(UnitCanAttack, "player", unit) then
       local key = Core.TickKey(unit)
       local e = key and Core.enemies[key]
       if e then
-        if Core.obj.mode ~= "orb" and not e.carrier then
-          Core.ClearCarriers()
-        end
-        e.carrier = true
-        e.carrierSeen = now
-        if Core.obj.mode == "orb" and not e.orbSince then
-          e.orbSince = time() -- pickup missed: seed at base value
+        if e.dead or U.read(UnitIsDeadOrGhost, unit) then
+          e.carrier, e.orbSince, e.carrierSeen = false, nil, nil
+        else
+          e.carrier, e.orbSince, e.carrierSeen = true, e.orbSince or time(), now
         end
       end
     end

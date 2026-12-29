@@ -23,6 +23,24 @@ return function(sim, env)
       end
     end
   end
+  -- The carrier buttons use one option list. Like the game's targeting
+  -- commands, take only its first passing condition. Reject other syntax.
+  local function carrier(argument)
+    for option in argument:gmatch("[^;]+") do
+      local flags, action = option:match("^%s*%[([^%]]+)%]%s*(.-)%s*$")
+      assert(flags and action ~= "", "Unsupported macro option: " .. option)
+      if flags == "nocombat" then
+        if not sim.combat then return named(action) end
+      else
+        local token, reaction, rest = flags:match("^@(%w+),(%w+),nodead(.*)$")
+        assert(token == action and (reaction == "help" or reaction == "harm")
+          and (rest == "" or rest == ",nocombat" or rest == ",combat"), "Unsupported carrier condition: " .. flags)
+        local test = reaction == "harm" and env.UnitCanAttack or env.UnitIsFriend
+        if (rest == "" or sim.combat == (rest == ",combat")) and env.UnitExists(token)
+          and test("player", token) and not env.UnitIsDeadOrGhost(token) then return sim.units[token] end
+      end
+    end
+  end
   -- Chat slash commands a macro line can send on: the player's own message.
   local CHANNELS = { ["/i"] = "INSTANCE_CHAT", ["/instance"] = "INSTANCE_CHAT", ["/s"] = "SAY", ["/say"] = "SAY",
     ["/y"] = "YELL", ["/yell"] = "YELL", ["/p"] = "PARTY", ["/party"] = "PARTY", ["/raid"] = "RAID", ["/ra"] = "RAID" }
@@ -30,11 +48,16 @@ return function(sim, env)
     for line in text:gmatch("[^\n]+") do
       local command, argument = line:match("^(/%S+)%s*(.-)%s*$")
       if command == "/targetexact" then
-        local unit = named(argument)
+        local unit
+        if argument:sub(1, 1) == "[" then unit = carrier(argument) else unit = named(argument) end
         if unit then target(unit) end
       elseif command == "/focus" then
-        assert(argument == "", "Unsupported focus argument")
-        sim.units.focus = sim.units.target
+        if argument == "" then
+          sim.units.focus = sim.units.target
+        else
+          local unit = carrier(argument)
+          if unit then sim.units.focus = unit end
+        end
       elseif command == "/targetlasttarget" then
         if sim.lastTarget then target(sim.lastTarget) end
       elseif command == "/cleartarget" then

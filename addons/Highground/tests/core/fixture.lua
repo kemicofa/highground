@@ -104,6 +104,8 @@ local function client(flavor)
     GetSpecializationInfo = function(index) return specInfo(state.classID, index) end,
   }
   ns.Core = env
+  -- The map module normally supplies the scoreboard lookup.
+  ns.EnemyKeyByName = function(name) return env.enemies[name] and name end
   setfenv(assert(loadfile("libs/config/Client.lua")), env)("Highground", ns) -- ns.Api reads this client
   env.CreateFrame = function() return { RegisterEvent = function() end, SetScript = function() end } end
   setfenv(assert(loadfile("libs/core/Util.lua")), env)("Highground", ns)

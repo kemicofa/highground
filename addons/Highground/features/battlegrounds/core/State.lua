@@ -35,14 +35,13 @@ function Core.IsMe(name)
   if type(name) ~= "string" or Core.issecret(name) then return false end
   local short = name:match("^[^-]+")
   if short == nil then return false end
-  local full = Core.UnitShort("player")
-  if short == full then return true end
-  if short ~= ns.Util.read(UnitName, "player") then return false end
-  if Core.FirstName(full) ~= short then return true end
-  for _, e in pairs(Core.enemies) do
-    if Core.FirstName(e.display) == short then return false end
+  if short ~= name then
+    local key = Core.CanonUnit("player")
+    return key ~= nil and Core.Canon(name) == key
   end
-  return true
+  local full = Core.UnitShort("player")
+  if short ~= full and short ~= ns.Util.read(UnitName, "player") then return false end
+  return ns.UnitTokens.Participant(name) == "player"
 end
 
 -- Some clients lack globals that Blizzard's own UI documents (some Cata

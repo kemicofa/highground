@@ -32,9 +32,10 @@ t.test("Warsong Gulch drops keep the assault clock; both flags home or a neutral
   assert(Flags.carriers.H.dropped and not Flags.carriers.H.name, "flags window shows the drop")
   equal(Flags.LastEnemyCarrier(), "Carrier", "last enemy carrier remembered")
   equal(Core.obj.assaultStart, started, "a drop keeps the clock running")
+  chat(sim, "ALLIANCE", "The Horde flag was dropped by Me!")
   chat(sim, "ALLIANCE", "The Alliance Flag was returned to its base by Defender!")
   equal(Flags.carriers.H, nil, "returned flag clears its row")
-  equal(Core.obj.assaultStart, started, "one flag still held: clock keeps running")
+  equal(Core.obj.assaultStart, started, "one flag still on the ground: clock keeps running")
   chat(sim, "HORDE", "The Horde Flag was returned to its base by Grunt!")
   equal(Core.obj.assaultStart, nil, "both flags home reset the clock")
   chat(sim, "HORDE", "The Alliance flag was picked up by Carrier!")
@@ -115,6 +116,8 @@ t.test("joining a running Warsong Gulch waits for both flags home before countin
   sim.inBG, sim.mapID, sim.instanceID, sim.mapName = true, 1460, 489, "Warsong Gulch"
   sim:event("PLAYER_ENTERING_WORLD"); sim:event("UPDATE_BATTLEFIELD_SCORE"); sim:advance(1)
   equal(Core.obj.trusted, false, "an unseen clock may already be running")
+  chat(sim, "ALLIANCE", "The Alliance Flag was returned to its base by Defender!")
+  equal(Core.obj.trusted, false, "no evidence that the other flag is home")
   chat(sim, "HORDE", "The Alliance flag was picked up by Carrier!")
   chat(sim, "ALLIANCE", "The Horde flag was picked up by Me!")
   equal(Core.obj.assaultStart, nil, "no stack clock from a partial view")
@@ -186,6 +189,8 @@ t.test("Temple of Kotmogu orbs grow stacks and drop when the carrier's token dis
   sim.units.arena1 = orber
   sim:advance(16)
   equal(Core.CarrierStacks(e), 60, "+30% after 15 seconds")
+  chat(sim, "HORDE", "Orber has taken the Blue orb!")
+  equal(Core.CarrierStacks(e), 60, "duplicate announcements do not restart an orb")
   sim:advance(15)
   equal(Core.CarrierStacks(e), 90, "and again")
   sim.units.arena1 = nil
@@ -196,10 +201,10 @@ t.test("Temple of Kotmogu orbs grow stacks and drop when the carrier's token dis
   sim:advance(1)
   equal(e.carrier, true, "token seen again: carrier without a pickup message")
   equal(Core.CarrierStacks(e), 30, "missed pickup starts at the base value")
-  e.dead = true
-  sim.units.arena1 = nil
+  e.dead, orber.dead = true, true
   sim:advance(0.5)
-  equal(e.carrier, false, "a dead carrier no longer holds the orb")
+  equal(e.carrier, false, "a dead token cannot restore the orb")
+  sim.units.arena1 = nil
   chat(sim, "ALLIANCE", "Me has taken the Green orb!")
   assert(sim.ns.PlayerHasObjective(), "your own orb pickup counts as holding an objective")
 end)
@@ -278,6 +283,51 @@ t.test("chat names match coloured, short and Forever first names but never an am
   sim:event("UPDATE_BATTLEFIELD_SCORE"); sim:advance(1)
   equal(Core.EnemyByChatName("Twin").key, "Twin-Elsewhere", "a unique short name from another realm")
   equal(Core.EnemyByChatName(nil), nil, "no name")
+end)
+
+t.test("a single flag follows a handoff, neutral drop and reset without an invented holder", function()
+  local s = new("retail")
+  local foe = s:enemy("Runner")
+  s:join(112, 566, "Eye of the Storm")
+  local F, C = s.ns.Flags, s.ns.Core
+  s.units.arena1 = foe
+  s:advance(0.5)
+  assert(F.carriers.H and s:entry("Runner").carrier)
+  s.units.arena2 = s.units.player
+  s:advance(0.5)
+  assert(F.carriers.A and not F.carriers.H and not s:entry("Runner").carrier, "the newer token wins")
+  chat(s, "NEUTRAL", "The flag has been dropped.")
+  s:advance(0.5)
+  assert(F.carriers.A.dropped and not F.carriers.H)
+  chat(s, "NEUTRAL", "The flag has been reset.")
+  s:advance(0.5)
+  assert(not next(F.carriers), "old tokens stay retired")
+  chat(s, "NEUTRAL", "Runner has taken the flag!")
+  s:advance(0.5)
+  assert(F.carriers.H and s:entry("Runner").carrier, "new pickup can reuse a slot")
+  chat(s, "HORDE", "The Horde have captured the Stables!")
+  assert(F.carriers.H and not s.ns.flagRespawnAt, "a base capture is not a flag capture")
+  s.matchComplete = true
+  chat(s, "NEUTRAL", "The Horde have captured the flag!")
+  assert(not C.flagCapturedAt and not s.ns.flagRespawnAt and not next(F.carriers), "no winning respawn")
+  s:assertHealthy()
+end)
+
+t.test("a stale flag and a namesake do not produce a later sap alert", function()
+  local s = new("cata")
+  s:enemy("Me")
+  s.scores[2].name = "Me-Elsewhere"
+  s:join(1460, 489, "Warsong Gulch")
+  local C = s.ns.Core
+  assert(not C.IsMe("Me") and not C.IsMe("Me-Elsewhere") and C.IsMe("Me-Realm"))
+  C.me.class = "ROGUE"
+  chat(s, "HORDE", "The Alliance flag was picked up by Me-Elsewhere!")
+  chat(s, "HORDE", "The Alliance flag was dropped by Me-Elsewhere!")
+  local e = C.enemies["Me-Elsewhere"]
+  equal(C.SapReason(e), "FC", "death just after the drop")
+  s:advance(11)
+  equal(C.SapReason(e), nil, "later deaths do not count")
+  s:assertHealthy()
 end)
 
 t.test("row text uses the room its clock leaves", function()

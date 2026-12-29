@@ -823,7 +823,7 @@ assert(ns.Locale:Register("enUS", {
   ["highground.coachsamples.share_it_with_your_team.e5f7e2"] = "Share it with your team",
   ["highground.coachsamples.find_the_enemy_flag_carrier.a2d424"] = "Find the enemy flag carrier",
   ["highground.coachsamples.enable_flag_carrier_panel_in_game.91a521"] = "Enable flag carrier panel in game",
-  ["highground.coachsamples.the_crest_on_each_carrier_s_class.0bc6ea"] = "The crest on each carrier's class icon shows their team: Vexa carries for the other side. In play, left-click targets a known carrier; right-click focuses.",
+  ["highground.coachsamples.the_crest_on_each_carrier_s_class.0bc6ea"] = "Vexa’s crest marks the enemy team. Hover over her row. In a match, left-click to target or right-click to focus. In combat, both clicks need the game to identify the carrier.",
   ["highground.coachsamples.meet_your_opponents.da736c"] = "Meet your opponents",
   ["highground.coachsamples.enable_arena_panel_in_game.25e1b6"] = "Enable Arena panel in game",
   ["highground.coachsamples.these_sample_arena_opponents_show_the_panel.a3348a"] = "These sample arena opponents show the panel used in a match. Slot labels identify each opponent.",

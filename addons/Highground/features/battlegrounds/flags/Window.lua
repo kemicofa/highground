@@ -99,7 +99,7 @@ function Flags.UpdateFlags(now)
   local want = Flags.FlagsEnabled() and Flags.InBG() and Flags.FlagBG()
   if not want then
     Timers.SecureHide(Flags.flagWin)
-    wipe(Flags.carriers)
+    if not (Flags.InBG() and Flags.FlagBG() and Flags.ReadChat()) then Flags.Reset() end
     return
   end
   if not Flags.flagWin then
@@ -109,35 +109,23 @@ function Flags.UpdateFlags(now)
     end
   end
   if Flags.layoutScale ~= Core.FontScale() or Flags.layoutCompact ~= Timers.Compact() then Flags.LayoutRows() end
+  Flags.Refresh(now)
   local me = Timers.MyTeam()
   local objective = Timers.Rules().objective
   for _, r in ipairs(Flags.frows) do
     r.team = r.side == "mine" and me or Timers.Other(me)
     local c = Flags.carriers[r.team]
     local col = Timers.TeamColor(r.team)
-    local unit = c and c.name and Flags.CarrierUnit(r.team, c.name)
-    if not (c and c.name) then
-      -- arena token without a chat message (e.g. joined mid-game)
-      local u = Flags.CarrierUnit(r.team, nil)
-      local okN, n
-      if u then okN, n = true, ns.Core.UnitShort(u) end
-      if okN and Timers.plain(n) and n then
-        c = { name = n, since = nil }
-        Flags.carriers[r.team] = c
-        Flags.lastCarrier[r.team] = n
-        unit = u
-      end
-    end
+    local unit = c and c.name and Flags.CarrierUnit(r.team, c.name, c)
     if c and c.name then
-      local short = c.name:match("^[^-]+")
+      local short = Core.DisplayName and Core.DisplayName(c.key or c.name) or c.name:match("^[^-]+")
       local class, specIcon
       if unit then
         local okC, _, cl = pcall(UnitClass, unit)
         class = okC and Timers.plain(cl) and cl or nil
       end
-      if ns.EnemyKeyByName and r.team ~= me then
-        local k = ns.EnemyKeyByName(c.name)
-        local e = k and ns.enemies[k]
+      if ns.enemies and r.team ~= me then
+        local e = c.key and ns.enemies[c.key]
         class = class or (e and e.class)
         local si = e and e.specID and ns.Core and ns.Core.specInfo[e.specID]
         specIcon = si and si.icon
@@ -181,10 +169,12 @@ function Flags.UpdateFlags(now)
       r.right:SetText(dropped and Timers.Clock(now - c.dropped) or "")
       Theme.Paint(r.right, "textMuted")
     end
-    if r.macroFor ~= (c and c.name) or r.macroTeam ~= r.team then
-      Flags.SetMacros()
+    if r.sample or r.macroFor ~= (c and c.key) or r.macroMember ~= (c and c.member)
+      or r.macroToken ~= (c and c.token) or r.macroTeam ~= r.team then
+      Flags.pendingMacro = true
     end
   end
+  if Flags.pendingMacro then Flags.SetMacros() end
   if Timers.SecureShow(Flags.flagWin) and ns.Dock then ns.Dock() end
 end
 

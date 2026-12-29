@@ -823,7 +823,7 @@ assert((ns.Locale or HighgroundLocale):Register("deDE", {
   ["highground.coachsamples.share_it_with_your_team.e5f7e2"] = "Mit dem Team teilen",
   ["highground.coachsamples.find_the_enemy_flag_carrier.a2d424"] = "Den feindlichen Flaggenträger finden",
   ["highground.coachsamples.enable_flag_carrier_panel_in_game.91a521"] = "Flaggenträger-Panel im Spiel aktivieren",
-  ["highground.coachsamples.the_crest_on_each_carrier_s_class.0bc6ea"] = "Das Wappen auf dem Klassensymbol jedes Trägers zeigt sein Team: Vexa trägt für die Gegenseite. Im Spiel wählt ein Linksklick einen bekannten Träger als Ziel; ein Rechtsklick setzt den Fokus.",
+  ["highground.coachsamples.the_crest_on_each_carrier_s_class.0bc6ea"] = "Vexas Wappen zeigt das gegnerische Team. Fahre über ihre Zeile. Im Spiel wählt ein Linksklick das Ziel, ein Rechtsklick den Fokus. Im Kampf muss das Spiel den Flaggenträger erkennen.",
   ["highground.coachsamples.meet_your_opponents.da736c"] = "Treffen Sie Ihre Gegner",
   ["highground.coachsamples.enable_arena_panel_in_game.25e1b6"] = "Arena-Panel im Spiel aktivieren",
   ["highground.coachsamples.these_sample_arena_opponents_show_the_panel.a3348a"] = "Diese Beispiel-Arena-Gegner zeigen das in einem Match verwendete Panel. Slot-Beschriftungen identifizieren jeden Gegner.",

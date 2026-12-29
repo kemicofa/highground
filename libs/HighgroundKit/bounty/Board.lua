@@ -180,7 +180,7 @@ function Board.Build(provider)
   w.browser:EnableMouseWheel(true); w.browser:SetScript("OnMouseWheel", function(_, delta) w.list:Scroll(w.list.offset - delta * 60) end)
   Core.OnFontScaleChange(function() Board.Layout(w); Board.Refresh() end)
   T.OnChange(function() Board.Layout(w); Board.Refresh() end)
-  w:SetScript("OnShow", function() if not provider then B.Navigation.Resume() end; Board.Refresh() end)
+  w:HookScript("OnShow", function() if not provider then B.Navigation.Resume() end; Board.Refresh() end)
   w:HookScript("OnHide", function()
     if provider then Board.refreshAttempt = nil end
     if not w:IsShown() and w.page then
@@ -190,7 +190,7 @@ function Board.Build(provider)
   end)
   -- Lay out again only for a new size. Cards and guide copy wrap to the
   -- width; a height change only moves the footer and scroll areas.
-  w:SetScript("OnSizeChanged", function(self)
+  w:HookScript("OnSizeChanged", function(self)
     local width, height = self:GetWidth(), self:GetHeight()
     local widthChanged = not w.sizedWidth or math.abs(w.sizedWidth - width) >= 0.5
     if not widthChanged and math.abs(w.sizedHeight - height) < 0.5 then return end

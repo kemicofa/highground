@@ -134,7 +134,7 @@ function Kit.Dialog(name, opts)
   function w:SetTitle(text) self.header:SetTitle(text) end
   function w:SetSub(text) self.header:SetSub(text) end
   w:Hide()
-  w:SetScript("OnHide", function(self) if opts.onClose then opts.onClose(self) end end)
+  if opts.onClose then w:HookScript("OnHide", opts.onClose) end
   Kit.Entrance(w)
   Kit.Windows.Register(w, opts)
   return w

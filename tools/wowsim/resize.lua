@@ -59,11 +59,6 @@ return function(sim)
     count = count + 1
     queue[count], events[count], queueW[count], queueH[count] = f, event, w, h
   end
-  local function Fire(f, event, ...)
-    if f.scripts[event] then f.scripts[event](f, ...) end
-    local hooks = f.hooks[event]
-    if hooks then for _, callback in ipairs(hooks) do callback(f, ...) end end
-  end
   sim.afterStep[#sim.afterStep + 1] = function()
     count = 0
     local heap = collectgarbage("count")
@@ -94,7 +89,7 @@ return function(sim)
       queue[i] = nil
       sim.resizes = sim.resizes + 1
       if sim.resizeLog then sim.resizeLog[#sim.resizeLog + 1] = { frame = f, event = event, width = w, height = h, at = sim.now } end
-      if event == "OnSizeChanged" then Fire(f, event, w, h) else Fire(f, event, false) end
+      if event == "OnSizeChanged" then sim:runScript(f, event, w, h) else sim:runScript(f, event, false) end
     end
   end
 end

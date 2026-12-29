@@ -86,7 +86,7 @@ test(client .. " closing the hub starts the next visit fresh; dialogs and tools 
   assert(w:IsShown(), "closing a tool launched from the hub returns to it")
   equal(Hub.current, "macros-settings", "on the same page")
   history(router, "home,macros-settings,battlegrounds-settings", 2)
-  w.scripts.OnHide(w)
+  sim:runScript(w, "OnHide")
   assert(Hub.Open())
   history(router, "home,macros-settings,battlegrounds-settings", 2)
   local closes = { function() click(w.close) end, function() sim:command("") end,

@@ -10,7 +10,7 @@ import textwrap
 import unittest
 import unittest.mock
 
-from support import ROOT
+from support import ROOT, init_git
 
 sys.dont_write_bytecode = True  # no __pycache__ in tools/lint
 sys.path.insert(0, str(ROOT / "tools" / "lint"))
@@ -160,7 +160,7 @@ class GlobalReadTests(unittest.TestCase):
         self.assertEqual(result.stdout.strip(), "400", result.stderr)
 
     def test_line_limit_skips_toc_manifests(self):
-        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        init_git(self, self.root)
         (self.root / "Long.toc").write_text("".join(f"File{i}.lua\n" for i in range(5)))
         (self.root / "long.lua").write_text("return 1\n" * 5)
         with self.assertRaisesRegex(AssertionError, "long.lua has 5 lines"):

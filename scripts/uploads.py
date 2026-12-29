@@ -8,10 +8,12 @@ import uuid
 USER_AGENT = "highground-release (+https://github.com/kemicofa/highground)"
 
 
-def request(method, url, headers, body=None):
+def request(method, url, headers, body=None, *, expected_status=None):
     """Send a request; returns the decoded JSON reply, its text when it isn't JSON, None when empty."""
     req = urllib.request.Request(url, data=body, method=method, headers={"User-Agent": USER_AGENT, **headers})
     with urllib.request.urlopen(req, timeout=60) as response:
+        if expected_status is not None and response.status != expected_status:
+            raise ValueError(f"Expected HTTP {expected_status} to confirm upload, received {response.status}")
         data = response.read().decode("utf-8")
     if not data.strip():
         return None

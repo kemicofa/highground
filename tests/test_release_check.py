@@ -93,19 +93,30 @@ class SharedFilesTests(TempTestCase):
         self.assertIn("--no-renames", git.call_args.args)
 
     def test_wago_addon_is_published_only_with_its_wago_tag(self):
+        def tagged(*args):
+            if args[0] == "rev-parse":
+                return "same-commit\n" * (len(args) - 1)
+            return args[2] if args[2] in tags else ""
+
         addon = SimpleNamespace(tag=lambda v: f"v{v}", project=None, wago="id",
                                 curseforge_tag=lambda v: f"curseforge-v{v}",
                                 wago_tag=lambda v: f"wago-v{v}")
         for tags, expected in (({"v1.0.0"}, False), ({"v1.0.0", "wago-v1.0.0"}, True)):
             with self.subTest(tags=tags), \
-                    patch.object(release_check, "git", side_effect=lambda *a: a[2] if a[2] in tags else ""):
+                    patch.object(release_check, "git", side_effect=tagged):
                 self.assertEqual(release_check.published(addon, "1.0.0"), expected)
         plain = SimpleNamespace(tag=lambda v: f"X-v{v}", curseforge_tag=lambda v: f"curseforge-X-v{v}",
                                 project="1", wago=None)
         for tags, expected in (({"X-v1.0.0"}, False), ({"X-v1.0.0", "curseforge-X-v1.0.0"}, True)):
             with self.subTest(tags=tags), \
-                    patch.object(release_check, "git", side_effect=lambda *a: a[2] if a[2] in tags else ""):
+                    patch.object(release_check, "git", side_effect=tagged):
                 self.assertEqual(release_check.published(plain, "1.0.0"), expected)
+
+    def test_inconsistent_release_and_upload_tags_block_the_plan(self):
+        addon = self.manifest["Highground"]
+        with patch.object(release_check, "git", side_effect=["tag", "tag", "tag", "a\nb\na\n"]), \
+                self.assertRaisesRegex(ValueError, "must point to the same commit"):
+            release_check.published(addon, addon.version)
 
 
 if __name__ == "__main__":

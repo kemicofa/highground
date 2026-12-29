@@ -244,6 +244,7 @@ features/battlegrounds/map/Sharing.lua
 features/battlegrounds/map/Layer.lua
 features/battlegrounds/map/Driver.lua
 features/battlegrounds/timers/State.lua
+features/battlegrounds/timers/Learned.lua
 features/battlegrounds/timers/Graveyards.lua
 features/battlegrounds/timers/Nodes.lua
 features/battlegrounds/timers/Observations.lua

@@ -319,10 +319,45 @@ t.test("graveyard pins follow ownership changes and name each clock's source", f
   assert(pin.label:find("^ST\n~"), "estimated clock marked: " .. pin.label)
   assert(pin.tip:find("Enemy graveyard: Stables", 1, true), "enemy graveyard now")
   assert(pin.tip:find("(from base capture time)", 1, true), "capture-based clock named: " .. pin.tip)
+  local function matches(source)
+    local rows = T.Rows(sim.now)
+    local row = rows[1]
+    equal(row.waveSource, source, "displayed clock source")
+    local w = T.Windows()
+    T.ShowRows(w, rows)
+    local text = {}
+    sim.env.GameTooltip.AddLine = function(_, line) text[#text + 1] = line end
+    w.rows[1]:ShowTip()
+    assert(table.concat(text, " "):find(T.WaveSources[source], 1, true), "the panel names the same source")
+  end
+  matches("cap")
   T.SetWave(g, sim.now + 12, "shared")
   assert(pinWith(sim, "graveyard: Stables").tip:find("(from a teammate)", 1, true), "teammate's clock named")
+  matches("shared")
   g.wave, g.conf, g.bins, g.votes = nil, nil, { [5] = 2 }, 2
   assert(pinWith(sim, "graveyard: Stables").tip:find("(estimated from enemy deaths)", 1, true), "votes named")
+  matches("votes")
+  T.SetWave(g, sim.now, "guide")
+  matches("guide")
+  T.ClearWave(g)
+  equal(T.Rows(sim.now)[1].waveSource, nil, "recycled rows forget their source")
+end)
+
+t.test("graveyard names and positions recover when the first client list is incomplete", function()
+  local sim = new("retail")
+  sim:join(93, 529, "Arathi Basin")
+  local T = sim.ns.Timers
+  sim.graveyards = { false, { position = { GetXY = function() error("unavailable") end } },
+    { position = { x = 0, y = 0 } }, { position = { secret = true } } }
+  equal(T.GameGraveyards(93, true), false, "no usable positions yet")
+  sim.graveyards = { { position = { x = 0.1, y = 0.2 }, name = "North" } }
+  sim:advance(6)
+  equal(T.GameGraveyards(93)[1].name, "North", "the game list can recover")
+  local a = T.GetGY("A", 0.1, 0.2, true, "Field")
+  local b = T.GetGY("A", 0.6, 0.7, true, "Field")
+  assert(a ~= b and #T.LiveGYs(93, sim.now) == 2, "one area can contain two graveyards")
+  equal(T.GetGY("A", nil, nil, true, "Field"), nil, "ambiguous names do not add a third")
+  sim:assertHealthy()
 end)
 
 -- WoW Forever Darkspear Islands, 2026-11-24: the Shipwreck Cove pin sat

@@ -11,7 +11,8 @@ local Timers = ns.Timers
 -- moved.
 function Timers.LateReport(g, t)
   local cycle = Timers.WaveCycle()
-  local wave, est = cycle and Timers.NextWave(g, t - cycle / 2)
+  if not cycle then return false end
+  local wave, est = Timers.NextWave(g, t - cycle / 2)
   if not wave or est then return false end
   local off = t - wave
   if math.abs(off) <= Timers.CLOCK_TOLERANCE then return false end
@@ -21,73 +22,100 @@ function Timers.LateReport(g, t)
     and math.abs(off - prev.off) <= Timers.CLOCK_TOLERANCE)
 end
 
--- ghost[name] tracks ghosts; pendingRez[name] holds the observation time.
--- Teammates are listed under first and full name, you also under your group
--- token: rezPlaced[unit or "player"] keeps one resurrection one wave.
-local rezPlaced = {}
+-- Wait one tick after the revival for the graveyard's position.
+local function Revived(unit, name, t, own)
+  local x, y, area, how = Timers.Loc(unit, name)
+  if Timers.ConfiguredGYs() and how == "area" then x, y = nil, nil end
+  -- Your own unplaced resurrection is at your start: base graveyards
+  -- report a release position, start graveyards do not.
+  local start = own and Timers.StartGY(Timers.MyTeam())
+  local g = own and Timers.releaseGY
+    or (x or area) and Timers.GetGY(Timers.MyTeam(), x, y, true, area) or start or Timers.TeamGY(Timers.MyTeam())
+  -- Back off the countdown's waves: at your corpse or by a player's
+  -- spell, not a wave. Waves follow the last countdown read every
+  -- cycle; a countdown that just restarted had its wave.
+  local cycle = Timers.WaveCycle()
+  local off = own and Timers.healerLeft and cycle and t - (Timers.healerAt + Timers.healerLeft)
+  local offWave = off and (off + Timers.CLOCK_TOLERANCE) % cycle > Timers.CLOCK_TOLERANCE + Timers.MAX_REVIVE_LAG
+  if own then
+    Timers.releaseGY = nil
+    -- How long after the countdown's end you came back.
+    if Timers.healerEnd and t - Timers.healerAt < 5 and not offWave then Timers.NoteReviveLag(t - Timers.healerEnd) end
+    Timers.healerEnd, Timers.healerAt, Timers.healerG, Timers.healerLeft = nil, nil, nil, nil
+  end
+  if offWave then return end
+  if Timers.SetWave(g, t, "exact", not own) then
+    if g.x then Timers.Learn(g) end
+    -- Your own revival is the most precise wave: share it at once.
+    if own then ns.ShareWave(g, true) end
+  end
+end
+
+-- Track a player once, even if they also appear in the raid, have two
+-- names in Forever chat or switch slots. Read names only while observing
+-- a death or a recent revival. The group is usually alive.
+local U = ns.Util
+local function Observe(unit, now, own, changed)
+  local ghost = U.read(UnitIsGhost, unit)
+  if ghost == nil then return end
+  -- The slot is only a hint to skip healthy units. Verify its identity on
+  -- every real transition, including a same-tick roster change and revival.
+  if not ghost and not (changed or Timers.watching[unit]) then return false end
+  if not own and U.read(UnitIsUnit, unit, "player") then
+    Timers.watching[unit] = nil
+    return
+  end
+  local key = own and "player" or (ns.Core.CanonUnit or ns.Core.UnitShort)(unit)
+  if not key then
+    Timers.watching[unit] = ghost or nil
+    return
+  end
+  if ghost then
+    Timers.ghost[key], Timers.pendingRez[key] = now, nil
+  elseif Timers.ghost[key] or Timers.pendingRez[key] then
+    local dead = U.read(UnitIsDeadOrGhost, unit)
+    if dead then
+      Timers.pendingRez[key] = nil
+    elseif dead == false then
+      if Timers.ghost[key] then
+        Timers.ghost[key], Timers.pendingRez[key] = nil, now
+      else
+        local t = Timers.pendingRez[key]
+        if now - t >= 0.2 then
+          Timers.pendingRez[key] = nil
+          Revived(unit, ns.Core.UnitShort(unit), t, own)
+        end
+      end
+    end
+  end
+  Timers.watching[unit] = (Timers.ghost[key] or Timers.pendingRez[key]) and true or nil
+  return ghost
+end
+
 function Timers.ScanTeam()
   -- The final score brings everyone back at once: no wave.
   if Timers.MatchOver() then
-    wipe(Timers.ghost); wipe(Timers.pendingRez)
+    wipe(Timers.ghost); wipe(Timers.pendingRez); wipe(Timers.watching); wipe(Timers.outbox)
     return
   end
   local now = GetTime()
-  local units = ns.AllyUnits and ns.AllyUnits(1) or { [UnitName("player")] = "player" }
-  for name, unit in pairs(units) do
-    local okG, isGhost = pcall(UnitIsGhost, unit)
-    local okD, isDead = pcall(UnitIsDeadOrGhost, unit)
-    if okG and okD and Timers.plain(isGhost) and Timers.plain(isDead) then
-      if isGhost then
-        Timers.ghost[name] = true
-      elseif Timers.ghost[name] and not isDead then
-        Timers.ghost[name] = nil
-        Timers.pendingRez[name] = now
-      elseif not isDead then
-        Timers.ghost[name] = nil
-      end
-    end
-    -- One tick after the rez the position is the graveyard's.
-    local t = Timers.pendingRez[name]
-    if t and now - t >= 0.2 then
-      Timers.pendingRez[name] = nil
-      local own = ns.Util.read(UnitIsUnit, unit, "player") == true
-      local who = own and "player" or unit
-      if not (rezPlaced[who] and math.abs(t - rezPlaced[who]) < 2) then
-        rezPlaced[who] = t
-        local x, y, area, how = Timers.Loc(unit, name)
-        if Timers.ConfiguredGYs() and how == "area" then x, y = nil, nil end
-        -- Your own unplaced resurrection is at your start: base graveyards
-        -- report a release position, start graveyards do not.
-        local start = own and Timers.StartGY(Timers.MyTeam())
-        local g = own and Timers.releaseGY
-          or (x or area) and Timers.GetGY(Timers.MyTeam(), x, y, true, area) or start or Timers.TeamGY(Timers.MyTeam())
-        -- Back off the countdown's waves: at your corpse or by a player's
-        -- spell, not a wave. Waves follow the last countdown read every
-        -- cycle; a countdown that just restarted had its wave.
-        local cycle = Timers.WaveCycle()
-        local off = own and Timers.healerLeft and cycle and t - (Timers.healerAt + Timers.healerLeft)
-        local offWave = off and (off + Timers.CLOCK_TOLERANCE) % cycle > Timers.CLOCK_TOLERANCE + Timers.MAX_REVIVE_LAG
-        if own then
-          Timers.releaseGY = nil
-          -- How long after the countdown's end you came back.
-          if Timers.healerEnd and t - Timers.healerAt < 5 and not offWave then Timers.NoteReviveLag(t - Timers.healerEnd) end
-          Timers.healerEnd, Timers.healerAt, Timers.healerG, Timers.healerLeft = nil, nil, nil, nil
-        end
-        if not offWave then Timers.SetWave(g, t, "exact", not own) end
-        if g and g.x then
-          Timers.Learn(g)
-        end
-        -- Your own revival is the most precise wave: share it at once.
-        if own and not offWave then ns.ShareWave(g, true) end
-      end
+  -- A departed teammate or a stale slot can never revive in a later group.
+  for _, observations in ipairs(Timers.revivalReads) do
+    for key, at in pairs(observations) do
+      if now - at > 2 then observations[key] = nil end
     end
   end
+  local ghost = Observe("player", now, true)
+  local units, count = ns.UnitTokens.Group()
+  local changed = Timers.groupChanged and (next(Timers.ghost) or next(Timers.pendingRez))
+  Timers.groupChanged = nil
+  for i = 1, count do Observe(units[i], now, false, changed) end
   -- You, dead at a spirit healer: the game says when the next wave is,
   -- and (if the client tells) exactly where that spirit healer is.
-  if not UnitIsGhost("player") then Timers.waveNoted = nil end
-  if UnitIsGhost("player") and GetAreaSpiritHealerTime then
-    local ok, left = pcall(GetAreaSpiritHealerTime)
-    if ok and Timers.plain(left) and left > 0 then
+  if ghost == false then Timers.waveNoted = nil end
+  if ghost then
+    local left = U.read(GetAreaSpiritHealerTime)
+    if type(left) == "number" and left > 0 and left <= 120 then
       -- The countdown can't exceed the period: a longer one is a rated 45 s.
       local period = Timers.WavePeriod()
       if period and left > period + 1 then
@@ -97,7 +125,7 @@ function Timers.ScanTeam()
         end
         Timers.SetPeriod(fit or math.ceil(left))
       end
-      local x, y, area, how = Timers.Loc("player", UnitName("player"))
+      local x, y, area, how = Timers.Loc("player", ns.Core.UnitShort("player"))
       if Timers.ConfiguredGYs() and how == "area" then x, y = nil, nil end
       local rx, ry
       if ns.ReleaseXY then
@@ -123,15 +151,15 @@ function Timers.ScanTeam()
         Timers.waveNoted = true
         ns.MatchHistory.Note(ns.Locale:Format("battlegrounds.observations.resurrection_wave_in_left_s_at_place.628b9e", {
           left = string.format("%d", math.floor(left + 0.5)),
-          place = g and g.label or area or ns.Locale:Get("battlegrounds.rows.spot_unknown.a1b11c") }))
+          place = g and Timers.GYName(g) or area or ns.Locale:Get("battlegrounds.rows.spot_unknown.a1b11c") }))
       end
       -- A whole-second countdown reads up to a second short: the latest end
       -- seen this death is the closest. The wave is when ghosts come back.
       local reading = now + left
       local moved = not Timers.healerEnd or reading > Timers.healerEnd + 0.05 or g ~= Timers.healerG
-      if not Timers.healerEnd or reading > Timers.healerEnd then Timers.healerEnd = reading end
+      if not Timers.healerEnd or g ~= Timers.healerG or reading > Timers.healerEnd then Timers.healerEnd = reading end
       Timers.healerAt, Timers.healerG, Timers.healerLeft = now, g, left
-      if moved then Timers.SetWave(g, Timers.healerEnd + Timers.ReviveLag(), "exact") end
+      if moved then Timers.SetWave(g, Timers.healerEnd + Timers.ReviveLag(), "exact", false, "countdown") end
       ns.ShareWave(g)
     end
   end
@@ -152,7 +180,7 @@ function Timers.EnemyBack(key, x, y, t, area)
   local g = Timers.VoteGY(Timers.Other(Timers.MyTeam()), x, y, area)
   if g and Timers.Vote(g, died, t) then
     e.voted = died
-    ns.ShareVote(x, y, died, t, area)
+    ns.ShareVote(x, y, died, t, area, g)
   end
 end
 

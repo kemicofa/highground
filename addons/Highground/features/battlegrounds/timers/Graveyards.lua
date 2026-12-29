@@ -41,11 +41,13 @@ function Timers.Reset(mapID)
   wipe(Timers.guideGY)
   wipe(Timers.ghost)
   wipe(Timers.pendingRez)
+  wipe(Timers.watching)
+  Timers.groupChanged = nil
   wipe(Timers.lastGuide)
   wipe(Timers.outbox)
   wipe(Timers.track)
   Timers.ScoresChanged() -- re-enabling timers on the same map must read current scores
-  Timers.dieAlertedFor = nil
+  Timers.dieAlertedFor, Timers.waveNoted = nil, nil
   Timers.clock, Timers.clockShared, Timers.periodOverride, Timers.startClock, Timers.releaseGY = nil, nil, nil, nil, nil
   Timers.healerEnd, Timers.healerAt, Timers.healerG, Timers.healerLeft = nil, nil, nil, nil
   Timers.downtimeOverride = nil
@@ -56,10 +58,8 @@ function Timers.Reset(mapID)
   Timers.currentMatch = ns.MatchSerial
   -- Graveyard positions learned in earlier matches on this map.
   local db = Timers.LearnedDB()
+  local learned = Timers.LearnedSpots(db, mapID)
   if mapID and Timers.ConfiguredGYs() then
-    -- Earlier versions learned flag-room anchors and capture flags instead of
-    -- graveyards. That cache cannot override authoritative configured IDs.
-    if db and db.gyLearned then db.gyLearned[mapID] = nil end
     local config = Timers.Rules().graveyards
     for _, g in ipairs(config.static or {}) do
       Timers.gys[#Timers.gys + 1] = { id = g.id, team = g.team, label = g.label,
@@ -72,8 +72,6 @@ function Timers.Reset(mapID)
     Timers.SyncConfiguredGYs(mapID)
     return
   end
-  local learned = db and db.gyLearned and mapID and db.gyLearned[mapID]
-  Timers.DropPlaceholders(learned)
   for _, g in ipairs(learned or {}) do
     Timers.gys[#Timers.gys + 1] = { team = g.team, x = g.x, y = g.y, label = g.label, fromPlace = g.fromPlace, exact = g.exact, learned = true }
   end
@@ -117,7 +115,8 @@ function Timers.Available(g)
 end
 
 function Timers.ClearWave(g)
-  g.wave, g.conf, g.waveAt, g.bins, g.votes, g.sharedAt = nil, nil, nil, nil, nil, nil
+  g.wave, g.conf, g.waveAt, g.source = nil, nil, nil, nil
+  g.bins, g.votes, g.sharedAt, g.lateReport = nil, nil, nil, nil
 end
 
 function Timers.Learn(gy)
@@ -128,9 +127,7 @@ function Timers.Learn(gy)
   if not (ns.GetAllyFaction and ns.GetAllyFaction()) then
     return
   end
-  db.gyLearned = db.gyLearned or {}
-  local list = db.gyLearned[Timers.currentMap] or {}
-  db.gyLearned[Timers.currentMap] = list
+  local list = ns.Saved.Table(ns.Saved.Table(db, "gyLearned"), Timers.currentMap)
   for _, g in ipairs(list) do
     if g.team == gy.team and (g.x - gy.x) ^ 2 + (g.y - gy.y) ^ 2 < 0.06 ^ 2 then
       -- A release position replaces a spot taken from the base icon.
@@ -154,7 +151,7 @@ function Timers.FindGY(team, x, y, maxD, area, node)
     local match
     for _, g in ipairs(Timers.gys) do
       if (not team or g.team == team) and free(g) and g.label and g.label:lower() == area:lower() then
-        if match then return nil end
+        if match then return nil, true end
         match = g
       end
     end
@@ -188,7 +185,8 @@ function Timers.VoteGY(team, x, y, area)
 end
 
 function Timers.GetGY(team, x, y, create, area, node)
-  local g = Timers.FindGY(team, x, y, nil, area, node)
+  local g, ambiguous = Timers.FindGY(team, x, y, nil, area, node)
+  if ambiguous then return end
   if not g and create then g = Timers.SingleGY(team) end
   if not g and create and (x or area) and not Timers.ConfiguredGYs() then
     g = { team = team, x = x, y = y, label = area or Timers.Place(x, y), fromPlace = not area }
@@ -243,21 +241,12 @@ local function Offset(dt, period)
   return ((dt + period / 2) % period) - period / 2
 end
 
-local function Verdicts()
-  local db = Timers.LearnedDB()
-  if not db then return nil end
-  db.sharedClock = type(db.sharedClock) == "table" and db.sharedClock or {}
-  local key = ns.CLIENT or "client"
-  db.sharedClock[key] = db.sharedClock[key] or { yes = 0, no = 0 }
-  return db.sharedClock[key]
-end
-
 -- true / false once known (this match first, then earlier ones), else nil.
 function Timers.SharedClock()
   local res = Timers.Rules().resurrection
   if res and res.shared ~= nil then return res.shared end -- known for this game
   if Timers.clockShared ~= nil then return Timers.clockShared end
-  local v = Verdicts()
+  local v = Timers.Verdicts()
   if v and v.yes >= 2 and v.yes > 2 * v.no then return true end
   if v and v.no >= 2 and v.no > 2 * v.yes then return false end
   return nil
@@ -307,13 +296,13 @@ function Timers.ClockEvidence(g, t)
     local res = Timers.Rules().resurrection
     if Timers.clockShared ~= shared and not (res and res.shared ~= nil) then -- declared: no votes
       Timers.clockShared = shared
-      local v = Verdicts()
+      local v = Timers.Verdicts()
       if v then
         if shared then v.yes = v.yes + 1 else v.no = v.no + 1 end
       end
     end
   end
-  if c and Timers.SharedClock() == true then Timers.CheckPeriod(t - c.at) end
+  if c and c.g ~= g and Timers.SharedClock() == true then Timers.CheckPeriod(t - c.at) end
   Timers.clock = { g = g, at = t }
 end
 
@@ -321,7 +310,7 @@ local function Cycle(at, now, period)
   return at + math.ceil((now - at) / period) * period
 end
 
--- Next wave time of a graveyard (GetTime base), estimated flag. Own exact
+-- Next wave time of a graveyard (GetTime base), estimate and source. Own exact
 -- waves first, then a confirmed shared clock, then capture / vote estimates.
 -- An unconfirmed clock is never borrowed.
 function Timers.NextWave(g, now)
@@ -331,20 +320,20 @@ function Timers.NextWave(g, now)
   local period = Timers.WaveCycle()
   local shared, c = Timers.SharedClock(), Timers.clock
   if g.wave and not period then
-    return g.wave >= now and g.wave or nil, g.conf == "shared"
+    return g.wave >= now and g.wave or nil, g.conf == "shared" or g.conf == "cap", g.source or g.conf
   end
-  if g.wave and g.conf ~= "cap" then
-    return Cycle(g.wave, now, period), g.conf == "shared"
+  if g.wave and g.conf ~= "cap" and g.conf ~= "shared" then
+    return Cycle(g.wave, now, period), false, g.source or g.conf
   end
   if c and period and shared == true then
-    return Cycle(c.at, now, period), false
+    return Cycle(c.at, now, period), false, "clock"
   end
   local start = Timers.startClock
   if start and period and g.fromStart and start.g ~= g then
-    return Cycle(start.at, now, period), false
+    return Cycle(start.at, now, period), false, "start"
   end
   if g.wave then
-    return Cycle(g.wave, now, period), true
+    return Cycle(g.wave, now, period), true, g.conf
   end
   if period and g.bins and (g.votes or 0) >= 1.5 then
     -- Densest 3-second window of the vote histogram = wave phase.
@@ -360,26 +349,26 @@ function Timers.NextWave(g, now)
     if base < now then
       base = base + period
     end
-    return base, true
+    return base, true, "votes"
   end
 end
 
--- report: a teammate's revival seen here, possibly late (Timers.LateReport).
-function Timers.SetWave(g, t, conf, report)
-  if not g or not Timers.Available(g) or report and Timers.LateReport(g, t) then return end
-  if conf == "exact" or conf == "guide" or conf == "shared" then
+-- Ignore weaker estimates before they can change the confirmed phase or
+-- teach the game a different period. Reports may also arrive late.
+local RANK = { exact = 3, guide = 3, shared = 2, cap = 1 }
+function Timers.SetWave(g, t, conf, report, source)
+  if not g or not RANK[conf] or type(t) ~= "number" or t ~= t or math.abs(t) == math.huge then return end
+  if not Timers.Available(g) or report and Timers.LateReport(g, t) then return end
+  if g.wave and (RANK[g.conf] or 0) > RANK[conf] then return end
+  if conf == "exact" or conf == "guide" then
     if g.wave and (g.conf == "exact" or g.conf == "guide") then Timers.CheckPeriod(t - g.wave) end
     Timers.ClockEvidence(g, t)
     local res = Timers.Rules().resurrection
     if g.fromStart and res and res.startClock then Timers.startClock = { g = g, at = t } end
   end
-  -- Exact sources replace estimates; equal-rank sources refresh.
-  local rank = { exact = 3, guide = 3, shared = 2, cap = 1 }
-  if g.wave and (rank[g.conf] or 0) > (rank[conf] or 0) and GetTime() - (g.waveAt or 0) < 120 then
-    return
-  end
-  g.wave, g.conf, g.waveAt, g.lateReport = t, conf, GetTime(), nil
+  g.wave, g.conf, g.waveAt, g.lateReport, g.source = t, conf, GetTime(), nil, source
   Timers.stats.waves = Timers.stats.waves + 1
+  return true
 end
 
 -- Interval vote: the wave happened somewhere in (t0, t1].

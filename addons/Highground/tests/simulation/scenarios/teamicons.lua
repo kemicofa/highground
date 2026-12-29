@@ -377,3 +377,21 @@ test("While the game hides friendly nameplates, the window and quick panel offer
   P.Hide()
   sim:assertHealthy()
 end)
+
+test("damaged leader settings cannot poison colors, revisions or the next group", function()
+  local s = new("retail")
+  local C = s.ns.Core
+  party(s)
+  local db = s.ns.Scope.Saved("teamIcons", "social")
+  local key = C.CanonUnit("party1")
+  db.marks, db.rev, db.t = { [key] = { icon = "flag", color = "bad" }, other = false }, math.huge, s.env.time()
+  s:event("PLAYER_ENTERING_WORLD", true, false)
+  equal(C.TeamIconMarks()[key].color, 1, "valid icon gets a usable outline")
+  equal(C.TeamIconMarks().other, nil, "damaged mark removed")
+  assert(C.SetTeamIcon("party2", "flag"))
+  equal(C.TeamIconState(), 1, "revision restarts safely")
+  s.env.IsInGroup = function() return false end
+  s:event("PLAYER_ENTERING_WORLD", true, false)
+  equal(next(C.TeamIconMarks()), nil, "solo login forgets the old group")
+  s:assertHealthy()
+end)

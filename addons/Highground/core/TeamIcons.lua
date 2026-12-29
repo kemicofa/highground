@@ -19,6 +19,7 @@ local Read, Call = ns.Util.read, ns.Util.call
 ---------------------------------------------------------------------------
 Core.TEAM_ICON_SHEET = "Interface\\AddOns\\Highground\\assets\\teamicons\\TeamIcons.tga"
 Core.TEAM_ICON_RING = "Interface\\AddOns\\Highground\\assets\\teamicons\\TeamIconRing.tga"
+Core.TEAM_ICON_MAX_REV = 2147483647
 Core.TEAM_ICON_MAX_AGE = 86400 -- seconds; older icons are dropped at login
 
 -- Highground's symbols in sheet order (tools/team_icons.py), 4 per row.
@@ -53,9 +54,14 @@ local NAMES = {
 Core.TEAM_ICON_COLORS = { "teamIcon1", "teamIcon2", "teamIcon3", "teamIcon4",
   "teamIcon5", "teamIcon6", "teamIcon7", "teamIcon8" }
 
+function Core.TeamIconColorIndex(value)
+  local index = ns.Util.Number(value)
+  if not index or index < 1 or index ~= math.floor(index) then return 1 end
+  return (index - 1) % #Core.TEAM_ICON_COLORS + 1
+end
+
 function Core.TeamIconColor(index)
-  local colors = Core.TEAM_ICON_COLORS
-  return colors[((index or 1) - 1) % #colors + 1]
+  return Core.TEAM_ICON_COLORS[Core.TeamIconColorIndex(index)]
 end
 
 -- Class tokens this game has, in class order; built on first use.
@@ -142,10 +148,15 @@ function Core.TeamIconMarks()
   return Store().marks
 end
 
+local function Revision(value)
+  local rev = ns.Util.Number(value)
+  return rev and rev >= 0 and rev <= Core.TEAM_ICON_MAX_REV and rev == math.floor(rev) and rev or 0
+end
+
 -- What the leader sends: change count and hand marks.
 function Core.TeamIconState()
   local s = Store()
-  return tonumber(s.rev) or 0, s.marks
+  return Revision(s.rev), s.marks
 end
 
 local function Changed()
@@ -158,7 +169,7 @@ Core.TeamIconsChanged = Changed
 -- A change by you, the leader: counted, then sent to the group.
 local function Edited()
   local s = Store()
-  s.rev, s.from, s.t = (tonumber(s.rev) or 0) + 1, Core.TeamKey("player"), time()
+  s.rev, s.from, s.t = Revision(s.rev) % Core.TEAM_ICON_MAX_REV + 1, Core.TeamKey("player"), time()
   Changed()
   if Core.ShareTeamIcons then Core.ShareTeamIcons() end
 end
@@ -175,7 +186,9 @@ end
 local function FreeColor(marks, icon, key)
   local used, count = {}, 0
   for k, m in pairs(marks) do
-    if k ~= key and m.icon == icon then used[m.color or 1], count = true, count + 1 end
+    if k ~= key and type(m) == "table" and m.icon == icon then
+      used[Core.TeamIconColorIndex(m.color)], count = true, count + 1
+    end
   end
   for i = 1, #Core.TEAM_ICON_COLORS do
     if not used[i] then return i end
@@ -188,7 +201,7 @@ end
 function Core.MarkTeamIcon(marks, key, icon)
   local old = marks[key]
   if icon == nil then marks[key] = nil; return end
-  local color = old and old.icon == icon and old.color or FreeColor(marks, icon, key)
+  local color = type(old) == "table" and old.icon == icon and Core.TeamIconColorIndex(old.color) or FreeColor(marks, icon, key)
   marks[key] = { icon = icon, color = color, t = time() }
 end
 
@@ -222,7 +235,7 @@ local members, units = {}, {}
 function Core.TeamIconMembers()
   wipe(members)
   for _, unit in ipairs(Core.TeamUnits(units)) do
-    local key = Core.TeamKey(unit)
+    local key = Core.CanonUnit(unit)
     if key then members[key] = unit end
   end
   return members
@@ -241,15 +254,22 @@ end
 -- clear their hand mark (icon nil) so they get their automatic icon.
 -- Returns true, else nil and why: a lock (Core.TeamIconLock), "unit" (no
 -- player in your group) or "icon".
-function Core.SetTeamIcon(unit, icon)
+-- Menus keep the key they opened on. Group tokens can change owners
+-- before the next click, even before a roster event reaches us.
+function Core.SetTeamIconFor(key, icon)
   if icon ~= nil and not Core.PickableTeamIcon(icon) then return nil, "icon" end
   local lock = Core.TeamIconLock()
   if lock then return nil, lock end
-  local key = Core.TeamIconMember(unit)
-  if not key then return nil, "unit" end
+  local unit = key and Core.TeamIconMembers()[key]
+  if not unit or Read(UnitIsPlayer, unit) ~= true then return nil, "unit" end
   Core.MarkTeamIcon(Store().marks, key, icon)
   Edited()
   return true
+end
+
+function Core.SetTeamIcon(unit, icon)
+  local key = unit and Read(UnitIsPlayer, unit) == true and Core.CanonUnit(unit)
+  return Core.SetTeamIconFor(key, icon)
 end
 
 -- Clear every hand mark: teammates get their automatic icons.
@@ -292,15 +312,18 @@ local function Prune()
   if not Core.db then return end
   local s, now = Store(), time()
   local grouped = Read(IsInGroup, LE_PARTY_CATEGORY_HOME) == true
-  if not grouped then wipe(s.home) end
-  if now - (tonumber(s.t) or 0) > Core.TEAM_ICON_MAX_AGE then return Forget(grouped) end
+  local _, kind = Call(IsInInstance)
+  if not grouped and kind ~= "pvp" and kind ~= "arena" then return Forget() end
+  local stamp = ns.Util.Number(s.t)
+  if not stamp or now - stamp > Core.TEAM_ICON_MAX_AGE or stamp > now + 30 then return Forget(true) end
   for key, m in pairs(s.marks) do
-    if type(m) ~= "table" or not Core.ValidTeamIcon(m.icon) then s.marks[key] = nil end
+    if not ns.Network.Name(key) or type(m) ~= "table" or not Core.ValidTeamIcon(m.icon) then s.marks[key] = nil
+    else m.color = Core.TeamIconColorIndex(m.color) end
   end
 end
 
 ns.Util.Events({
-  PLAYER_ENTERING_WORLD = function(_, login) if login then Prune() end; Changed() end,
+  PLAYER_ENTERING_WORLD = function(_, login, reload) if login or reload then Prune() end; Changed() end,
   GROUP_LEFT = function(_, category) Left(category) end,
   GROUP_ROSTER_UPDATE = Changed,
   -- A group member's name became readable; nameplates' names don't matter.

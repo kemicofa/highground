@@ -1,5 +1,4 @@
-local test, new, check = ...
-local function equal(a, b, why) check(a, b, why or "values match") end
+local test, new, equal = ...
 local function click(button) button.scripts.OnClick(button) end
 local geometry = dofile("../../tools/wowsim/geometry.lua")
 local function presets(sim, query)

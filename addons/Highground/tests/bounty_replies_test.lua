@@ -3,7 +3,7 @@ local t = dofile("../../tools/harness.lua")("bounty replies")
 local org = dofile("tests/bounties/public/organizations.lua")(addon)
 local New, B, Post, Deliver, F = org.New, org.B, org.Post, org.Deliver, org.public
 local test = t.test
-local function equal(actual, expected, why) return t.equal(actual, expected, why or "value") end
+local equal = t.equal
 
 test("Forever community sync excludes foreign and unresolved rulesets before whispering", function()
   local native = { [42] = { name = "Hunters", members = {

@@ -1,6 +1,4 @@
 local t = dofile("../../tools/harness.lua")("locale library")
-local check = t.equal
-t.equal = function(a, b, why) return check(a, b, why or "values match") end
 -- The library must run without WoW or Highground. No ambient APIs in this env.
 local environment = { assert = assert, type = type, pairs = pairs, setmetatable = setmetatable, tostring = tostring }
 local Library = setfenv(assert(loadfile("libs/locale/Library.lua")), environment)()

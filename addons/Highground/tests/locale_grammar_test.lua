@@ -3,8 +3,6 @@
 -- Locale:List, and on/off or "after combat" variants are complete messages
 -- instead of translated fragments. Run from addons/Highground.
 local t = dofile("../../tools/harness.lua")("locale grammar")
-local check = t.equal
-t.equal = function(a, b, why) return check(a, b, why or "values match") end
 local new = dofile("../../tools/wowsim/battleground/runtime.lua")
 
 local function last(sim) return sim.messages[#sim.messages] or "" end

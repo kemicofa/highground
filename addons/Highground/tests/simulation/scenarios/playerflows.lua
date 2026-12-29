@@ -1,5 +1,4 @@
-local test, new, check = ...
-local function equal(a, b, why) return check(a, b, why or "values match") end
+local test, new, equal = ...
 test("setup previews follow the selected activity and give way to a real match", function()
   local sim = new("cata", {})
   sim:command("setup")

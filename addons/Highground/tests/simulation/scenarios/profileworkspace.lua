@@ -1,5 +1,4 @@
-local test, new, check = ...
-local function equal(a, b, why) return check(a, b, why or "values match") end
+local test, new, equal = ...
 local function click(b) assert(b:IsVisible() and b:IsEnabled(), "visible enabled action"); b:Click() end
 local function open(s, addon) return s.ns.Options.ShowProfiles(addon), s.ns.CharacterSettings, s.ns.Core end
 local function row(p, name)

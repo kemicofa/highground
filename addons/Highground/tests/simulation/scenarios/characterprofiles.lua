@@ -1,5 +1,4 @@
-local test, new, check = ...
-local function equal(a, b, why) check(a, b, why or "value") end
+local test, new, equal = ...
 
 -- Another character on the same account: shares HighgroundDB, not CharDB.
 local function Alt(sim, name, guid)

@@ -1,5 +1,4 @@
-local test, new, check = ...
-local function equal(a, b, why) return check(a, b, why or "values match") end
+local test, new, equal = ...
 local function click(button) button.scripts.OnClick(button, "LeftButton") end
 -- Callouts are game macros: send through the secure button on top.
 local function send(sim, button) sim:click(button.fire) end

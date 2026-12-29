@@ -1,6 +1,4 @@
 local t = dofile("../../tools/harness.lua")("command catalog")
-local compare = t.equal
-function t.equal(a, b, why) return compare(a, b, why or "values match") end
 local new = dofile("../../tools/wowsim/battleground/runtime.lua")
 local F = dofile("tests/modules/fixture.lua")
 local function make(client, disabled)

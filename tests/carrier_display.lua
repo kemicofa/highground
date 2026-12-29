@@ -2,7 +2,7 @@
 return function(addon)
   local t = dofile("../../tools/harness.lua")(addon .. " carrier display")
   local new = dofile("../../tools/wowsim/battleground/runtime.lua")
-  local function equal(a, b, why) t.equal(a, b, why or "carrier display") end
+  local equal = t.equal
   local function setup(build, configure)
     return new(build == 40402 and "cata" or "retail", {}, function(s, env)
       s.addon = addon

@@ -3,7 +3,7 @@ local t = dofile("../../tools/harness.lua")("bounty organizations")
 local org = dofile("tests/bounties/public/organizations.lua")(addon)
 local New, B, Post, Deliver, F = org.New, org.B, org.Post, org.Deliver, org.public
 local test = t.test
-local function equal(actual, expected, why) return t.equal(actual, expected, why or "value") end
+local equal = t.equal
 
 test("members submit privately to native moderators; approval reaches community members across realms", function()
   local member, owner, hunter = New("Member"), New("Owner"), New("Hunter", { realm = "Other" })

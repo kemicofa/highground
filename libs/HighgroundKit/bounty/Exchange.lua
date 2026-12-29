@@ -65,7 +65,7 @@ local function Share(b, audience, code, preview)
           { label = "shared.exchange.discord_channel.119a51" }),
         ns.Localization.Define({ key = "chat", onClick = function(self)
           if self.preview then self:SetStatus(ns.Locale:Get("shared.exchange.sample_chat_link_prepared_nothing_is_sent.2d3e25")); return end
-          local ok, err = B.Share.Draft(self.chatPayload)
+          local ok, err = B.Share.Draft(B.Pot.Source(self.bountySource), self.chatPayload)
           self:SetStatus(ok and ns.Locale:Get("shared.exchange.chat_draft_ready_choose_your_chat_channel.463633") or err, ok and "text" or "warning")
         end }, { label = "highground.profiles.share_in_chat.1d5c1d" }),
       } })

@@ -3632,6 +3632,7 @@ assert((ns.Locale or HighgroundLocale):Register("koKR", {
   ["shared.share.not_enough_room_in_the_chat_draft.7812ee"] = "채팅 초안에 충분한 공간이 없습니다. 이 현상금을 공유하기 전에 보내거나 지우십시오.",
   ["shared.share.chat_is_not_available.20aba3"] = "채팅은 사용할 수 없습니다",
   ["shared.chat.locked"] = "경기 중에는 채팅 링크를 공유할 수 없습니다. 경기가 끝난 뒤 공유하세요.",
+  ["shared.chat.changed"] = "대화 내용이 변경되었습니다. 작성 중인 메시지를 확인한 후 다시 시도하세요.",
   ["shared.share.no_bounty_on_value2.bce987"] = "{value2}에 현상금 없음",
   ["shared.sightings.first_spotted_value2.8403c4"] = "처음 발견: {value2}",
   ["shared.sightings.in_your_zone.37159c"] = "귀하의 지역에서 · ",

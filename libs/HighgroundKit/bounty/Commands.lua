@@ -57,9 +57,7 @@ function Commands.bounty(arg, msg, say)
   elseif sub == "share" then
     local name = NameArg(rest)
     if not name then return say(ns.Locale:Format("shared.commands.usage_cmd_share_name.6722b3", { CMD = CMD })) end
-    -- Blizzard clears the edit box after a slash handler returns. Open
-    -- the share draft on the next frame so it survives that cleanup.
-    C_Timer.After(0.01, function() ns.Util.Guard("bounty share", Bounty.Share.ToChat, name) end)
+    Bounty.Share.ToChat(name)
   elseif M.done[sub] then
     local name = NameArg(rest)
     if not name then return say(ns.Locale:Format("shared.commands.usage_cmd_sub_name.b6396d", { CMD = CMD, sub = sub })) end

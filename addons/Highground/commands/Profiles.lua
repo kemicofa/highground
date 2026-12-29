@@ -72,8 +72,11 @@ function Commands.profile(arg, msg, say)
   elseif sub == "share" then
     local addon = rest == "" and "battlegrounds" or Addon(rest)
     if not Require(addon, say) then return end
-    local _, message = Options.Profiles.Chat.ToChat(addon)
-    return say(message)
+    return ns.Chat.AfterCommand(function()
+      if not Require(addon, say) then return end
+      local _, message = Options.Profiles.Chat.ToChat(addon)
+      say(message)
+    end, say)
   end
   if rest ~= "" then return say(ns.Locale:Get("profiles.commands.usage")) end
   local addon = sub == "" and (ns.Modules.Active("battlegrounds") and "battlegrounds" or "shared") or Addon(sub)

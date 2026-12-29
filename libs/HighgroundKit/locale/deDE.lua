@@ -3632,6 +3632,7 @@ assert((ns.Locale or HighgroundLocale):Register("deDE", {
   ["shared.share.not_enough_room_in_the_chat_draft.7812ee"] = "Nicht genug Platz im Chat-Entwurf; senden oder löschen Sie ihn, bevor Sie dieses Kopfgeld teilen",
   ["shared.share.chat_is_not_available.20aba3"] = "Chat ist nicht verfügbar",
   ["shared.chat.locked"] = "Chat-Links lassen sich während eines Matches nicht teilen. Teile ihn nach dem Match.",
+  ["shared.chat.changed"] = "Der Chat hat sich geändert. Prüfe deinen Entwurf und versuche es erneut.",
   ["shared.share.no_bounty_on_value2.bce987"] = "Kein Kopfgeld auf {value2}",
   ["shared.sightings.first_spotted_value2.8403c4"] = "Erstmals gesichtet: {value2}",
   ["shared.sightings.in_your_zone.37159c"] = "In Ihrer Zone · ",

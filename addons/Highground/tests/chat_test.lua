@@ -47,6 +47,84 @@ for _, modern in ipairs({ false, true }) do
   end)
 end
 
+t.test("appending preserves a selected draft and respects byte and letter limits", function()
+  local ns, env = new()
+  local text, selected, cursor = "óne", true, 0
+  local edit = {}
+  env.ChatEdit_GetActiveWindow = function() return edit end
+  function edit:GetText() return text end
+  function edit:HighlightText(a, b) selected = a ~= b end
+  function edit:SetCursorPosition(at) cursor = at end
+  function edit:Insert(s)
+    if selected then text = s else text = text:sub(1, cursor) .. s .. text:sub(cursor + 1) end
+  end
+  function edit:GetMaxBytes() return 7 end
+  function edit:GetMaxLetters() return 5 end
+  local ok, why = ns.Chat.Draft("界")
+  t.equal(why, "full", "the byte limit counts the whole character")
+  assert(not ok and selected and cursor == 0, "overflow does not move the cursor")
+  ok, why = ns.Chat.Draft("AB")
+  t.equal(why, "full", "the edit box has its own character limit")
+  assert(not ok and selected and cursor == 0, "no selection changed")
+  assert(ns.Chat.Draft("é"))
+  t.equal(text, "óne é", "the link goes after the complete draft even with text selected")
+  function edit:GetMaxBytes() return 0 end
+  function edit:GetMaxLetters() return 0 end
+  assert(ns.Chat.Draft("!!"))
+  t.equal(text, "óne é !!", "zero limits use the chat budget")
+end)
+
+t.test("unreadable chats and rejected writes leave the draft alone", function()
+  local ns, env = new()
+  local open, writes = 0, 0
+  local function blocked() error("declined") end
+  local edit = { GetText = blocked, Insert = function() writes = writes + 1 end }
+  env.ChatFrame_OpenChat = function() open = open + 1 end
+  local function rejected()
+    local ok, reason = ns.Chat.Draft("link")
+    t.equal(ok, nil, "no success")
+    t.equal(reason, "unavailable", "explain unavailable chat")
+  end
+  env.ChatEdit_GetActiveWindow = function() end
+  env.CHAT_FOCUS_OVERRIDE = { SetText = function() writes = writes + 1 end }
+  rejected()
+  env.CHAT_FOCUS_OVERRIDE = nil
+  env.ChatEdit_GetActiveWindow = blocked
+  rejected()
+  env.ChatEdit_GetActiveWindow = function() return edit end
+  rejected()
+  edit.GetText = function() return "protected" end
+  env.issecretvalue = function(value) return value == "protected" end
+  rejected()
+  edit.GetText = function() return "draft" end
+  edit.SetCursorPosition = blocked
+  rejected()
+  edit.SetCursorPosition, edit.Insert = nil, blocked
+  rejected()
+  edit.Insert = function() return false end
+  rejected()
+  t.equal(writes + open, 0, "no insertion into a hidden or unavailable draft")
+  env.ChatEdit_GetActiveWindow, env.ChatFrame_OpenChat = nil, blocked
+  rejected()
+  env.ChatFrame_OpenChat = function() return false end
+  rejected()
+end)
+
+t.test("a client silently shortening an insertion restores the original text", function()
+  local ns, env = new()
+  local text = "Keep this"
+  local edit = {
+    GetText = function() return text end,
+    SetText = function(_, value) text = value end,
+    Insert = function(_, add) text = text .. add:sub(1, 3) end,
+  }
+  env.ChatEdit_GetActiveWindow = function() return edit end
+  local ok, why = ns.Chat.Draft("[TEST:123]")
+  t.equal(ok, nil, "no success")
+  t.equal(why, "full", "the caller can explain the overflow")
+  t.equal(text, "Keep this", "partial link removed")
+end)
+
 t.test("missing chat APIs leave a share unavailable", function()
   local ns = new()
   local ok, reason = ns.Chat.Draft("token")

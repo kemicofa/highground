@@ -34,6 +34,21 @@ local function Kinds(sim, kind)
   return count
 end
 
+test("a repeated sync query continues the transfer already started", function()
+  local owner, _, c = pair()
+  local W, peer = F.W(owner), "Member-Realm"
+  assert(W.Decide(c, F.target(owner), "ban", { toxic = true }, "Reason"))
+  local packet = { kind = "query", community = c.id, request = "req.retry", heads = {} }
+  W.Handle(packet, peer)
+  W.PumpSnapshots()
+  local key = c.id .. ":" .. peer
+  local first = assert(W.jobs[key])
+  equal(first.index, 1, "the receiver can already be waiting for this transfer")
+  W.Handle(packet, peer)
+  equal(W.jobs[key].id, first.id, "a lost acknowledgement must not change the transfer ID")
+  equal(W.jobs[key].index, 1, "continue after the opening packet")
+end)
+
 test("a rate-limited first sync of many decisions completes", function()
   local owner, member, c, native = pair()
   local W, M = F.W(owner), F.W(member)

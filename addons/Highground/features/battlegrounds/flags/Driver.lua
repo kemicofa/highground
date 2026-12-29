@@ -88,18 +88,17 @@ end
 local Tick
 local function OnWorld(event)
   if event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
-    wipe(Flags.carriers)
-    wipe(Flags.lastCarrier)
+    Flags.Reset()
   end
   Flags.Hook()
   Guard("flags blizzard", Flags.ApplyBlizzard)
   if event == "PLAYER_REGEN_ENABLED" then
-    if Flags.pendingMacro then Flags.SetMacros() end
     -- A window faded out in combat after its ticker stopped: hide it now.
     Tick()
   end
 end
 local handlers = {
+  GROUP_ROSTER_UPDATE = Flags.RosterChanged,
   CHAT_MSG_BG_SYSTEM_ALLIANCE = OnChat, CHAT_MSG_BG_SYSTEM_HORDE = OnChat, CHAT_MSG_BG_SYSTEM_NEUTRAL = OnChat,
 }
 for _, ev in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_REGEN_ENABLED",

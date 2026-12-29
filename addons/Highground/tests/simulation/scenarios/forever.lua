@@ -1,14 +1,7 @@
 local test, new, equal = ...
 
--- WoW Forever: the retail manifest on interface 16001.
-local function forever(s)
-  s.env.GetBuildInfo = function() return "1.60.1", "70532", "Oct 22 2026", 16001 end
-  s.env.loadstring_untainted = nil
-  s.secureSnippets = false
-end
-
 test("WoW Forever starts with nearby enemies enabled and keeps later choices", function()
-  local sim = new("retail", nil, forever)
+  local sim = new("forever")
   local C, N = sim.ns.Core, sim.ns.Nearby
   equal(C.On("nearby"), true, "nearby is enabled on a fresh install")
   equal(C.O("nearbyRows"), 5, "five rows by default")
@@ -20,18 +13,18 @@ test("WoW Forever starts with nearby enemies enabled and keeps later choices", f
   sim:click(N.rows[1])
   equal(sim.units.target, enemy, "the fresh-install row targets its enemy")
   -- A reload: the same character saves on logout.
-  local function reload(from) from:event("PLAYER_LOGOUT"); return new("retail", from.env.HighgroundDB, function(s, env) forever(s); env.HighgroundCharDB = from.env.HighgroundCharDB end) end
+  local function reload(from) from:event("PLAYER_LOGOUT"); return new("forever", from.env.HighgroundDB, function(_, env) env.HighgroundCharDB = from.env.HighgroundCharDB end) end
   local again = reload(sim)
   equal(again.ns.Core.On("nearby"), true, "enabled default survives reload")
   again:command("nearby off")
   local off = reload(again)
   equal(off.ns.Core.On("nearby"), false, "explicit opt-out survives reload")
-  equal(new("retail", { nearby = false }, forever).ns.Core.On("nearby"), false, "existing opt-out is preserved")
+  equal(new("forever", { nearby = false }).ns.Core.On("nearby"), false, "existing opt-out is preserved")
 end)
 
 for _, useDown in ipairs({ true, false }) do
 test("WoW Forever enemy clicks work without secure snippets, key-down " .. tostring(useDown), function()
-  local sim = new("retail", { nearby = true }, forever)
+  local sim = new("forever", { nearby = true })
   sim.useOnKeyDown = useDown
   sim.ns.Core.SetElement("hero", true)
   local enemy, token = sim:enemy("Enemy With Surname")
@@ -68,8 +61,7 @@ end)
 end
 
 test("WoW Forever uses target restoration when the restricted compiler is available", function()
-  local sim = new("retail", nil, function(s)
-    forever(s)
+  local sim = new("forever", nil, function(s)
     s.env.loadstring_untainted, s.secureSnippets = loadstring, true
   end)
   local enemy, token = sim:enemy("Enemy")
@@ -82,8 +74,7 @@ test("WoW Forever uses target restoration when the restricted compiler is availa
 end)
 
 test("WoW Forever joins split surnames for nearby targeting, focus and roster matching", function()
-  local sim = new("retail", nil, function(s)
-    forever(s)
+  local sim = new("forever", nil, function(s)
     s.regionalNames = true
     s.units.player.name, s.scores[1].name = "Me Myself", "Me Myself-Realm"
   end)
@@ -150,7 +141,7 @@ test("complete unit names preserve realms and reject unavailable identities", fu
 end)
 
 test("WoW Forever loads the retail rules with classic classes and talent trees", function()
-  local sim = new("retail", nil, forever)
+  local sim = new("forever")
   local ns, Core = sim.ns, sim.ns.Core
   equal(ns.GAME, "forever", "Forever class configuration loaded")
   equal(Core.IS_RETAIL, true, "Midnight API rules apply")
@@ -181,7 +172,7 @@ test("retail still loads its own class configuration", function()
 end)
 
 test("/hg bg test on Forever previews classic classes only", function()
-  local sim = new("retail", nil, forever)
+  local sim = new("forever")
   sim:command("bg test")
   sim:advance(0.5)
   local count = 0
@@ -196,8 +187,7 @@ end)
 -- Battleground chat, the combat log and senders use "First Last"; UnitName
 -- alone returns only "First" there.
 local function twoPartMatch(mapID, instanceID, name)
-  local sim = new("retail", nil, function(s)
-    forever(s)
+  local sim = new("forever", nil, function(s)
     s.regionalNames = true
     s.units.player.name, s.scores[1].name = "Me Myself", "Me Myself-Realm"
   end)
@@ -232,6 +222,8 @@ end)
 test("WoW Forever two-part names keep the flag carrier's team and identity", function()
   local sim = twoPartMatch(2524, 2997, "Darkspear Islands")
   local F = sim.ns.Flags
+  sim.env.GetUnitName = nil
+  equal(sim.ns.Core.FullUnitName("raid1"), "Ally Person", "legacy surname stays separate from the realm")
   sim:event("CHAT_MSG_BG_SYSTEM_HORDE", "Ally Person has taken the flag!")
   local me = sim.ns.Timers.MyTeam()
   equal(F.carriers[me] and F.carriers[me].name, "Ally Person", "teammate carries for your team")
@@ -241,7 +233,7 @@ end)
 
 test("WoW Forever times Darkspear Islands bases and 300-second Alterac Valley captures", function()
   local function unrated(s) s.rated, s.blitz = false, false end
-  local sim = new("retail", nil, function(s) forever(s); unrated(s) end)
+  local sim = new("forever", nil, unrated)
   local C = sim.ns.Core
   sim:enemy("Enemy With Surname")
   sim:join(0, 2997, "Darkspear Islands")
@@ -303,7 +295,7 @@ test("WoW Forever times Darkspear Islands bases and 300-second Alterac Valley ca
   retail:leave()
   retail:join(0, 2997, "Darkspear Islands")
   equal(retail.ns.Core.currentBG, nil, "retail does not claim Forever's instance")
-  local byMap = new("retail", nil, function(s) forever(s); unrated(s) end)
+  local byMap = new("forever", nil, unrated)
   byMap:enemy("Enemy With Surname")
   byMap:join(2524, 0, "Darkspear Islands")
   equal(byMap.ns.Core.currentBG and byMap.ns.Core.currentBG.id, "darkspear_islands", "the UI map alone identifies Darkspear Islands")
@@ -358,7 +350,7 @@ test("WoW Forever names Darkspear start graveyards and keeps one graveyard per b
 end)
 
 test("WoW Forever Warsong Gulch times both base graveyards from your own wave", function()
-  local sim = new("retail", nil, function(s) forever(s); s.rated, s.blitz = false, false end)
+  local sim = new("forever", nil, function(s) s.rated, s.blitz = false, false end)
   sim:enemy("Enemy With Surname")
   sim:join(1460, 489, "Warsong Gulch")
   local T = sim.ns.Timers

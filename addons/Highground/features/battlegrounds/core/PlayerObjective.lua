@@ -7,7 +7,7 @@ local AURAS = { [23333] = true, [23335] = true, [34976] = true, [121164] = true,
   [301091] = true, [301089] = true }
 function ns.PlayerHasObjective()
   local bg = ns.GetBG and ns.GetBG()
-  if not bg or not bg.rules.objective then return false end
+  if not bg or not bg.rules.objective or U.read(UnitIsDeadOrGhost, "player") then return false end
   for i = 1, 4 do if U.read(UnitIsUnit, "player", ns.UnitTokens.arena[i]) then return true end end
   local get = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
   for _, filter in ipairs({ "HELPFUL", "HARMFUL" }) do
@@ -19,7 +19,7 @@ function ns.PlayerHasObjective()
   end
   -- Bridge the short delay between a pickup announcement and its aura or
   -- objective token becoming visible. Never retain a stale pickup forever.
-  if ns.Core.playerObjective and not U.read(UnitIsDeadOrGhost, "player") then
+  if ns.Core.playerObjective then
     return GetTime() - ns.Core.playerObjective < 3
   end
   return false

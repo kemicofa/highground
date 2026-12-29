@@ -144,19 +144,10 @@ end
 -- games announce on the character's faction channel, so the channel does
 -- not tell the team; your group and the scoreboard's enemies do.
 function Timers.TeamOfName(name)
-  if type(name) ~= "string" or not Timers.plain(name) then return nil end
-  local short = name:match("^[^-]+")
-  if ns.Core.IsMe(name) then return Timers.MyTeam() end
-  -- Full names first: Forever's first names alone can repeat.
-  local units, n = ns.UnitTokens.Group()
-  for i = 1, n do
-    if ns.Core.UnitShort(units[i]) == short then return Timers.MyTeam() end
-  end
-  for i = 1, n do
-    local member = ns.Util.read(UnitName, units[i])
-    if member ~= nil and member == short then return Timers.MyTeam() end
-  end
-  if ns.EnemyKeyByName and ns.EnemyKeyByName(name) then return Timers.Other(Timers.MyTeam()) end
+  local member, key, ambiguous = ns.UnitTokens.Participant(name)
+  if ambiguous then return nil, true end
+  if member then return Timers.MyTeam() end
+  if key then return Timers.Other(Timers.MyTeam()) end
 end
 
 function Timers.MapID()

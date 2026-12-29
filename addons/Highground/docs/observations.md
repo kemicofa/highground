@@ -30,6 +30,12 @@ Readable scoreboard specs take priority, then talent-tree casts, then buff estim
 
 This fallback is Cata-only and depends on what the client can observe.
 
+## Flag and orb carriers
+
+A system announcement can use a full name, a short name or just a first name on WoW Forever. Highground checks both teams before matching a short name. The game's live carrier units can identify the holder even after a missed pickup. A handoff without a pickup time leaves the hold timer blank. A dropped or returned flag can briefly retain its old unit in the game. Highground ignores that association until the slot changes, disappears or confirms a fresh pickup. In combat, clicks still depend on the unit WoW assigns at the moment of the click.
+
+The shared assault clock starts when both flags are held. A flag on the ground keeps the clock running. Both flags returning home, a capture or the end of the match resets it. Joining late leaves the clock unknown until Highground observes a reset. A rogue's sap alert can match a carrier's death for ten seconds after a drop or return. Orb estimates start at pickup or first sight and end at death or after three seconds without the carrier unit.
+
 ## Enemy map positions
 
 Recognized battleground announcements for claiming, assaulting or defending a node place that enemy at the node with the announcement's timestamp, even when the enemy is out of view. The tooltip identifies the announcement and the pin ages, fades and expires normally. A later faction-only ownership announcement does not refresh the player's location. The actor must be identifiable on the enemy roster and the objective must match a known node; see [localized announcements](user-guide.md#localized-announcements).

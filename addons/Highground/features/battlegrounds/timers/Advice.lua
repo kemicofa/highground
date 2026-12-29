@@ -48,8 +48,7 @@ function Timers.GoodTimeToDie(now)
   -- A cheap resurrection never compensates for dropping an objective.
   local flags = ns.Flags
   local carrier = flags and flags.carriers[Timers.MyTeam()]
-  local me = ns.Util.read(UnitName, "player")
-  if carrier and carrier.name and me and carrier.name:match("^[^-]+") == me then return nil end
+  if carrier and carrier.name and ns.Core.IsMe(carrier.key or carrier.name) then return nil end
   if ns.PlayerHasObjective and ns.PlayerHasObjective() then return nil end
   local frac = ns.Util.HealthFraction("player")
   if not frac then

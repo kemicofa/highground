@@ -52,7 +52,7 @@ The runner prints each scenario's result and exits unsuccessfully if any asserti
 | `panelcontrols` | Unlocking after setup through the cogwheel, Home and minimap controls, Frameless drag handles, saved positions, compact combat restrictions, drags released in combat and large text |
 | `capping` | Capture casts learned from announcements, visible and combat-log captures, alerts, the base you are in |
 | `profiler` | `/hg bg profiler`: waiting outside, recording a match, resurrection countdowns and WoW Forever's 31.6-second cycle, map POIs without an icon field, resuming after a reload, auto-stop and reload offer on leaving, row and session caps, damaged saved recordings |
-| `objectives` | Cata, Retail and Blitz capture durations, map pins, flag pickups, secure carrier controls, assault stacks and resets |
+| `objectives` | Cata, Retail and Blitz capture durations, map pins, flag pickups, assault stacks and resets. Combat handoffs on both click settings, realm collisions and inert sample clicks across Cata, Retail and WoW Forever |
 | `arena` | Arena panel visibility, secure target and focus clicks in combat, unseen and dead opponents, preview |
 | `playerfeatures` | Role presets, full profiles and combat deferral, automatic assignments, retired callout links, alert priority, restricted health, carrier advice, journals, match history across reloads and reconnects, claims, macro recovery/import choices, localized messages and observed objective widgets |
 | `quickcalls` | Optional movable callout panel, direct battleground sends on all clients, UTF-8 area name limits, combat clicks, cooldown, chat failures, disabled previews, saved positions, combat drags and resets, idle refreshes and enlarged text |
@@ -130,7 +130,7 @@ The runner prints each scenario's result and exits unsuccessfully if any asserti
 
 `luajit tests/guide_modules_test.lua` exercises Addons switches and **Visit** on Cata, Retail and Forever, including disabled modules, saved guide progress, Back navigation, legacy checklist routes, combat and large text. `luajit tests/guide_localization_test.lua` checks saved language, fallback, long labels, live bindings and untranslated command syntax in the grouped Battlegrounds guides and command catalog. `luajit tests/locale_loading_test.lua` checks that a login loads only English and the language in use, that choosing a language loads its addon once, and the English fallback and picker notice for a missing or disabled language. `luajit tests/modules_test.lua` covers the **How addons work** walkthrough and installation notices. The player-facing demonstration is `/hg guide addons`.
 
-WoW Forever is simulated on the Retail manifest by setting its interface number before loading: `new("retail", nil, configure)` with a `configure` that replaces `GetBuildInfo` (see `tests/simulation/scenarios/forever.lua`).
+Use `new("forever", savedSettings)` for the Retail manifest with WoW Forever’s interface 16001 and no secure snippet compiler. Set `sim.regionalNames = true` to exercise split first names and surnames. For other builds, set `env.GetBuildInfo` in the configuration callback.
 
 `tests/battleground_objectives_test.lua`, `battleground_roster_test.lua`, `battleground_timers_test.lua` and `battleground_waves_test.lua` run real battleground rules through the simulator: flag, single-flag and orb carriers, team detection without your own scoreboard row, score prediction (including dead heats and learned rates), graveyard names by side and for cross-faction teams, map pin tooltips, spirit guides, resurrection advice and cart/round status widgets.
 
@@ -163,7 +163,7 @@ Change scenario inputs, then drive events or time. Avoid calling internal scorin
 
 | Operation or field | Purpose |
 | --- | --- |
-| `new("cata" or "retail", savedSettings)` | Fresh isolated addon environment; optional saved variables |
+| `new("cata" or "retail" or "forever", savedSettings)` | Fresh isolated addon environment; optional saved variables |
 | `new(client, savedSettings, configure)` | Optional `configure(sim, env)` to set game APIs or Blizzard UI fixtures before addon loading |
 | `sim.addon`, `sim.savedVariable`, `sim.manifest` | Set in `configure` to load another addon: its folder name, its saved-variables global (default `<addon>DB`) and its TOC (default `<addon>_Cata.toc` on `"cata"`, `<addon>.toc` otherwise). Highground's extension sets `Highground` and `HighgroundDB` |
 | `sim.checks` | Functions `check(sim, db)` returning error messages; every event, clock step and click runs them |
@@ -175,7 +175,7 @@ Change scenario inputs, then drive events or time. Avoid calling internal scorin
 | `sim:combatLog(kind, sourceName, targetName, spellID, fields)` | Send a combat-log observation. Optional `fields`: `sourceGUID`, `sourceFlags`, `destGUID`, `destFlags`, `spellName`, `school` and `suffix` (such as `{ amount, overkill }`); `sim.combatFlags` names common unit flags |
 | `sim:command(text)` | Run the actual `/hg` command dispatcher |
 | `sim:slash(key, text)` | Run any `SlashCmdList[key]`, such as `HIGHGROUNDMACROS` |
-| `sim:click(frameOrName, button, shift, upOnly)` | Deliver a secure click; defaults to left-button down/up without Shift; `upOnly` models `/click` |
+| `sim:click(frameOrName, button, shift, upOnly)` | Deliver a simulated secure click. The default is left-button down and up without Shift. `upOnly` models `/click`. The carrier tests support only their specific reaction, life and combat conditions |
 | `sim:poi(textureIndex)` | Update the Stables fixture and send `AREA_POIS_UPDATED` |
 | `sim:entry(name)` | Inspect the resulting roster entry |
 | `sim.units`, `sim.scores`, `sim.pois`, `sim.flagPositions` | Mutable game observations |

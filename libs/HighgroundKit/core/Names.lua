@@ -85,7 +85,7 @@ function Core.FullUnitName(unit)
   if type(GetUnitName) == "function" then
     name = ns.Util.read(GetUnitName, unit, true)
   elseif type(realm) == "string" and realm ~= "" then
-    name = name .. "-" .. realm
+    name = name .. (ns.GAME == "forever" and " " or "-") .. realm
   end
   if type(name) ~= "string" or name == "" or name == UNKNOWNOBJECT or name == UNKNOWNBEING then
     return nil

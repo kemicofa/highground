@@ -42,10 +42,10 @@ test("flag chat drives carrier rows, macros, stack clock and match reset", funct
   equal(sim:entry("Carrier").carrier, true, "core identifies carrier")
   equal(sim.env.HighgroundFlagRow2.name.text, "Carrier", "flag window identifies carrier")
   assert(sim.env.HighgroundFlagRow2.attrs.macrotext1:find("@arena1,harm", 1, true), "combat-safe arena macro already exists")
-  assert(not sim.env.HighgroundFlagRow2.attrs.macrotext1:find("targetexact Carrier", 1, true), "named fallback defers")
+  assert(not sim.env.HighgroundFlagRow2.attrs.macrotext1:find("[nocombat] Carrier-Realm", 1, true), "named fallback defers")
   equal(sim.ns.FlagStacks(), nil, "no premature stacks")
   sim:setCombat(false)
-  assert(sim.env.HighgroundFlagRow2.attrs.macrotext1:find("targetexact Carrier", 1, true))
+  assert(sim.env.HighgroundFlagRow2.attrs.macrotext1:find("[nocombat] Carrier-Realm", 1, true))
   sim:advance(181)
   equal(sim.ns.FlagStacks(), 1, "Cata first stack after three minutes")
   sim:event("CHAT_MSG_BG_SYSTEM_HORDE", "Carrier captured the Alliance flag!")
@@ -65,6 +65,7 @@ test("WoW Forever first names shared across teams claim no one", function()
     s.regionalNames = true
     s.units.player.name, s.scores[1].name = "Me Myself", "Me Myself-Realm"
   end)
+  equal(sim.ns.GAME, "forever", "Forever uses the two-part name rules")
   local C = sim.ns.Core
   sim.raid, sim.members = true, 2
   sim.units.raid1 = { name = "Ally Person", classID = 1 }
@@ -83,4 +84,110 @@ test("WoW Forever first names shared across teams claim no one", function()
   C.me.class, C.currentBG = "ROGUE", { id = "warsong_gulch" }
   sim.ns.LastEnemyCarrier = function() return "Solo" end
   equal(C.SapReason(sim:entry("Solo Rival")), "FC", "the carrier by first name")
+end)
+
+for _, game in ipairs({ "cata", "retail", "forever" }) do
+  for _, down in ipairs({ true, false }) do
+    test(game .. " carrier actions on key " .. (down and "down" or "up") .. " follow a combat handoff", function()
+      local sim = new(game)
+      sim.useOnKeyDown, sim.regionalNames = down, game == "forever"
+      sim.raid, sim.members = true, 2
+      local buddy = { name = "Buddy", classID = 5 }
+      sim.units.raid1 = buddy
+      local firstName = game == "forever" and "First Runner" or "First"
+      local first, second = sim:enemy(firstName), sim:enemy("Second", { classID = 1 })
+      sim:join(1460, 489, "Warsong Gulch")
+      local F = sim.ns.Flags
+      local ours, theirs = F.frows[1], F.frows[2]
+      sim:event("CHAT_MSG_BG_SYSTEM_HORDE", "The Alliance flag was picked up by First!")
+      sim:event("CHAT_MSG_BG_SYSTEM_ALLIANCE", "The Horde flag was picked up by Buddy!")
+      sim:advance(0.5)
+      equal(theirs.name.text, firstName, "full name from chat and scoreboard")
+      sim:click(theirs)
+      equal(sim.units.target, first, "out-of-combat name fallback")
+      sim:click(ours, "RightButton")
+      equal(sim.units.focus, buddy, "out-of-combat raid focus")
+      sim.units.target = buddy
+      local binding = theirs.attrs.macrotext1
+      sim:setCombat(true)
+      sim:event("CHAT_MSG_BG_SYSTEM_HORDE", "The Alliance flag was dropped by First!")
+      sim:advance(0.5)
+      sim:click(theirs)
+      equal(sim.units.target, buddy, "a locked name never selects a former carrier")
+      sim.units.arena1, sim.units.arena4 = buddy, second
+      sim:advance(0.5)
+      equal(theirs.name.text, "Second", "new carrier replaces old name")
+      equal(F.carriers.H.since, nil, "missed pickup has no invented start")
+      equal(sim:entry("Second").carrier, true, "same player in rankings")
+      equal(theirs.attrs.macrotext1, binding, "no protected writes during combat")
+      sim:click(theirs, "RightButton")
+      equal(sim.units.focus, second, "focus follows the enemy token")
+      equal(sim.units.target, buddy, "focusing leaves target alone")
+      sim:click(theirs)
+      equal(sim.units.target, second, "target follows the same token")
+      sim:click(ours)
+      equal(sim.units.target, buddy, "friendly tokens only")
+      sim.units.arena4 = first
+      sim:advance(0.5)
+      equal(theirs.name.text, firstName, "live token handoff with no chat")
+      sim:event("CHAT_MSG_BG_SYSTEM_HORDE", "The Alliance flag was dropped by Second!")
+      sim:advance(0.5)
+      equal(theirs.name.text, firstName, "late drop from previous holder cannot undo the handoff")
+      equal(sim:entry("Second").carrier, false, "former carrier leaves the rankings")
+      equal(sim.ns.Core.EnemyByChatName(F.LastEnemyCarrier()), sim:entry(firstName), "sap alert follows the handoff")
+      sim:event("CHAT_MSG_BG_SYSTEM_HORDE", "The Alliance flag was dropped by First!")
+      sim:advance(1)
+      equal(theirs.name.text, "Flag dropped", "stale token cannot undo a drop")
+      equal(sim:entry(firstName).carrier, false, "stale token cannot restore carrier priority")
+      sim:setCombat(false)
+      sim:click(theirs)
+      equal(sim.units.target, buddy, "retired arena slots stay inactive after combat")
+      sim.units.arena4 = nil
+      sim:click(theirs)
+      equal(sim.units.target, buddy, "a drop retires the name after combat too")
+      sim:leave()
+      equal(F.LastEnemyCarrier(), nil, "no alert carried into the next match")
+      sim:assertHealthy()
+    end)
+  end
+end
+
+test("flag carrier previews cannot act on a real objective unit", function()
+  local s = new("retail")
+  local enemy = s:enemy("Vexa")
+  s.units.arena2 = enemy
+  s:command("bg test")
+  local row = s.ns.Flags.frows[2]
+  assert(row:IsVisible())
+  s:click(row); s:click(row, "RightButton")
+  assert(not s.units.target and not s.units.focus, "sample clicks are inert")
+  s:command("bg test stop")
+  s:join(1460, 489, "Warsong Gulch")
+  s:click(row)
+  equal(s.units.target, enemy, "live buttons work after preview")
+end)
+
+test("carrier names, bars and actions never borrow another realm or the wrong side", function()
+  local s = new("cata")
+  local localOne = s:enemy("Twins")
+  local guest = { name = "Twins", realm = "Other", enemy = true, classID = 5 }
+  s.units.focus, s.units.target = localOne, { name = "Twins", realm = "Other" }
+  s.scores[3] = { name = "Twins-Other", classToken = "PRIEST", faction = 0 }
+  s:join(1460, 489, "Warsong Gulch")
+  local F, row = s.ns.Flags, s.ns.Flags.frows[2]
+  s:event("CHAT_MSG_BG_SYSTEM_HORDE", "The Alliance flag was picked up by Twins!")
+  s:advance(0.5)
+  assert(not row.attrs.macrotext1:find("Twins", 1, true))
+  equal(F.CarrierUnit("H", "Twins"), nil, "ambiguous short name")
+  s:event("CHAT_MSG_BG_SYSTEM_HORDE", "The Alliance flag was picked up by Twins-Other!")
+  s:advance(0.5)
+  equal(row.name.text, "Twins-Other", "other realm shown")
+  equal(F.CarrierUnit("H", "Twins-Other"), nil, "neither friendly target nor local namesake")
+  s.units.target, s.units.mouseover = nil, guest
+  equal(F.CarrierUnit("H", "Twins-Other"), "mouseover", "qualified match")
+  s:click(row)
+  equal(s.units.target, guest, "exact qualified target")
+  s.scores[3] = nil
+  s:event("UPDATE_BATTLEFIELD_SCORE"); s:advance(1)
+  assert(not row.attrs.macrotext1:find("Twins", 1, true), "removed players are no longer targeted")
 end)

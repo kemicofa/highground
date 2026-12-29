@@ -823,7 +823,7 @@ assert((ns.Locale or HighgroundLocale):Register("frFR", {
   ["highground.coachsamples.share_it_with_your_team.e5f7e2"] = "Partagez-le avec votre équipe",
   ["highground.coachsamples.find_the_enemy_flag_carrier.a2d424"] = "Trouver le porteur de drapeau ennemi",
   ["highground.coachsamples.enable_flag_carrier_panel_in_game.91a521"] = "Activer le panneau du porteur de drapeau en jeu",
-  ["highground.coachsamples.the_crest_on_each_carrier_s_class.0bc6ea"] = "L'emblème sur l'icône de classe de chaque porteur indique son camp : Vexa porte pour l'adversaire. En jeu, le clic gauche cible un porteur connu ; le clic droit le met en focalisation.",
+  ["highground.coachsamples.the_crest_on_each_carrier_s_class.0bc6ea"] = "Le blason de Vexa indique le camp adverse. Survolez sa ligne. En partie, le clic gauche cible le porteur et le clic droit le met en focalisation. En combat, le jeu doit identifier le porteur.",
   ["highground.coachsamples.meet_your_opponents.da736c"] = "Rencontrez vos adversaires",
   ["highground.coachsamples.enable_arena_panel_in_game.25e1b6"] = "Activer le panneau Arène en jeu",
   ["highground.coachsamples.these_sample_arena_opponents_show_the_panel.a3348a"] = "Ces exemples d'adversaires d'arène montrent le panneau utilisé dans un match. Les étiquettes d'emplacement identifient chaque adversaire.",

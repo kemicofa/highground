@@ -47,7 +47,7 @@ end
 local function ShowCarriers(me, them)
   Flags.BuildFlags()
   if not Flags.flagWin then return end
-  wipe(Flags.carriers)
+  Flags.Reset()
   for _, r in ipairs(Flags.frows) do
     local s = SAMPLE_CARRIERS[r.side]
     r.team = r.side == "mine" and me or them
@@ -63,7 +63,7 @@ local function ShowCarriers(me, them)
     r.right:SetText(s[4])
     Theme.Paint(r.right, "textMuted")
   end
-  -- No real carriers: the rows' macros fall back to the arena tokens.
+  -- The preview must not act on real arena units.
   Flags.SetMacros()
   Timers.SecureShow(Flags.flagWin)
 end

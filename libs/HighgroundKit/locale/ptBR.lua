@@ -823,7 +823,7 @@ assert((ns.Locale or HighgroundLocale):Register("ptBR", {
   ["highground.coachsamples.share_it_with_your_team.e5f7e2"] = "Compartilhe com sua equipe",
   ["highground.coachsamples.find_the_enemy_flag_carrier.a2d424"] = "Encontre o portador de bandeira inimigo",
   ["highground.coachsamples.enable_flag_carrier_panel_in_game.91a521"] = "Ativar painel do portador da bandeira no jogo",
-  ["highground.coachsamples.the_crest_on_each_carrier_s_class.0bc6ea"] = "O brasão no ícone de classe de cada portador mostra a sua facção: Vexa carrega para o lado adversário. No jogo, clique esquerdo seleciona como alvo um portador conhecido; clique direito o define como foco.",
+  ["highground.coachsamples.the_crest_on_each_carrier_s_class.0bc6ea"] = "O brasão de Vexa indica a equipe inimiga. Passe o cursor sobre a linha dela. Na partida, clique com o botão esquerdo para selecionar o porta-bandeira ou com o direito para defini-lo como foco. Em combate, o jogo precisa identificá-lo.",
   ["highground.coachsamples.meet_your_opponents.da736c"] = "Conheça seus adversários",
   ["highground.coachsamples.enable_arena_panel_in_game.25e1b6"] = "Ativar painel de Arena no jogo",
   ["highground.coachsamples.these_sample_arena_opponents_show_the_panel.a3348a"] = "Estes adversários de arena de exemplo mostram o painel usado em uma partida. Os rótulos de posição identificam cada adversário.",

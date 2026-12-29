@@ -8,7 +8,8 @@
 --   local sim = new(client, saved, configure...)
 --
 -- client is "cata" (Cataclysm Classic, also used for Classic Era and The
--- Burning Crusade with a build number) or "retail" (default "cata").
+-- Burning Crusade with a build number), "retail" or "forever" (default
+-- "cata"). Forever uses the Retail API family and its own build number.
 -- saved becomes the addon's SavedVariables table. Each configure(sim, env)
 -- runs in order before the TOC loads and may set:
 --   sim.addon         addon folder name (required)
@@ -224,7 +225,7 @@ function Runtime:combatLog(kind, source, destination, spellID, fields)
 end
 
 return function(client, saved, ...)
-  local sim = setmetatable({ client = client or "cata", now = 100, specIndex = 1,
+  local sim = setmetatable({ client = client == "forever" and "retail" or client or "cata", now = 100, specIndex = 1,
     combat = false, frames = {}, updateFrames = {}, afterStep = {}, timers = {}, templates = {}, loaded = {}, ns = {}, sent = {}, addons = {},
     messages = {}, sounds = {}, chat = {}, notices = {}, units = { player = { name = "Me", classID = 8 } },
     plates = {}, checks = { loggedErrors } }, Runtime)
@@ -232,6 +233,10 @@ return function(client, saved, ...)
   sim.env, env._G = env, env
   compile(HERE .. "frames.lua")()(sim, env)
   compile(HERE .. "api.lua")()(sim, env)
+  if client == "forever" then
+    env.GetBuildInfo = function() return "1.60.1", "70532", "Oct 22 2026", 16001 end
+    sim.secureSnippets, env.loadstring_untainted = false, nil
+  end
   compile(HERE .. "clicks.lua")()(sim, env)
   -- C_Timer as in the game: a zero delay waits for the next step, timer
   -- and ticker handles are passed to their callback, and a ticker stops

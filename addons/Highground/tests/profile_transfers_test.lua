@@ -196,6 +196,19 @@ t.test("a delayed busy response cannot interrupt the next active reader", functi
   a:assertHealthy()
 end)
 
+t.test("a refused timeout still releases the receiver", function()
+  local a = player("retail", "Alice")
+  local b, reader = player("retail", "Bob")
+  b.env.C_Timer.NewTimer = function() error("timer unavailable") end
+  b.env.SetItemRef(draft(a))
+  local current = assert(reader.receiving.current)
+  b:advance(91)
+  t.equal(current.state, "failed", "the request still reaches its deadline")
+  t.equal(current.value.parts, nil, "the receiver releases any chunks")
+  t.equal(reader.receiving.current, nil, "another request can start")
+  b:assertHealthy()
+end)
+
 t.test("a client with only After discards stale deadlines and unreadable packets", function()
   local a = player("cata", "Alice")
   local b, reader = player("cata", "Bob")

@@ -169,6 +169,27 @@ test(client .. " a reload from the hub reopens it on the same page once", functi
   sim:assertHealthy(); again:assertHealthy()
 end)
 
+test(client .. " a dialog refusing to leave keeps the hub and both histories unchanged", function()
+  local sim = setup()
+  local Hub, Kit = sim.ns.Hub, sim.ns.Kit
+  local dirty = true
+  local edit = Kit.Dialog(nil, { title = "Draft", width = 400, height = 300,
+    beforeLeave = function() if dirty then return false, "Keep editing" end end })
+  Kit.Windows.Show(edit)
+  local ok, failure = Hub.Navigate("general")
+  equal(ok, false, "the page did not open")
+  equal(failure.message, "Keep editing", "the dialog explains the refusal")
+  assert(edit:IsVisible() and not Hub.win:IsVisible(), "the draft is still open")
+  equal(Kit.Windows.Active(), edit, "the dialog remains active")
+  history(Hub.GetRouter(), "", 0)
+  equal(Hub.current, nil, "no selection on a failed first visit")
+  dirty = false
+  assert(Hub.Navigate("general"))
+  assert(Hub.win:IsVisible() and not edit:IsVisible(), "retry opens the requested page")
+  history(Hub.GetRouter(), "general", 1)
+  sim:assertHealthy()
+end)
+
 test(client .. " registered components receive params and guards protect visible state", function()
   local sim = setup()
   local Hub, frame, dirty, builds = sim.ns.Hub, nil, false, 0

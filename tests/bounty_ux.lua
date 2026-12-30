@@ -75,7 +75,7 @@ return function(addon)
         B.Board.Open()
         if hosted then s.ns.Hub.Open("bounty"); click(s.ns.Options.byKey.bounty.openTool) end
         local f, shows = B.Form.Open("Enemy", "personal"), 0
-        f.gold:SetText("732"); f.note:SetText("Keep my draft"); f.kills:SetText("3"); f.duration:SetText("2h")
+        f.gold:SetText("732"); f.note:SetText("Keep my draft"); f.kills:SetText("3"); f.expirySelect:SetValue("2h")
         f:HookScript("OnShow", function() shows = shows + 1 end)
         f.fields:Scroll(100)
         local offset = f.fields.offset
@@ -92,7 +92,7 @@ return function(addon)
           t.equal(f.gold:GetText(), "732", "amount retained")
           t.equal(f.note:GetText(), "Keep my draft", "note retained")
           t.equal(f.kills:GetText(), "3", "kill goal retained")
-          t.equal(f.duration:GetText(), "2h", "expiry retained")
+          t.equal(f.expirySelect:GetValue(), "2h", "expiry retained")
           t.equal(f.fields.offset, offset, "scroll position retained")
           if hosted then assert(not s.ns.Hub.win:IsVisible() and B.Board.win:GetParent() == s.env.UIParent) end
           onlyTool(s, f)

@@ -17,6 +17,7 @@ local FONTS = {
   semi = MEDIA .. "BarlowCondensed-SemiBold.ttf",
   medium = MEDIA .. "BarlowCondensed-Medium.ttf",
   mono = MEDIA .. "JetBrainsMono-Bold.ttf",
+  rye = MEDIA .. "Rye-Regular.ttf",
   friz = "Fonts\\FRIZQT__.TTF", -- the game's own
 }
 Core.FACES = FONTS
@@ -26,6 +27,8 @@ Core.CONTROL_CORNERS = MEDIA .. "ControlCorners.tga"
 Core.PROGRESS_CIRCLE = MEDIA .. "ProgressCircle.tga"
 Core.BOUNTY_ICONS = MEDIA .. "BountyIcons.tga"
 Core.BOUNTY_UNKNOWN = MEDIA .. "BountyUnknown.tga"
+Core.BOUNTY_PAPER = MEDIA .. "BountyPaper.tga"
+Core.BOUNTY_SEAL = MEDIA .. "BountySeal.tga"
 Core.MAP_RING = MEDIA .. "MapRing.tga"
 Core.HEAT_BLOB = MEDIA .. "HeatBlob.tga"
 Core.WHITE = "Interface\\Buttons\\WHITE8x8"

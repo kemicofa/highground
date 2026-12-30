@@ -26,7 +26,7 @@ return function(sim)
   end
   local function charWidth(f)
     local face = f.font and f.font[1] or ""
-    return (f.font and f.font[2] or 12) * (face:find("FRIZQT") and 0.8 or face:find("Mono") and 0.61 or 0.49)
+    return (f.font and f.font[2] or 12) * ((face:find("FRIZQT") or face:find("Rye%-Regular")) and 0.8 or face:find("Mono") and 0.61 or 0.49)
   end
   -- Characters, not bytes: Cyrillic letters take two UTF-8 bytes and CJK
   -- three, but each is drawn as one glyph. Continuation bytes are 0x80-0xBF.

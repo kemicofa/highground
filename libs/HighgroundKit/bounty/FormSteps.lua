@@ -4,7 +4,7 @@ local F, P = B.Form, B.Public
 local LABELS = ns.Localization.Define({ ns.Locale:Get("macros.macros.target.61ad50"), ns.Locale:Get("shared.formsteps.reward.c7d765"), ns.Locale:Get("shared.formsteps.review.e29a79") }, { [1] = "macros.macros.target.61ad50", [2] = "shared.formsteps.reward.c7d765", [3] = "shared.formsteps.review.e29a79" })
 
 function F.Step(w, step)
-  for _, input in ipairs({ w.name, w.gold, w.duration, w.note, w.kills }) do input:ClearFocus() end
+  for _, input in ipairs(w.inputs) do input:ClearFocus() end
   w.step = math.max(1, math.min(3, step))
   w.error:SetText("")
   F.Refresh(w)
@@ -27,8 +27,9 @@ function F.ValidateStep(w, step)
   if not gold or w.formMode == "public" and gold < 1 then
     return ns.Locale:Format("shared.formsteps.enter_a_whole_gold_amount_value2.ff320f", { value2 = (w.formMode == "public" and ns.Locale:Get("shared.formsteps.of_at_least_1g.ab8a96") or ns.Locale:Get("shared.formsteps.or_leave_it_blank_for_tracking.bf19e3")) }), w.gold
   end
-  if w.formMode == "public" and not P.Duration(w.duration:GetText()) then
-    return ns.Locale:Get("shared.formsteps.choose_an_expiry_from_5_minutes_to.ed2c89"), w.duration
+  if w.formMode == "public" then
+    local _, message, field = F.ReadExpiry(w)
+    if message then return message, field end
   end
   local terms, err = B.Terms.Validate(B.TermsEditor.Count(w) or 0, B.TermsEditor.Read(w).killMethods)
   if not terms then w.customize = true; return err, w.kills end
@@ -67,9 +68,9 @@ end
 -- Tab cycles the visible fields in reading order. Enter can reach the
 -- review, but only the explicit final button commits a reward.
 function F.Keyboard(w)
-  local order = { w.gold, w.duration, w.kills, w.note }
-  local function Tab(field)
-    local direction = IsShiftKeyDown and IsShiftKeyDown() and -1 or 1
+  local order = { w.gold, w.days, w.hours, w.minutes, w.kills, w.note }
+  local function Move(field, direction)
+    if not field:IsVisible() then return end
     for i, current in ipairs(order) do
       if current == field then
         for offset = 1, #order do
@@ -83,7 +84,10 @@ function F.Keyboard(w)
       end
     end
   end
+  local function Tab(field) Move(field, IsShiftKeyDown and IsShiftKeyDown() and -1 or 1) end
+  local function NextField(field) Move(field, 1) end
   for _, field in ipairs(order) do field:SetScript("OnTabPressed", Tab) end
+  for _, field in ipairs({ w.days, w.hours, w.minutes }) do field:SetScript("OnEnterPressed", NextField) end
   local function Advance(field)
     if not field:IsVisible() or w.step == 3 then return end
     field:ClearFocus()
@@ -115,7 +119,7 @@ local function BuildReview(w)
   p.metrics = {}
   for i, spec in ipairs({ { "shared.formsteps.kill_goal.2f11b5", "info" }, { "shared.formsteps.expires_in.0a49c3", "text" },
     { "shared.formsteps.max_reward.600f56", "gold" } }) do
-    p.metrics[i] = Kit.KeyValue(p.stats, { role = "readout", tone = spec[2] })
+    p.metrics[i] = Kit.KeyValue(p.stats, { role = i == 2 and "bodyLarge" or "readout", tone = spec[2] })
     ns.Localization.Bind(p.metrics[i].label, spec[1])
   end
   p.conditionsLabel = ReviewText(p, "caption", "gold", ns.Locale:Get("shared.formsteps.hunt_conditions.63f1e4"))
@@ -134,8 +138,8 @@ local function ReviewDetails(w, width, terms, gold, count)
   p.audienceHint:SetText(shared and ns.Locale:Get("shared.formsteps.hunters_on_your_realm_and_faction.d14e82")
     or guild and ns.Locale:Get("shared.formsteps.members_of_your_organization.78701f") or ns.Locale:Get("shared.formsteps.private_tracking_and_alerts.564083"))
   p.metrics[1].value:SetText(tostring(count))
-  p.metrics[2].value:SetText(w.duration:GetText()); p.metrics[2]:SetShown(shared)
-  local budget = F.Budget(w, F.Name(w), gold, count)
+  local budget, _, _, old, origin = F.Budget(w, F.Name(w), gold, count)
+  F.ReviewExpiry(w, p.metrics[2], old, origin)
   p.metrics[3].value:SetText(ns.Util.Gold(budget))
   local methods = B.Terms.Methods(terms)
   p.conditions:SetText(methods ~= "" and (ns.Locale:Format("shared.formsteps.preferred_finish_methods.ff9209", { methods = methods })) or ns.Locale:Get("shared.claimview.any_finish.36e00e"))
@@ -224,7 +228,7 @@ function F.Layout(w)
   Show({ w.gold, w.goldSummary, w.goldWarning, w.goldDetails, w.note, w.customizeButton, w.huntSummary, w.killBudget }, step == 2)
   Show(w.amounts, step == 2)
   Show({ w.expiry }, step == 2 and w.formMode == "public")
-  Show({ w.duration }, step == 2 and w.formMode == "public" and w.durationChoice == "custom")
+  Show({ w.days, w.hours, w.minutes, w.expiryHint }, w.expiry:IsShown() and w.expirySelect:GetValue() == "custom")
   Show({ w.kills, w.methodLabel, w.methodHint }, step == 2 and w.customize == true)
   for _, button in pairs(w.methodButtons) do button:SetShown(step == 2 and w.customize == true) end
   w.reviewPoster:SetShown(step == 3); w.review:SetShown(step == 3); w.terms:SetShown(step == 3)
@@ -295,15 +299,7 @@ function F.Layout(w)
     B.Widgets.FitIcon(w.goldDetails)
     y = y + math.max(h, w.goldDetails:GetHeight()) + 10
     if w.goldWarning:GetText() ~= "" then Text(w.goldWarning, nil, 10) else w.goldWarning:Hide() end
-    if w.formMode == "public" then
-      y = y + 24 * scale
-      Kit.Place(w.expiry, "TOPLEFT", w.fields.body, "TOPLEFT", 0, -y)
-      Kit.Place(w.expirySelect, "TOPLEFT", w.expiry, "TOPLEFT", 0, 0)
-      local height = w.expirySelect:Layout(width)
-      w.expiry:SetSize(width, height)
-      y = y + height + 12
-      if w.durationChoice == "custom" then Input(w.duration) end
-    end
+    if w.formMode == "public" then y = F.LayoutExpiry(w, width, y, scale) end
     y = B.TermsEditor.Layout(w, width, y, extra)
     Input(w.note)
   else

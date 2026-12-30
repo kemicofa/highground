@@ -2,7 +2,7 @@ local _, ns = ...
 local B, Core, Kit, T, U = ns.Bounty, ns.Core, ns.Kit, ns.Theme, ns.Util
 local Wanted, views = {}, setmetatable({}, { __mode = "k" })
 B.Wanted = Wanted
-local R = B.Portraits
+local R, Art = B.Portraits, B.WantedArt
 Wanted.Matches = R.Matches
 local function Fallback(w, class)
   if Kit.ClassIcon(w.fallback, class) then return end
@@ -56,7 +56,7 @@ function Wanted.Observe(b, unit)
 end
 
 local function Text(w, role, color)
-  local fs = Kit.Paragraph(w, role, color or "posterInk")
+  local fs = Kit.Paragraph(w, role, color or "posterInk", { nonSpaceWrap = true })
   fs:SetJustifyH("CENTER"); fs:SetShadowOffset(0, 0)
   return fs
 end
@@ -72,35 +72,17 @@ function Wanted.Build(parent, name)
   local w = CreateFrame("Frame", name, parent)
   views[w] = true
   w:EnableMouse(false)
-  T.Fill(w, "BACKGROUND", "posterPaper"):SetAllPoints()
-  Kit.Outline(w, "posterEdge", 2)
-  local inset = CreateFrame("Frame", nil, w)
-  inset:SetPoint("TOPLEFT", 7, -7); inset:SetPoint("BOTTOMRIGHT", -7, 7)
-  inset:EnableMouse(false); Kit.Outline(inset, "posterEdge")
-  for _, anchor in ipairs({ "TOP", "BOTTOM" }) do
-    local pin = T.Fill(w, "ARTWORK", "posterEdge")
-    pin:SetSize(5, 5); pin:SetPoint(anchor, 0, anchor == "TOP" and -5 or 5); pin:SetRotation(math.pi / 4)
-  end
+  Art.Build(w)
   w.popup = parent == UIParent
   local body = w
-  w.status = Text(body, "caption", "posterStamp")
-  w.statusRules = {}
-  for i = 1, 2 do
-    w.statusRules[i] = T.Fill(body, "ARTWORK", "posterEdge"); w.statusRules[i]:SetSize(28, 1); w.statusRules[i]:Hide()
-  end
-  w.trackingLabel = Text(body, "caption", "posterStamp")
+  w.status = Text(body, "heading", "posterStamp")
+  w.trackingLabel = Text(body, "headingSmall", "posterStamp")
   w.title = Text(body, "posterTitle"); ns.Localization.Bind(w.title, "shared.marks.wanted.a5eefe")
-  w.portraitWell = CreateFrame("Frame", nil, body)
-  T.Fill(w.portraitWell, "BACKGROUND", "posterWell"):SetAllPoints()
-  Kit.Outline(w.portraitWell, "posterEdge", 2)
-  w.portrait = w.portraitWell:CreateTexture(nil, "ARTWORK"); w.portrait:SetAllPoints()
-  w.fallback = w.portraitWell:CreateTexture(nil, "ARTWORK")
-  w.fallback:SetPoint("TOPLEFT", 14, -14); w.fallback:SetPoint("BOTTOMRIGHT", -14, 14)
   w.likeness = Text(body, "caption", "posterMuted")
   w.name, w.class = Text(body, "posterName"), Text(body, "body", "posterMuted")
   w.from = Text(body, "body", "posterMuted")
   w.rule = T.Fill(body, "ARTWORK", "posterEdge"); w.rule:SetHeight(1)
-  w.rewardLabel, w.reward = Text(body, "caption", "posterMuted"), Text(body, "posterReward", "posterStamp")
+  w.rewardLabel, w.reward = Text(body, "heading", "posterMuted"), Text(body, "posterReward", "posterStamp")
   w.killProgress = Text(body, "bodySmall", "posterStamp")
   w.note, w.owner = Text(body, "body"), Text(body, "body", "posterMuted")
   w.location, w.detail = Text(body, "body", "posterMuted"), Text(body, "body", "posterMuted")
@@ -154,133 +136,98 @@ local function HideFacts(w)
   for _, row in ipairs(w.factRows) do row.label:Hide(); row.value:Hide() end
 end
 
--- Full details have room for a proper poster: a title, framed likeness and
--- reward, followed by the contract. Contribution rows keep their compact form.
-function Wanted.PosterLayout(w, width)
-  local scale = math.max(1, Core.FontScale())
-  local pad, y = 24, 24
-  local inner = width - pad * 2
-  w:SetWidth(width)
-  local function Place(fs, gap, x, span, align)
-    fs:ClearAllPoints(); fs:SetPoint("TOPLEFT", x or pad, -y)
-    fs:SetWidth(span or inner); fs:SetJustifyH(align or "CENTER"); fs:SetHeight(0)
-    local height = fs:GetText() ~= "" and math.ceil(fs:GetStringHeight()) + 2 or 0
-    fs:SetHeight(math.max(1, height)); fs:SetShown(height > 0)
-    if height > 0 then y = y + height + (gap or 6) end
-  end
-  T.SetRole(w.title, "display")
-  Place(w.title, 6); Place(w.status, 18)
-  -- Short rules either side of the audience stamp.
-  local mark = w.status:IsShown() and math.ceil(w.status:GetStringWidth() / 2) + 10
-  for i, rule in ipairs(w.statusRules) do
-    rule:ClearAllPoints(); rule:SetShown(mark ~= false)
-    if mark then rule:SetPoint(i == 1 and "RIGHT" or "LEFT", w.status, "CENTER", i == 1 and -mark or mark, 0) end
-  end
-  local portrait, top = 136 * math.min(scale, 1.2), y
-  local beside = inner >= 400 * scale
-  w.portraitWell:ClearAllPoints(); w.portraitWell:Show()
-  w.portraitWell:SetSize(portrait, portrait)
-  w.portraitWell:SetPoint("TOPLEFT", beside and pad or (width - portrait) / 2, -y)
-  local x = beside and pad + portrait + 22 or pad
-  local span = beside and width - x - pad or inner
-  local align = beside and "LEFT" or "CENTER"
-  local block = { { w.name, 4 }, { w.class, 14 }, { w.rewardLabel, 2 }, { w.reward, 0 } }
-  if beside then
-    -- Centre the name and reward on the portrait.
-    local height = 0
-    for _, item in ipairs(block) do
-      local fs = item[1]
-      fs:SetWidth(span); fs:SetHeight(0)
-      if fs:GetText() ~= "" then height = height + math.ceil(fs:GetStringHeight()) + 2 + item[2] end
-    end
-    y = top + math.max(0, math.floor((portrait - height) / 2))
-  else y = y + portrait + 14 end
-  for _, item in ipairs(block) do Place(item[1], item[2], x, span, align) end
-  y = math.max(y, top + portrait) + 18
-  w.likeness:Hide(); w.from:Hide()
-  w.rule:ClearAllPoints(); w.rule:SetPoint("TOPLEFT", pad, -y); w.rule:SetWidth(inner); w.rule:Show()
-  y = y + 16
-  for _, fs in ipairs({ w.trackingLabel, w.killProgress, w.note }) do
-    Place(fs, fs == w.note and 12 or 8, pad, inner, "LEFT")
-  end
-  if #w.facts > 0 then y = PlaceFacts(w, pad, y, inner, 8) + 4 else HideFacts(w) end
-  for _, fs in ipairs({ w.owner, w.location, w.detail }) do Place(fs, 8, pad, inner, "LEFT") end
-  if w.addGold and w.addGold:IsShown() then
-    Kit.Place(w.addGold, "TOPLEFT", w, "TOPLEFT", pad, -y, inner, 32 * scale)
-    y = y + w.addGold:GetHeight() + 6
-  end
-  w:SetHeight(math.max(y + 18, w.minPosterHeight or 0))
-end
-
+-- Details and alerts share the same upper half. Long terms scroll with
+-- the details page. A contribution repeats the contract, never the face.
 function Wanted.Layout(w, width)
   if w.thumbnail then return B.BoardRow.Layout(w, width) end
-  local scale = Core.FontScale()
+  if w.potSummary then return end -- PotView lays out the before/after amounts.
   width = width or Wanted.PopupWidth()
-  if w.fullPoster and not w.contribution then return Wanted.PosterLayout(w, width) end
-  w:SetWidth(width)
-  local pad, gap = 18, 6
+  local pad, margin, span = Art.Sheet(w, width)
+  local scale = math.max(1, Core.FontScale())
   local function Arrange(tight, withoutPortrait)
-    local gap = tight and 3 or gap
-    local y = 14
-    local function Place(fs, after, x, span, align)
+    local gap = tight and 3 or 7
+    local y = margin
+    local function Place(fs, after, left, inset)
       if not fs or fs:GetText() == "" then if fs then fs:Hide() end; return end
-      fs:Show(); fs:ClearAllPoints(); fs:SetPoint("TOPLEFT", x or pad, -y)
-      fs:SetWidth(span or width - pad * 2); fs:SetJustifyH(align or "CENTER")
-      fs:SetHeight(0); fs:SetHeight(math.ceil(fs:GetStringHeight()) + 2)
+      inset = inset or 0
+      fs:Show()
+      Kit.Place(fs, "TOPLEFT", w, "TOPLEFT", pad + inset, -y, span - 2 * inset, 0)
+      fs:SetJustifyH(left and "LEFT" or "CENTER")
+      fs:SetHeight(math.ceil(fs:GetStringHeight()) + 2)
       y = y + fs:GetHeight() + (after or gap)
     end
     for _, field in ipairs({ w.title, w.trackingLabel, w.portraitWell, w.likeness, w.name, w.class, w.from,
-      w.rewardLabel, w.reward, w.killProgress, w.note, w.owner, w.location, w.detail, w.rule,
-      w.statusRules[1], w.statusRules[2] }) do field:Hide() end
+      w.rewardLabel, w.killProgress, w.note, w.owner, w.location, w.detail, w.rule }) do field:Hide() end
     HideFacts(w)
-    Place(w.status, 4, pad + (w.close and 12 or 0), width - pad * 2 - (w.close and 24 or 0))
     if w.popup then
-      Place(w.title, gap)
+      T.SetRole(w.name, tight and "cardTitle" or "posterName")
+      T.SetRole(w.status, tight and "caption" or "heading")
+      T.SetRole(w.rewardLabel, tight and "caption" or "heading")
+    end
+    if not w.contribution then
+      local inset = w.close and math.max(0, 36 - pad) or 0
+      Art.Heading(w, span - 2 * inset, tight)
+      Place(w.title, tight and 1 or 3, false, inset)
+    end
+    Place(w.status)
+    Art.Rules(w.statusRules, w.status, span)
+    if not w.contribution then
       if not withoutPortrait then
-        local portrait = tight and 48 or 80
-        w.portraitWell:Show(); w.portraitWell:ClearAllPoints()
-        w.portraitWell:SetPoint("TOPLEFT", (width - portrait) / 2, -y); w.portraitWell:SetSize(portrait, portrait)
-        y = y + portrait + gap
+        local printWidth = math.min(span, tight and (w.captureStatus and 112 or 160) or w.fullPoster and 360 or 280)
+        y = Art.Likeness(w, (width - printWidth) / 2, y, printWidth) + gap
       end
-      Place(w.name, 2); Place(w.from, gap); Place(w.rewardLabel, 2); Place(w.reward, gap)
+      Place(w.name, 2)
+      if w.popup then Place(w.from)
+      elseif w.posterClass then Place(w.class) end
+      Place(w.rewardLabel, 1)
+    end
+    Art.Rules(w.rewardRules, w.rewardLabel, span)
+    Art.Reward(w, span, tight)
+    Place(w.reward, gap)
+    if w.popup then
       if not tight then Place(w.trackingLabel, 4) end
-      Place(w.location, gap)
-      -- Notes, contributor terms and the full evidence remain in View bounty/report.
+      Place(w.location)
       if w.captureStatus then
-        Place(w.captureStatus, gap, 38, width - 76)
-        w.check:ClearAllPoints(); w.check:SetPoint("RIGHT", w.captureStatus, "LEFT", -4, 0)
+        Place(w.captureStatus, gap, false, w.check:IsShown() and 20 or 0)
+        Kit.Place(w.check, "RIGHT", w.captureStatus, "LEFT", -4, 0)
       end
-    elseif w.compact then
-      if not w.contribution then
-        local portrait, top = 64 * math.min(1.25, scale), y
-        local x = pad + portrait + 12
-        w.portraitWell:Show(); w.portraitWell:ClearAllPoints(); w.portraitWell:SetPoint("TOPLEFT", pad, -y)
-        w.portraitWell:SetSize(portrait, portrait)
-        Place(w.name, 4, x, width - x - pad, "LEFT")
-        Place(w.reward, 4, x, width - x - pad, "LEFT")
-        y = math.max(y, top + portrait + gap)
-      else Place(w.reward, 4, pad, width - pad * 2, "LEFT") end
-      for _, fs in ipairs({ w.trackingLabel, w.killProgress, w.note }) do Place(fs, 4, pad, width - pad * 2, "LEFT") end
-      if #w.facts > 0 then y = PlaceFacts(w, pad, y, width - pad * 2, 4) end
-      for _, fs in ipairs({ w.owner, w.location, w.detail }) do Place(fs, 4, pad, width - pad * 2, "LEFT") end
     else
-      Place(w.title); Place(w.name); Place(w.reward)
-      for _, fs in ipairs({ w.note, w.owner, w.location, w.detail }) do Place(fs) end
+      Place(w.trackingLabel, 6)
+      if not w.contribution and (#w.facts > 0 or w.note:GetText() ~= "" or w.detail:GetText() ~= "") then
+        Kit.Place(w.rule, "TOPLEFT", w, "TOPLEFT", pad, -y, span, 1)
+        w.rule:Show()
+        y = y + 12
+      end
+      for _, fs in ipairs({ w.killProgress, w.note }) do Place(fs, 8, true) end
+      if #w.facts > 0 then y = PlaceFacts(w, pad, y, span, 8) end
+      for _, fs in ipairs({ w.owner, w.location, w.detail }) do Place(fs, 8, true) end
     end
     for _, key in ipairs({ "details", "addGold", "secondaryAction", "retry" }) do
       local button = w[key]
       if button and button:IsShown() then
-        button:SetParent(w)
-        Kit.Place(button, "TOPLEFT", w, "TOPLEFT", pad, -y, width - pad * 2, 28 * scale)
-        y = y + button:GetHeight() + gap
+        button.label:SetWidth(span - 16); button.label:SetWordWrap(true)
+        button.label:SetJustifyH("CENTER")
+        local height = math.max(28 * scale, button.label:GetStringHeight() + 10)
+        Kit.Place(button, "TOPLEFT", w, "TOPLEFT", pad, -y, span, height)
+        y = y + height + gap
       end
     end
-    return y + 10
+    return y + margin - (w.progress and 0 or gap)
   end
   local height = Arrange(false)
-  if w.popup and height > UIParent:GetHeight() - 48 then height = Arrange(true) end
-  if w.popup and height > UIParent:GetHeight() - 48 then height = Arrange(true, true) end
-  w:SetHeight(height)
+  local limit = UIParent:GetHeight() - 48
+  if w.popup and height > limit then
+    height = Arrange(true)
+    -- Long translated capture warnings can need three actions as well as
+    -- the realm name. Give those reports more width before dropping art.
+    if height > limit and w.captureStatus then
+      width = math.min(560, UIParent:GetWidth() - 48)
+      pad, margin, span = Art.Sheet(w, width)
+      height = Arrange(true)
+    end
+    if height > limit then height = Arrange(true, true) end
+  end
+  w:SetHeight(math.max(height, w.minPosterHeight or 0))
 end
 
 function Wanted.Fill(w, b, opts)
@@ -307,9 +254,19 @@ function Wanted.Fill(w, b, opts)
   w.trackingLabel:SetText(opts.tracking or (not opts.preview and B.Matches.Label(b) or ""))
   w.name:SetText(Core.DisplayName(b.name)); w.class:SetText(U.ClassName(class) or ns.Locale:Get("shared.wanted.wanted_player.d538ff"))
   local reward = b.imported and b.pledgedGold or b.gold
-  w.rewardLabel:SetText(reward > 0 and (B.Terms.Count(b) > 1 and ns.Locale:Get("shared.wanted.gold_per_approved_kill.dac7cd") or ns.Locale:Get("shared.wanted.reward.7d1859")) or ns.Locale:Get("shared.wanted.wanted_player.09d6c9"))
-  if b.mega then ns.Localization.Bind(w.rewardLabel, "shared.wanted.live_pot_per_approved_kill.3efd8d") end
-  w.reward:SetText(reward > 0 and U.Gold(reward) or ns.Locale:Get("shared.wanted.no_gold_reward.610f9e"))
+  w.goldReward = reward > 0 and not b.suggestion
+  if b.suggestion then
+    -- Reports are leads, not posted rewards. Measure their count on the
+    -- first layout too, including when a board row changes tabs.
+    w.rewardLabel:SetText("")
+    w.reward:SetText(ns.Locale:Format("shared.boardrow.b_total_reports.550c8a", { b_total = b.total }))
+  else
+    local label = b.mega and "shared.wanted.live_pot_per_approved_kill.3efd8d"
+      or reward <= 0 and "shared.wanted.wanted_player.09d6c9"
+      or B.Terms.Count(b) > 1 and "shared.wanted.gold_per_approved_kill.dac7cd" or "shared.wanted.reward.7d1859"
+    ns.Localization.Bind(w.rewardLabel, label)
+    w.reward:SetText(reward > 0 and U.Gold(reward) or ns.Locale:Get("shared.wanted.no_gold_reward.610f9e"))
+  end
   w.killProgress:SetText(opts.progress or (not opts.preview and B.Terms.Progress(b) or ""))
   w.note:SetText(b.note or ""); w.owner:SetText(opts.owner or ""); w.from:SetText(opts.from or "")
   SetFacts(w, opts.facts)

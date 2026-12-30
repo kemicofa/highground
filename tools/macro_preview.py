@@ -17,7 +17,7 @@ p.add_argument('--theme', default='azeroth')
 p.add_argument('--scale', default='1')
 p.add_argument('--locale', default='enUS', help='Saved addon display locale for the simulated controls')
 p.add_argument('--state', default='draft', choices=['draft', 'empty', 'expanded', 'completion', 'hub', 'presets', 'presets-code', 'hub-presets-code', 'target', 'manual', 'home', 'addons', 'module', 'config', 'commands', 'features', 'alerts', 'guide', 'guide-window', 'guide-sample', 'setup', 'journal', 'journal-window', 'journal-bounty', 'journal-note', 'history-window', 'reputation', 'bounties', 'bounty-tour', 'bounty-tour-kill', 'bounty-tour-create', 'bounty-tour-gold', 'bounty-tour-share', 'bounty-tour-pot', 'bounty-form', 'bounty-gold', 'bounty-funding', 'bounty-list', 'bounty-shared', 'bounty-details', 'bounty-test', 'bounty-test-details', 'bounty-claims', 'bounty-poster', 'bounty-match', 'bounty-killed', 'bounty-hunt', 'bounty-export', 'battleground', 'battleground-hero'])
-p.add_argument('--chapter', default='', help='Guide chapter, module key, or config page key')
+p.add_argument('--chapter', default='', help='Guide chapter, module key, config page key or bounty-form mode (private/custom)')
 p.add_argument('--step', default='', help='Step number within a guide sample or bounty form; pending shows addon changes in guide/guide-window; with --state config, a switch group to scroll to (Battleground)')
 p.add_argument('--map-art', default='', help='Optional local directory of WarsongGulch1.PNG through WarsongGulch12.PNG for map sample previews')
 p.add_argument('--standalones', action='store_true', help='Show all six redundant standalone downloads installed alongside Highground')
@@ -27,6 +27,11 @@ css = []
 if any(f.get('bountyIcon') for f in data['frames']):
     sheet = tga_data(ROOT / 'libs/HighgroundKit/media/BountyIcons.tga')
     css.append(f'body{{--bounty-icons:url({sheet})}}')
+for art in ('BountyPaper', 'BountySeal'):
+    if any(f.get('posterArt') == art for f in data['frames']):
+        sheet = tga_data(ROOT / 'libs/HighgroundKit/media' / (art + '.tga'))
+        # A high-resolution parchment can exceed the browser's CSS variable limit.
+        css.append(f'.{art}{{background-image:url({sheet});background-repeat:no-repeat}}')
 crest = crest_data()
 logos = {path.stem: tga_data(path) for path in (ROOT/'addons/Highground/assets/logos').glob('*.tga')}
 if any(f.get('guideLogo') == 'BountyUnknown' for f in data['frames']):
@@ -71,6 +76,10 @@ for f in data['frames']:
         style.append(f'background:url({crest}) center/contain no-repeat')
     if f.get('guideLogo'):
         style.append(f'background:url({logos[f["guideLogo"]]}) center/contain no-repeat')
+    if f.get('posterArt'):
+        _, _, top, bottom = f.get('texCoord') or [0, 1, 0, 1]
+        height = h / (bottom - top)
+        style.append(f'background-position:0 {-top * height}px;background-size:100% {height}px')
     if f.get('bountyIcon'):
         left, right, top, bottom = f['texCoord']
         xpos, ypos = -left * w / (right - left), -top * h / (bottom - top)
@@ -113,7 +122,8 @@ for f in data['frames']:
     text = '✓' if f.get('check') else colored(f.get('text') or '')
     if f.get('class'):
         text = html.escape(f['class'][:2].upper())
-    body.append(f'<div class="region" style="{html.escape(";".join(style), quote=True)}">{text}</div>')
+    region = 'region ' + f['posterArt'] if f.get('posterArt') else 'region'
+    body.append(f'<div class="{region}" style="{html.escape(";".join(style), quote=True)}">{text}</div>')
 page = '<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#303b36}.region{position:absolute;box-sizing:border-box;white-space:pre-wrap;overflow:hidden}'+''.join(css)+'</style>'+''.join(body)
 suffix = ('-' + re.sub(r'[^a-z0-9-]', '', a.chapter)) if a.chapter else ''
 if a.locale != 'enUS':

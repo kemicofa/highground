@@ -320,6 +320,7 @@ libs/bounty/Alerts.lua
 libs/bounty/Portraits.lua
 libs/bounty/PortraitSync.lua
 libs/bounty/Sightings.lua
+libs/bounty/WantedArt.lua
 libs/bounty/Wanted.lua
 libs/bounty/Poster.lua
 libs/bounty/Matches.lua
@@ -334,6 +335,7 @@ libs/bounty/GoldView.lua
 libs/bounty/GoldTooltip.lua
 libs/bounty/TermsEditor.lua
 libs/bounty/Form.lua
+libs/bounty/FormExpiry.lua
 libs/bounty/FormSteps.lua
 libs/bounty/FormTargets.lua
 libs/bounty/Preferences.lua

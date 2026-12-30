@@ -17,7 +17,8 @@ ASSETS = {
        for name in ("BarlowCondensed-Bold.ttf", "BarlowCondensed-SemiBold.ttf",
                     "BarlowCondensed-Medium.ttf", "JetBrainsMono-Bold.ttf",
                     "HighgroundCrest.tga", "HighgroundIcon.tga", "ControlCorners.tga", "ProgressCircle.tga",
-                    "MapRing.tga", "HeatBlob.tga", "BountyIcons.tga", "BountyUnknown.tga")},
+                    "MapRing.tga", "HeatBlob.tga", "BountyIcons.tga", "BountyUnknown.tga",
+                    "BountyPaper.tga", "BountySeal.tga", "Rye-Regular.ttf")},
     **{f"libs/HighgroundKit/sounds/{name}.ogg": (("libs/HighgroundKit/core/Stealth.lua", name),)
        for name in ("stealth-enter", "stealth-exit")},
     "libs/HighgroundKit/sounds/nearby.ogg": (("libs/HighgroundKit/world/Nearby.lua", "nearby.ogg"),),
@@ -38,6 +39,7 @@ ASSETS = {
 
 # Licenses and source notices accompany their used assets, not arbitrary media.
 NOTICES = {
+    "libs/HighgroundKit/media/OFL-rye.txt": "libs/HighgroundKit/media/Rye-Regular.ttf",
     "libs/HighgroundKit/media/OFL-barlow.txt": "libs/HighgroundKit/media/BarlowCondensed-Bold.ttf",
     "libs/HighgroundKit/media/OFL-jb.txt": "libs/HighgroundKit/media/JetBrainsMono-Bold.ttf",
     "libs/HighgroundKit/media/HighgroundCrest.txt": "libs/HighgroundKit/media/HighgroundCrest.tga",

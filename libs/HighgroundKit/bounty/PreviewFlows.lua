@@ -27,10 +27,11 @@ end
 
 function Demo.SaveDraft(w)
   local name, gold = P.Name(B.Form.Name(w)), B.Terms.Gold(w.gold:GetText())
+  local seconds, expiryError = B.Form.ReadExpiry(w)
   local terms, err = B.Terms.Validate(B.TermsEditor.Count(w) or 0, B.TermsEditor.Read(w).killMethods)
   if not name then err = ns.Locale:Get("shared.previewflows.enter_a_valid_player_name.6bf0ee")
   elseif not gold or w.formMode == "public" and gold < 1 then err = ns.Locale:Get("shared.previewflows.enter_a_whole_gold_amount_shared_rewards.1c4407")
-  elseif w.formMode == "public" and not P.Duration(w.duration:GetText()) then err = ns.Locale:Get("shared.formsteps.choose_an_expiry_from_5_minutes_to.ed2c89") end
+  elseif w.formMode == "public" and expiryError then err = expiryError end
   if err then w.error:SetText(err); return end
   local wallet = Demo.Wallet()
   if wallet.required and gold * terms.killsRequired * 10000 > wallet.available then
@@ -44,7 +45,7 @@ function Demo.SaveDraft(w)
   else row, b = Demo.Sample("create") end
   b.name, b.gold, b.note = name, gold, B.Clean(w.note:GetText())
   b.killsRequired, b.killMethods = terms.killsRequired, terms.killMethods
-  b.expiresAt = P.Now() + (P.Duration(w.duration:GetText()) or 86400)
+  b.expiresAt = P.Now() + (w.formMode == "public" and seconds or 86400)
   row.name, row.gold, row.note = b.name, b.gold, b.note
   row.status = B.Terms.Summary(b)
   if w.formMode == "guild" then

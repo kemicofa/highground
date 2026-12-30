@@ -33,7 +33,8 @@ class TextureTests(unittest.TestCase):
         for path, (source, size, draw) in textures.TEXTURES.items():
             with self.subTest(path=path):
                 self.assertTrue((ROOT / source).is_file(), source)
-                self.assertGreaterEqual(size, 2 * int(draw.split()[0].rstrip(',')))
+                width, _ = textures.dimensions(size)
+                self.assertGreaterEqual(width, 2 * int(draw.split()[0].rstrip(',')))
         for path, (generator, _, _) in textures.GENERATED.items():
             self.assertTrue((ROOT / generator).is_file(), generator)
 

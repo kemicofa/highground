@@ -151,6 +151,17 @@ function P.PostingSource(name)
   return old, guild, origin, completed
 end
 
+-- Use the same non-shortening and lifetime limits in Review and on save.
+function P.PostingExpiry(now, duration, old, origin)
+  local expires = now + duration
+  if old then expires = math.max(old.expiresAt, math.min(expires, old.createdAt + P.MAX_DURATION)) end
+  if origin and origin.potID then
+    local createdAt = old and old.createdAt or origin.potAt or now
+    expires = math.max(B.Pot.Expires(origin), math.min(expires, createdAt + P.MAX_DURATION))
+  end
+  return expires
+end
+
 function P.Post(name, gold, duration, note, enablePublishing, terms)
   if not P.ready then return nil, ns.Locale:Get("shared.potcontributions.bounties_are_still_loading.4cfe40") end
   if not P.Publishing() and not enablePublishing then return nil, ns.Locale:Get("shared.public.enable_shared_publishing_or_use_create_bounty.0e4368") end
@@ -185,8 +196,7 @@ function P.Post(name, gold, duration, note, enablePublishing, terms)
   if old and old.revision >= 64 then return nil, ns.Locale:Get("shared.public.this_pledge_has_reached_its_edit_limit.b25298") end
   if old and P.HasClaims(old.id) then return nil, ns.Locale:Get("shared.public.review_outstanding_claims_before_changing_this_pledge.00404b") end
   if old and gold < old.gold then return nil, ns.Locale:Get("shared.public.an_active_pledge_can_only_increase_withdraw.5ec754") end
-  local expires = now + duration
-  if old then expires = math.max(old.expiresAt, math.min(expires, old.createdAt + P.MAX_DURATION)) end
+  local expires = P.PostingExpiry(now, duration, old, origin)
   local count = 0
   for _, p in pairs(P.Data().offers) do if P.CanManage(p) and P.Active(p) then count = count + 1 end end
   if not old and count >= P.MAX_OWN then return nil, ns.Locale:Format("shared.public.you_can_have_at_most_p_max.1df393", { P_MAX_OWN = P.MAX_OWN }) end
@@ -204,7 +214,6 @@ function P.Post(name, gold, duration, note, enablePublishing, terms)
   local p = old or { id = origin and origin.potID or P.NewID(), contributor = P.db.id, name = name, guid = guid, by = B.Me(),
     createdAt = origin and origin.potAt or now, revision = 0, history = {}, fundsRevision = 0, closedAt = 0, winner = "",
     killsAwarded = started, killsPaid = started, killsStarted = started > 0 and started or nil }
-  if origin and origin.potID then expires = math.max(B.Pot.Expires(origin), math.min(expires, p.createdAt + P.MAX_DURATION)) end
   if old then p.history[p.revision] = P.Snapshot(p) end
   B.Terms.Copy(p, validated)
   p.killsAwarded, p.killsPaid = p.killsAwarded or 0, p.killsPaid or 0

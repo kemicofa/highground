@@ -7,37 +7,6 @@ local MODES = {
   ns.Localization.Define({ key = "guild", label = ns.Locale:Get("shared.form.guild_community.d3be0a"), hint = ns.Locale:Get("shared.form.choose_a_guild_or_wow_community_guild.184683") }, { label = "shared.form.guild_community.d3be0a", hint = "shared.form.choose_a_guild_or_wow_community_guild.184683" }),
   ns.Localization.Define({ key = "public", label = ns.Locale:Get("shared.form.shared.50d0d8"), hint = ns.Locale:Get("shared.form.offer_a_reward_to_hunters_on_your.58b97b") }, { label = "shared.form.shared.50d0d8", hint = "shared.form.offer_a_reward_to_hunters_on_your.58b97b" }),
 }
-local EXPIRIES = {
-  ns.Localization.Define({ key = "2h", label = ns.Locale:Get("shared.form.2h.79e4ba"), hint = ns.Locale:Get("shared.form.2_hours.2046e4") }, { label = "shared.form.2h.79e4ba", hint = "shared.form.2_hours.2046e4" }),
-  ns.Localization.Define({ key = "24h", label = ns.Locale:Get("shared.form.24h.027795"), hint = ns.Locale:Get("shared.form.24_hours.cb4780") }, { label = "shared.form.24h.027795", hint = "shared.form.24_hours.cb4780" }),
-  ns.Localization.Define({ key = "3d", label = ns.Locale:Get("shared.form.3d.34f9ef"), hint = ns.Locale:Get("shared.form.3_days.09ad9d") }, { label = "shared.form.3d.34f9ef", hint = "shared.form.3_days.09ad9d" }),
-  ns.Localization.Define({ key = "7d", label = ns.Locale:Get("shared.form.7d.fd4a4c"), hint = ns.Locale:Get("shared.form.7_days.0a8dd6") }, { label = "shared.form.7d.fd4a4c", hint = "shared.form.7_days.0a8dd6" }),
-  ns.Localization.Define({ key = "custom", label = ns.Locale:Get("shared.form.custom.081ae3"), hint = ns.Locale:Get("shared.form.choose_a_duration_from_5_minutes_to.82d85d") }, { label = "shared.form.custom.081ae3", hint = "shared.form.choose_a_duration_from_5_minutes_to.82d85d" }),
-}
-
-function Form.Expiry(w, match)
-  if match then
-    w.durationChoice = "custom"
-    local seconds = P.Duration(w.duration:GetText())
-    for _, option in ipairs(EXPIRIES) do
-      if option.key ~= "custom" and seconds == P.Duration(option.key) then w.durationChoice = option.key end
-    end
-  end
-  if w.durationChoice then w.expirySelect:SetValue(w.durationChoice, true) end
-  local shared = w.formMode == "public"
-  w.expiry:SetShown(shared)
-  w.duration:SetShown(shared and w.durationChoice == "custom")
-  w.duration.caption:SetShown(shared and w.durationChoice == "custom")
-end
-
-function Form.SelectExpiry(w, key)
-  w.durationChoice = key
-  if key ~= "custom" then w.duration:SetText(key); w.duration:ClearFocus() end
-  w.error:SetText("")
-  Form.Expiry(w)
-  if w.LayoutPage then w:LayoutPage() end
-  if key == "custom" then w.duration:SetFocus() end
-end
 
 function Form.SetName(w, name)
   w.nameIdentity = name and ns.Core.Canon(name)
@@ -53,8 +22,8 @@ end
 function Form.Budget(w, name, gold, count)
   if w.preview then return gold * count end
   if w.formMode == "public" then
-    local own, guild, _, completed = P.PostingSource(name)
-    return gold * math.max(0, count - completed), own and own.id, guild
+    local own, guild, origin, completed = P.PostingSource(name)
+    return gold * math.max(0, count - completed), own and own.id, guild, own, origin
   end
   local shared = w.formMode == "guild" and P.Own(name)
   return gold * math.max(0, count - (shared and shared.killsPaid or 0)), shared and shared.id
@@ -91,7 +60,6 @@ function Form.Refresh(w)
   local joined = B.Organizations.Member(w.organizationID)
   w.action:SetText(shared and (P.Publishing() and ns.Locale:Get("shared.form.publish_shared_bounty.a15d1f") or ns.Locale:Get("shared.form.enable_sharing_publish.721213"))
     or guild and ns.Locale:Get("shared.form.submit_bounty.46a60b") or ns.Locale:Get("shared.form.save_private_bounty.e34eeb"))
-  Form.Expiry(w)
   w.gold.caption:SetText(shared and ns.Locale:Get("shared.form.gold_per_kill.ae5040") or ns.Locale:Get("shared.form.gold_per_kill_optional.76bd5e"))
   w.action:SetEnabled(true)
   w.terms:SetText(shared and ns.Locale:Get("shared.form.hunters_detected_kills_are_reported_automatically_review.cc60b1")
@@ -130,7 +98,9 @@ function Form.Save(w)
     return
   end
   if w.formMode == "public" then
-    b, err = P.Post(name, gold, w.duration:GetText(), note, true, terms)
+    local seconds, message = Form.ReadExpiry(w)
+    if not seconds then w.error:SetText(message); return end
+    b, err = P.Post(name, gold, seconds, note, true, terms)
   elseif w.formMode == "guild" then
     if not B.Organizations.Member(w.organizationID) then
       err = B.Organizations.ID(w.organizationID) and ns.Locale:Get("shared.form.join_the_selected_community_before_submitting.d09f38") or ns.Locale:Get("shared.form.join_a_guild_before_submitting.a77c99")
@@ -205,16 +175,7 @@ function Form.Build(preview)
   w.goldWarning:SetWordWrap(true); w.goldWarning:SetText("")
   w.goldDetails = ns.Localization.Bind(Kit.Button(body, ns.Locale:Get("shared.form.gold_settings.6b81f3"), 132, 28, { onClick = function() B.GoldView.Open(w.preview) end }), "shared.form.gold_settings.6b81f3")
   Kit.Tooltip(w.goldDetails, function() return { ns.Locale:Get("shared.form.gold_across_your_characters.36c0a4"), ns.Locale:Get("shared.form.view_the_breakdown_and_choose_whether_enough.97f399") } end)
-  w.expiry = CreateFrame("Frame", nil, body)
-  w.expiry.caption = T.Text(w.expiry, "caption", "textMuted")
-  w.expiry.caption:SetPoint("BOTTOMLEFT", w.expiry, "TOPLEFT", 1, 5); ns.Localization.Bind(w.expiry.caption, "shared.form.expires_after.6a5808")
-  B.Widgets.CaptionIcon(w.expiry, "clock")
-  w.expirySelect = Kit.Segmented(w.expiry, { choices = EXPIRIES, onChange = function(_, key) Form.SelectExpiry(w, key) end })
-  w.expiryButtons = w.expirySelect.byKey
-  for _, option in ipairs(EXPIRIES) do
-    Kit.Tooltip(w.expiryButtons[option.key], function() return { option.hint, ns.Locale:Get("shared.form.other_posters_choose_their_own_expiry_editing.18a05e") } end)
-  end
-  w.duration = ns.Localization.BindWidget(Kit.Input(body, 180, ns.Locale:Get("shared.form.custom_duration_e_g_30m_or_14d.6f68de")), { caption = "shared.form.custom_duration_e_g_30m_or_14d.6f68de" })
+  Form.BuildExpiry(w, body)
   w.note = ns.Localization.BindWidget(Kit.Input(body, 500, ns.Locale:Get("shared.form.note_optional.f91717")), { caption = "shared.form.note_optional.f91717" })
   B.Widgets.CaptionIcon(w.note, "note")
   -- Notes travel with a byte limit; accented letters and symbols use more
@@ -227,13 +188,17 @@ function Form.Build(preview)
   B.TermsEditor.Build(w, body)
   Form.BuildTargets(w, body)
   B.Widgets.ButtonIcon(w.goldDetails, "wallet", "gold")
-  for _, field in ipairs({ w.name, w.gold, w.duration, w.note, w.kills }) do
+  w.inputs = { w.name, w.gold, w.days, w.hours, w.minutes, w.kills, w.note }
+  for _, field in ipairs(w.inputs) do
     -- A validation result belongs to the submitted draft, not later edits.
     Kit.OnTextChange(field, function() w.error:SetText("") end)
     field:HookScript("OnEditFocusGained", function()
       local y = w.fieldY and w.fieldY[field]
       if not y then return end
       local top, bottom = y - 28, y + field:GetHeight() + 8
+      if field == w.days or field == w.hours or field == w.minutes then
+        bottom = math.min(w.expiryBottom, top + w.fields.view:GetHeight())
+      end
       if top < w.fields.offset then w.fields:Scroll(top)
       elseif bottom > w.fields.offset + w.fields.view:GetHeight() then w.fields:Scroll(bottom - w.fields.view:GetHeight()) end
     end)
@@ -243,10 +208,6 @@ function Form.Build(preview)
     if w.step == 2 then Form.Funding(w) end
     if w.LayoutPage then Form.Layout(w) end
   end)
-  Kit.OnTextChange(w.duration, function()
-    Form.Expiry(w, w.durationChoice ~= "custom")
-    if w.LayoutPage then w:LayoutPage() end
-  end)
   w.cancel = Kit.Button(w, preview and ns.Locale:Get("shared.form.return.24f096") or ns.Locale:Get("shared.board.back_to_board.c4cc8d"), 140, 32, { onClick = function() w:Hide() end })
   w.cancel:SetPoint("BOTTOMLEFT", 24, 22)
   w.action = Kit.Button(w, "", 260, 32, { tone = "gold", onClick = function() Form.Advance(w) end })
@@ -255,12 +216,10 @@ function Form.Build(preview)
     or ns.Locale:Get("shared.form.type_an_exact_character_name_for_your.89ea10") } end)
   Kit.Tooltip(w.target, function() return { ns.Locale:Get("shared.form.use_your_target.b6c784"), ns.Locale:Get("shared.form.copy_the_selected_player_s_exact_name.9fd7b9") } end)
   Kit.Tooltip(w.gold, function() return { ns.Locale:Get("shared.form.your_reward.fa1b16"), ns.Locale:Get("shared.form.whole_gold_per_approved_kill_1_and.9b8724") } end)
-  Kit.Tooltip(w.duration, function() return { ns.Locale:Get("shared.form.when_your_contribution_expires.1d0b32"), ns.Locale:Get("shared.form.use_30m_2h_or_7d_allowed_range.2981b0") } end)
   Kit.Tooltip(w.note, function() return { ns.Locale:Get("shared.form.optional_context.0177b1"), ns.Locale:Get("shared.form.a_short_note_shown_to_this_bounty.b79761") } end)
   Kit.Tooltip(w.action, function() return { w.action.label:GetText(), (w.step or 1) < 3 and ns.Locale:Get("shared.form.continue_to_the_next_step_nothing_is.79b6aa") or ns.Locale:Get("shared.form.save_to_the_selected_audience_enable_sharing.921b0c") } end)
   Kit.Tooltip(w.cancel, function() return { ns.Locale:Get("shared.form.discard_this_draft.4b0e90"), ns.Locale:Get("shared.form.close_without_saving_or_changing_sharing_preferences.2fdba5") } end)
   Form.Keyboard(w)
-  w.duration:SetScript("OnEnterPressed", function(self) self:ClearFocus(); w.note:SetFocus() end)
   Form.BuildSteps(w)
   w.LayoutPage = Form.Layout
   Form.Layout(w); ns.Core.OnFontScaleChange(function() Form.Layout(w) end)
@@ -283,16 +242,14 @@ function Form.Render(name, mode, source, preview, state, organization)
   B.TermsEditor.Set(w, draft)
   Form.SetName(w, name); w.gold:SetText(draft and tostring(draft.gold) or "")
   w.note:SetText(draft and draft.note or "")
-  w.durationChoice = nil
-  w.duration:SetText(own and (math.max(5, math.ceil((own.expiresAt - P.Now()) / 60)) .. "m")
-    or ((ns.Core.O("bountyDurationHours") or 24) .. "h"))
-  Form.Expiry(w, true)
+  local offer = own or preview and draft and draft.state == "public" and draft
+  Form.SetExpiry(w, state and state.expiry, offer and offer.expiresAt)
   w:SetTitle(preview and ns.Locale:Get("shared.form.preview_create_bounty.090cfa") or draft and ns.Locale:Get("shared.form.edit_bounty.035bc9") or ns.Locale:Get("shared.form.create_bounty.5e6f80"))
   Form.SetMode(w, mode)
   if state then
     Form.SetName(w, state.identity)
-    for _, key in ipairs({ "name", "gold", "note", "duration", "kills" }) do w[key]:SetText(state[key]) end
-    w.selectedMethods, w.durationChoice, w.suggestionTarget = state.methods, state.expiry, state.suggestionTarget
+    for _, key in ipairs({ "name", "gold", "note", "kills" }) do w[key]:SetText(state[key]) end
+    w.selectedMethods, w.suggestionTarget = state.methods, state.suggestionTarget
     for id, button in pairs(w.methodButtons) do button:SetSelected(w.selectedMethods[id] == true) end
     w.organizationID = state.organization
     w.customize = state.customize == true
@@ -307,9 +264,9 @@ end
 
 function Form.Capture()
   local w = Form.win
-  local state = { identity = w.nameIdentity, baseline = w.baseline, methods = w.selectedMethods, expiry = w.durationChoice,
+  local state = { identity = w.nameIdentity, baseline = w.baseline, methods = w.selectedMethods, expiry = Form.CaptureExpiry(w),
     suggestionTarget = w.suggestionTarget, mode = w.formMode, scroll = w.fields.offset, organization = w.organizationID, customize = w.customize, step = w.step }
-  for _, key in ipairs({ "name", "gold", "note", "duration", "kills" }) do state[key] = w[key]:GetText() end
+  for _, key in ipairs({ "name", "gold", "note", "kills" }) do state[key] = w[key]:GetText() end
   return state
 end
 

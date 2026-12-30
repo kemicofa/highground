@@ -1,4 +1,5 @@
 """Shared controls are usable through every shipped addon's manifests."""
+import struct
 import subprocess
 import unittest
 from pathlib import Path
@@ -16,6 +17,33 @@ class UIComponentTests(unittest.TestCase):
             data = generator[function]()
             self.assertEqual((root / f"libs/HighgroundKit/media/{name}.tga").read_bytes(), data)
             self.assertEqual(sources[f"Highground/libs/media/{name}.tga"].read_bytes(), data)
+
+    def test_wanted_poster_assets_keep_their_alpha_and_orientation(self):
+        sources = build.package_sources(addons.load()["Highground"])
+        media = "Highground/libs/media/"
+        for name, height in (("BountyPaper", 1024), ("BountySeal", 512)):
+            data = sources[media + name + ".tga"].read_bytes()
+            # Uncompressed 32-bit BGRA with eight alpha bits.
+            self.assertEqual(data[:3], bytes((0, 0, 2)))
+            width, rows, bits, flags = struct.unpack_from("<HHBB", data, 12)
+            self.assertEqual((width, rows, bits, flags & 15), (1024, height, 32, 8))
+            self.assertEqual(len(data), 18 + height * width * 4)
+
+            def pixel(x, y):
+                row = y if flags & 32 else height - 1 - y
+                return struct.unpack_from("4B", data, 18 + 4 * (width * row + x))
+
+            self.assertLess(pixel(0, 0)[3], 8)
+            if name == "BountyPaper":
+                self.assertGreater(pixel(512, 512)[3], 240)  # opaque writing area
+                self.assertLess(pixel(512, 36)[2], 130)  # nail at the top
+            else:
+                self.assertLess(pixel(512, 256)[3], 8)  # opening for the game portrait
+                blue, green, red, alpha = pixel(644, 424)
+                self.assertGreater(alpha, 240)
+                self.assertGreater(red, 2 * max(blue, green))  # wax below the portrait
+        self.assertIn(media + "Rye-Regular.ttf", sources)
+        self.assertIn("SIL OPEN FONT LICENSE", sources[media + "OFL-rye.txt"].read_text())
 
     def test_progress_circle_is_reproducible_and_packaged(self):
         root = Path(__file__).resolve().parents[1]

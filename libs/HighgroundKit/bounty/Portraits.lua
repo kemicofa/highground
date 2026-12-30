@@ -83,6 +83,7 @@ function R.Release(w)
   local entry = w.borrowedPortrait
   if entry then
     entry.owner = nil
+    if w.portraitMask then entry.texture:RemoveMaskTexture(w.portraitMask) end
     entry.texture:SetParent(keeper); entry.texture:ClearAllPoints(); entry.texture:Hide()
     w.portrait, w.borrowedPortrait = w.ownPortrait, nil
     w.hasPortrait, w.portraitKind = nil, nil
@@ -193,6 +194,7 @@ local function RestoreNative(w, entry)
   w.ownPortrait:Hide()
   entry.owner, w.borrowedPortrait, w.portrait = w, entry, entry.texture
   w.portrait:SetParent(w.portraitWell); w.portrait:ClearAllPoints(); w.portrait:SetAllPoints()
+  if w.portraitMask then w.portrait:AddMaskTexture(w.portraitMask) end
   return true
 end
 
@@ -209,7 +211,15 @@ local function RestoreModel(w, a)
   if not w.portraitModel then
     local model = U.call(CreateFrame, "PlayerModel", nil, w.portraitWell)
     if not model then return end
-    model:SetAllPoints(); model:EnableMouse(false)
+    model:SetPoint("TOPLEFT", 5, -5); model:SetPoint("BOTTOMRIGHT", -5, 5)
+    model:EnableMouse(false)
+    -- A PlayerModel draws above its parent's textures, including OVERLAY.
+    -- Only clients using this fallback need a separate frame for the rim.
+    if w.seal then
+      local rim = CreateFrame("Frame", nil, w.portraitWell)
+      rim:SetAllPoints(); rim:SetFrameLevel(model:GetFrameLevel() + 1); rim:EnableMouse(false)
+      w.seal:SetParent(rim)
+    end
     if model.SetKeepModelOnHide then model:SetKeepModelOnHide(true) end
     model:Hide()
     w.portraitModel = model

@@ -39,8 +39,8 @@ function S.Remember()
   local w = B.Form.previewWin
   if not (D.state and D.scene and D.scene.key == "create" and w and w.coachSession == D.state) then return end
   D.state.coachDraft = { name = w.name:GetText(), identity = w.nameIdentity, mode = w.formMode,
-    gold = w.gold:GetText(), kills = w.kills:GetText(), duration = w.duration:GetText(),
-    choice = w.durationChoice, note = w.note:GetText(), methods = B.TermsEditor.Read(w).killMethods, customize = w.customize }
+    gold = w.gold:GetText(), kills = w.kills:GetText(), expiry = B.Form.CaptureExpiry(w),
+    note = w.note:GetText(), methods = B.TermsEditor.Read(w).killMethods, customize = w.customize }
 end
 
 function S.Stop()
@@ -282,8 +282,8 @@ function S.Form(field, mode)
     if draft then
       B.Form.SetName(w, draft.identity); ns.Localization.BindField(w.name, draft, "name")
       B.TermsEditor.Set(w, { killMethods = draft.methods }); w.kills:SetText(draft.kills)
-      w.gold:SetText(draft.gold); w.note:SetText(draft.note); w.duration:SetText(draft.duration)
-      w.durationChoice, w.customize = draft.choice, draft.customize; B.Form.SetMode(w, draft.mode)
+      w.gold:SetText(draft.gold); w.note:SetText(draft.note); B.Form.SetExpiry(w, draft.expiry)
+      w.customize = draft.customize; B.Form.SetMode(w, draft.mode)
     elseif not D.state.draft and D.state.coachBounty then
       local bounty = D.state.coachBounty
       B.Form.SetName(w, bounty.name); w.gold:SetText(tostring(bounty.gold)); w.note:SetText(bounty.note)
@@ -308,7 +308,6 @@ function S.Form(field, mode)
   end
   B.Form.Step(w, field == "name" and 1 or field == "review" and 3 or 2)
   if field == "kills" then w.customize = true; B.Form.Layout(w) end
-  for _, input in ipairs({ w.name, w.gold, w.duration, w.kills, w.note }) do input:ClearFocus() end
   local y = field and w.fieldY[field == "huntSummary" and w.kills or w[field]] or 0
   w.fields:Scroll(math.max(0, (y or 0) - 28))
   S.Fit(w)

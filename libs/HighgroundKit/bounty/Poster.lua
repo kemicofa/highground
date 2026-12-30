@@ -57,7 +57,7 @@ function Poster.Build(preview)
   w.close:SetPoint("TOPRIGHT", -8, -8)
   Kit.Tooltip(w.close, function() return { ns.Locale:Get("shared.poster.dismiss_this_poster.28d69f"), ns.Locale:Get("shared.poster.other_queued_bounty_sightings_will_follow.2ae702") } end)
   w.progress = T.Fill(w, "OVERLAY", "posterStamp")
-  w.progress:SetHeight(2); w.progress:SetPoint("BOTTOMLEFT", 8, 8)
+  w.progress:SetHeight(2)
   w:SetScript("OnUpdate", function(self, elapsed)
     if not self.item then return end
     self.checkElapsed = self.checkElapsed + elapsed
@@ -66,7 +66,7 @@ function Poster.Build(preview)
       if not self.item.preview and not Allowed(self.item.bounty) then self:Hide(); return end
     end
     if not (self.tourDocked or self.dragging or self:IsMouseOver()) then self.remaining = self.remaining - elapsed end
-    self.progress:SetWidth(math.max(1, (self:GetWidth() - 16) * self.remaining / Poster.DURATION))
+    self.progress:SetWidth(math.max(1, self.progressWidth * self.remaining / Poster.DURATION))
     if self.remaining <= 0 then self:Hide() end
   end)
   w:HookScript("OnHide", function(self)
@@ -96,7 +96,7 @@ local function Present(w, item)
     tracking = item.preview and B.Preview.testing and (b.state == "personal" or B.Preview.state.interest == "tracking") and ns.Locale:Get("shared.matches.tracking.9ad1ea")
       or item.preview and B.Preview.testing and ns.Locale:Get("shared.matches.not_tracking.7b1dc4") or nil,
     unit = item.unit, preview = item.preview, portraitLabel = item.preview and b.previewPortraitLabel })
-  w.progress:SetWidth(w:GetWidth() - 16)
+  w.progress:SetWidth(w.progressWidth)
   Kit.PlaceWindow(w, "bountyPoster", { "TOPRIGHT", "TOPRIGHT", -36, -110 })
   -- A new poster slides in from the right; an update to an open one stays put.
   local opening = not w:IsShown()

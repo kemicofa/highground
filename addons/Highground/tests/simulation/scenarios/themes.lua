@@ -34,7 +34,9 @@ test(client .. " every theme sets every token with a valid value", function()
     for key in pairs(base.type) do
       local r = t.type[key]
       assert(type(r) == "table" and Core.FACES[r[1]], name .. " type " .. key .. " face")
-      assert(type(r[2]) == "number" and r[2] >= 10 and r[2] <= 40, name .. " type " .. key .. " size")
+      -- The two oversized wanted headings are fitted to the paper before display.
+      local limit = key == "posterHeadline" and 56 or key == "posterTitle" and 46 or 40
+      assert(type(r[2]) == "number" and r[2] >= 10 and r[2] <= limit, name .. " type " .. key .. " size")
       equal(r[2], base.type[key][2], name .. " keeps type size for " .. key)
       assert(r[3] == nil or r[3] == "OUTLINE" or r[3] == "THICKOUTLINE", name .. " type " .. key .. " flags")
       equal(r[3], base.type[key][3], name .. " type " .. key .. " keeps the base outline")

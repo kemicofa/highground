@@ -21,11 +21,17 @@ import sys
 ROOT = Path(__file__).resolve().parent.parent
 LOGOS = ("Arena", "Battlegrounds", "Bounties", "Macros", "Nearby", "Reputation")
 
-# Game texture -> (source artwork, square size, largest draw size and where).
+# Game texture -> (source artwork, size, default draw width and where).
+# An integer fits a square icon. An explicit (width, height) packs artwork
+# into that rectangle for a widget to draw at its original proportions.
 TEXTURES = {
     **{f"addons/Highground/assets/logos/{name}.tga":
        (f"assets/addon-logos/transparent/{name}.png", 256, "120 guide card (hub/TourView.lua)")
        for name in LOGOS},
+    "libs/HighgroundKit/media/BountyPaper.tga":
+        ("assets/bounties/BountyPaper.png", (1024, 1024), "512 bounty sheet (bounty/PotView.lua)"),
+    "libs/HighgroundKit/media/BountySeal.tga":
+        ("assets/bounties/BountySeal.png", (1024, 512), "360 wanted portrait (bounty/Wanted.lua)"),
     "libs/HighgroundKit/media/HighgroundCrest.tga":
         ("assets/brand/HighgroundCrest.png", 256, "104 Home welcome card (hub/Home.lua)"),
     "libs/HighgroundKit/media/HighgroundIcon.tga":
@@ -60,15 +66,21 @@ def header(path: Path) -> tuple[int, int, int, int, int]:
     return data[2], width, height, bits, flags & 15
 
 
+def dimensions(size: int | tuple[int, int]) -> tuple[int, int]:
+    return (size, size) if isinstance(size, int) else size
+
+
 def export(destination: str) -> None:
     source, size, _ = TEXTURES[destination]
-    subprocess.run(["magick", str(ROOT / source), "-resize", f"{size}x{size}", "-depth", "8",
+    width, height = dimensions(size)
+    resize = f"{width}x{height}" + ("!" if isinstance(size, tuple) else "")
+    subprocess.run(["magick", str(ROOT / source), "-resize", resize, "-depth", "8",
                     "-type", "TrueColorAlpha", "-compress", "none", str(ROOT / destination)], check=True)
 
 
 def problems() -> list[str]:
     found = []
-    expected = {path: (size, size) for path, (_, size, _) in TEXTURES.items()}
+    expected = {path: dimensions(size) for path, (_, size, _) in TEXTURES.items()}
     expected.update({path: (width, height) for path, (_, width, height) in GENERATED.items()})
     for path, (width, height) in expected.items():
         kind, actual_width, actual_height, bits, alpha = header(ROOT / path)

@@ -1,6 +1,6 @@
 local _, ns = ...
 local B, Kit, T = ns.Bounty, ns.Kit, ns.Theme
-local M = B.Pot
+local M, Art = B.Pot, B.WantedArt
 
 local function Place(text, value, x, y, width)
   text:ClearAllPoints(); text:SetPoint("TOPLEFT", x, -y); text:SetWidth(width)
@@ -21,23 +21,28 @@ local function Layout(w)
   w.content.body:SetWidth(width)
   local card, entered = w.targetCard, B.Terms.Gold(w.gold:GetText())
   local amount = w.editing and math.max(0, (entered or 0) - w.ownGold) or entered or 0
-  card:ClearAllPoints(); card:SetPoint("TOPLEFT"); card:SetWidth(width)
+  local paperWidth = math.min(width, 512 * scale)
+  Kit.Place(card, "TOPLEFT", w.content.body, "TOPLEFT", (width - paperWidth) / 2, 0)
+  local pad, margin, span = Art.Sheet(card, paperWidth)
   for _, key in ipairs({ "status", "trackingLabel", "class", "rewardLabel", "killProgress", "note", "owner", "location", "detail", "rule" }) do card[key]:Hide() end
-  local portrait, x = 88 + (scale - 1) * 24, 132 + (scale - 1) * 24
-  card.portraitWell:ClearAllPoints(); card.portraitWell:SetPoint("TOPLEFT", 24, -28); card.portraitWell:SetSize(portrait, portrait)
-  Place(card.likeness, nil, 18, 36 + portrait, portrait + 12)
-  T.SetRole(card.title, "caption")
-  local y = 20 + Place(card.title, ns.Locale:Get("shared.marks.wanted.a5eefe"), x, 20, width - x - 24) + 6
-  y = y + Place(card.name, nil, x, y, width - x - 24) + 16
-  local column = (width - x - 48) / 2
+  local printWidth = math.floor(span * 0.36)
+  local x, textWidth = pad + printWidth + 18, span - printWidth - 18
+  local bottom = Art.Likeness(card, pad, margin + 6, printWidth) + 8
+  bottom = bottom + Place(card.likeness, nil, pad, bottom, printWidth)
+  Art.Heading(card, textWidth, true)
+  local y = margin + Place(card.title, nil, x, margin, textWidth) + 4
+  y = y + Place(card.name, nil, x, y, textWidth) + 10
+  local column = (textWidth - 24) / 2
   local left = Place(w.currentLabel, ns.Locale:Get("shared.potview.current_pot.4cf7ef"), x, y, column)
   local right = Place(w.newLabel, ns.Locale:Get("shared.potview.with_your_gold.518e7d"), x + column + 24, y, column)
   y = y + math.max(left, right) + 4
   local old = Place(w.current, ns.Util.Gold(w.currentGold), x, y, column)
-  local updated = Place(card.reward, ns.Util.Gold(w.currentGold + amount), x + column + 24, y, column)
+  card.reward:SetText(ns.Util.Gold(w.currentGold + amount))
+  Art.Reward(card, column)
+  local updated = Place(card.reward, nil, x + column + 24, y, column)
   y = y + math.max(old, updated) + 12
-  y = y + Place(w.perKill, ns.Locale:Get("shared.potview.gold_per_approved_kill.80751f"), x, y, width - x - 24) + 16
-  card:SetHeight(math.max(y, portrait + card.likeness:GetHeight() + 54)); card:Show()
+  y = y + Place(w.perKill, ns.Locale:Get("shared.potview.gold_per_approved_kill.80751f"), x, y, textWidth)
+  card:SetHeight(math.max(y, bottom) + margin); card:Show()
   y = card:GetHeight() + 42
   y = B.Currency.Layout(w, width - 8, 4, y, scale) + 14
   local total = (w.ownGold + amount) * w.remaining
@@ -61,6 +66,7 @@ function M.Open(source, preview)
     w.content = Kit.ScrollArea(w)
     w.targetCard = B.Wanted.Build(w.content.body)
     local card = w.targetCard
+    card.potSummary = true
     w.summary = card.name
     w.currentLabel, w.newLabel = B.Wanted.Text(card, "caption", "posterMuted"), B.Wanted.Text(card, "caption", "posterStamp")
     w.current, w.perKill = B.Wanted.Text(card, "displayLarge", "posterMuted"), B.Wanted.Text(card, "bodySmall", "posterMuted")

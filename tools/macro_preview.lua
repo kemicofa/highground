@@ -195,7 +195,12 @@ if arg[3] == "bounty-form" then
   local private = arg[4] == "private"
   extraWindow = B.Form.Open("Nightshade-Whitemane", private and "personal" or "public")
   if not private then extraWindow.gold:SetText("50") end
-  B.Form.Step(extraWindow, tonumber(arg[5]) or 1)
+  if arg[4] == "custom" then
+    B.Form.Step(extraWindow, 2)
+    extraWindow.expiryButtons.custom:Click()
+    extraWindow.days:SetText("20")
+    if arg[5] == "3" then B.Form.Step(extraWindow, 3) end
+  else B.Form.Step(extraWindow, tonumber(arg[5]) or 1) end
 end
 if arg[3] == "bounty-gold" or arg[3] == "bounty-funding" then
   w:Hide()
@@ -237,6 +242,7 @@ end
 if arg[3] == "bounty-poster" then
   w:Hide()
   local B = sim.ns.Bounty
+  sim.units.target = { name = "Nightshade", realm = "Whitemane", classID = 4, enemy = true }
   B.Preview.row, B.Preview.bounty = B.Preview.Sample("nearby")
   B.Announce(B.Preview.bounty, "Tarren Mill", true)
   extraWindow = B.Poster.previewWin
@@ -308,15 +314,22 @@ for _, f in ipairs(sim.frames) do
   local check = f.texture == "Interface\\RaidFrame\\ReadyCheck-Ready"
   local sampleTile = type(f.texture) == "string" and f.texture:match("^map%-preview%-tile:(%d+)$")
   local samplePin = coach and f.parent and f.parent.item and f.parent.Refresh and f.parent.item.key
-  local circle = samplePin and f.texture == "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
+  local parent = f.parent and f.parent.parent
+  local poster = parent and parent.portraitWell == f.parent and parent
+  local circle = (samplePin or poster) and f.texture == sim.ns.Core.CIRCLE
     or f.texture == sim.ns.Core.PROGRESS_CIRCLE
   local class = (samplePin or arg[3] == "bounty-form") and f.atlas and f.atlas:match("^classicon%-(.+)$")
+  if poster and poster.fallback == f and poster.posterClass and f.texture ~= sim.ns.Core.BOUNTY_UNKNOWN then
+    class = poster.posterClass:lower()
+  end
   local solid = f.texture == sim.ns.Core.WHITE
   local bountyIcon = f.texture == sim.ns.Core.BOUNTY_ICONS
+  local posterArt = f.texture == sim.ns.Core.BOUNTY_PAPER and "BountyPaper"
+    or f.texture == sim.ns.Core.BOUNTY_SEAL and "BountySeal"
   -- The offline renderer has no game portraits. Use the same fallback as missing likenesses in play.
   if f.texture == sim.ns.Core.BOUNTY_UNKNOWN or (arg[3] or ""):match("^bount")
     and type(f.texture) == "string" and f.texture:match("^portrait:") then guideLogo = "BountyUnknown" end
-  if f:IsVisible() and (f.text or f.colorTexture or f.backdropColor or crest or guideLogo or check or sampleTile or circle or class or solid or bountyIcon) then
+  if f:IsVisible() and (f.text or f.colorTexture or f.backdropColor or crest or guideLogo or check or sampleTile or circle or class or solid or bountyIcon or posterArt) then
     local ancestor, depth, clip, include, popup, alpha, coached, strata = f, 0, nil, false, false, 1, false, nil
     while ancestor do
       if sim.ns.Kit.Windows.entries[ancestor] then include = true end
@@ -340,7 +353,7 @@ for _, f in ipairs(sim.frames) do
         font = f.font, align = f.justifyH, wrap = f.wordWrap, valign = f.justifyV, depth = depth, layer = f.layer, clip = clip, popup = popup, alpha = alpha,
         gradient = f.gradient, crest = crest, guideLogo = guideLogo, check = check, coached = coached,
         sampleTile = sampleTile, texCoord = f.texCoord, circle = circle, vertex = f.vertexColor, class = class,
-        scale = sim.geometryScale(f), strata = strata, bountyIcon = bountyIcon, insets = f.textInsets }
+        scale = sim.geometryScale(f), strata = strata, bountyIcon = bountyIcon, posterArt = posterArt, insets = f.textInsets }
       if f.kind == "FontString" then r.text = f.text end
       rows[#rows + 1] = r
     end

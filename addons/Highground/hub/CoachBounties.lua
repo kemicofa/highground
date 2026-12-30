@@ -48,7 +48,7 @@ local function PostSteps()
       advance = function() return V(B.Form.previewWin) and B.Form.previewWin.step == 2 and "reward" end },
     { id = "reward", title = ns.Locale:Get("highground.coachbounties.2_of_3_reward.69e70e"),
       text = ns.Locale:Get("highground.coachbounties.set_the_gold_per_kill_one_kill.19457b"),
-      hint = ns.Locale:Get("highground.coachbounties.choose_review_bounty_to_check_the_full.b05001"), capture = S.Remember, requireAction = true,
+      hint = ns.Locale:Get("guide.bounty.expiry_hint"), capture = S.Remember, requireAction = true,
       enter = function() S.Form("gold") end, target = function() return GoldReturn() or Field("action") end,
       advance = function() return V(B.Form.previewWin) and B.Form.previewWin.step == 3 and "save" end },
     { id = "save", title = ns.Locale:Get("highground.coachbounties.3_of_3_review_and_create.a294c5"),

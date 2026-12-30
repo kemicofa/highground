@@ -10,7 +10,7 @@ for _, client in ipairs({ "cata", "retail" }) do
     end)
     local B = s.ns.Bounty
     local w = B.Form.Open("Draft-Other", "public")
-    w.gold:SetText("500"); w.note:SetText("Keep this note"); w.duration:SetText("2h")
+    w.gold:SetText("500"); w.note:SetText("Keep this note"); w.expirySelect:SetValue("2h")
     local function Click() w.target.scripts.OnClick(w.target) end
     for _, target in ipairs({
       { name = "Friendly", realm = "Other Realm", enemy = false },
@@ -35,7 +35,7 @@ for _, client in ipairs({ "cata", "retail" }) do
     Invalid({ name = "", enemy = true }, "name is unavailable")
     equal(w.gold:GetText(), "500", "reward retained")
     equal(w.note:GetText(), "Keep this note", "note retained")
-    equal(w.duration:GetText(), "2h", "duration retained")
+    equal(w.expirySelect:GetValue(), "2h", "duration retained")
     equal(w.formMode, "public", "audience retained")
     assert(not B.Public.Publishing() and next(B.Public.Data().offers) == nil, "copying never opts in or publishes")
     s.units.target = { name = "Ready", enemy = false }; Click()
@@ -157,8 +157,9 @@ test("bounty creation separates the draft from browsing and explains every actio
   board.create.scripts.OnClick(board.create)
   local w = B.Form.win
   equal(w.action:GetText(), "Next: reward", "start with the target step")
-  w.name:SetText("Enemy"); w.gold:SetText("500"); w.duration:SetText("2h")
-  for _, input in ipairs({ w.name, w.gold, w.duration, w.note }) do input.scripts.OnEnterPressed(input) end
+  w.name:SetText("Enemy"); w.name.scripts.OnEnterPressed(w.name); w.gold:SetText("500")
+  flow.click(w.expiryButtons.custom); w.hours:SetText("2")
+  for _, input in ipairs({ w.days, w.hours, w.minutes, w.note }) do input.scripts.OnEnterPressed(input) end
   equal(B.Entry("Enemy"), nil, "Enter advances the draft without posting")
   flow.save(w)
   equal(B.Public.Own("Enemy").gold, 500, "explicit action publishes")
@@ -170,7 +171,7 @@ test("bounty creation separates the draft from browsing and explains every actio
   prefs.threshold:ClearFocus()
   equal(s.ns.Core.O("bountyMinGold"), 900, "field saves on blur")
   equal(B.Public.Own("Enemy").gold, 500, "alert minimum never changes the reward")
-  for _, frame in ipairs({ w.name, w.gold, w.note, w.duration, w.target, w.action, w.cancel,
+  for _, frame in ipairs({ w.name, w.gold, w.note, w.days, w.hours, w.minutes, w.target, w.action, w.cancel,
     prefs.receive, prefs.publishOptIn, prefs.threshold, prefs.done, board.search, board.create, board.browse,
     board.alerts, board.sync, board.claims, board.review, board.prev, board.next, board.rows[1].primary, board.rows[1].details }) do
     assert(Hover(s, frame):find("\n"), "control has an explanation")
@@ -178,7 +179,9 @@ test("bounty creation separates the draft from browsing and explains every actio
   for _, tab in pairs(board.tabs) do assert(Hover(s, tab):find("\n"), "tab scope explained") end
   for _, mode in pairs(w.modes) do assert(Hover(s, mode):find("\n"), "audience explained") end
   w = B.Form.Open("Private", "personal")
-  assert(not w.duration:IsShown() and not w.duration.caption:IsShown(), "duration only belongs to a shared contribution")
+  for _, input in ipairs({ w.days, w.hours, w.minutes }) do
+    assert(not input:IsShown() and not input.caption:IsShown(), "duration only belongs to a shared contribution")
+  end
   flow.save(w)
   equal(B.Entry("Private").state, "personal", "private action stays private")
   w = B.Form.Open("GuildTarget", "guild"); flow.save(w)
@@ -228,7 +231,7 @@ test("bounty board and creation controls fit enlarged text after reopening the w
     local f = B.Form.Open("Enemy", "public")
     for _, mode in ipairs({ "personal", "guild", "public" }) do
       B.Form.SetMode(f, mode)
-      for _, input in ipairs({ f.name, f.gold, f.note, f.duration }) do if input:IsShown() then
+      for _, input in ipairs({ f.name, f.gold, f.note, f.days, f.hours, f.minutes }) do if input:IsShown() then
         local r, caption = s.bounds(input), s.bounds(input.caption)
         assert(caption[2] + caption[4] + 2 <= r[2], "field caption fits above input")
       end end

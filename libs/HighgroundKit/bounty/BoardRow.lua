@@ -1,16 +1,14 @@
 local _, ns = ...
 local B, T, Kit = ns.Bounty, ns.Theme, ns.Kit
+local Art = B.WantedArt
 local Row = {}
 B.BoardRow = Row
 
 function Row.Build(parent)
   local r = B.Wanted.Build(parent)
   r.thumbnail, r.gold, r.audience = true, r.reward, r.owner
-  T.SetRole(r.title, "title"); T.SetRole(r.reward, "displayLarge")
   T.SetRole(r.name, "cardTitle"); T.SetRole(r.owner, "bodySmall"); T.SetRole(r.detail, "bodySmall")
-  T.SetRole(r.trackingLabel, "headingSmall"); T.SetRole(r.location, "bodySmall")
-  r.strip = T.Fill(r, "ARTWORK", "posterEdge"); r.strip:SetPoint("TOPLEFT", 12, -12)
-  r.strip:SetPoint("TOPRIGHT", -12, -12); r.strip:SetHeight(1)
+  T.SetRole(r.location, "bodySmall")
   r:EnableMouse(true)
   r:SetScript("OnMouseUp", function(_, button)
     if button == "LeftButton" and r.entry then B.BoardActions.Details(r.entry) end
@@ -46,8 +44,8 @@ function Row.Layout(r, width, slots)
   local scale = math.max(1, ns.Core.FontScale())
   width = width or r:GetWidth()
   if width < 100 then width = 280 end
-  r:SetWidth(width)
-  local y, inner, measured = 20, width - 36, {}
+  local pad, margin, inner = Art.Sheet(r, width)
+  local y, measured = margin, {}
   local function Place(key, gap)
     local fs = r[key]
     fs:ClearAllPoints(); fs:SetPoint("TOP", 0, -y); fs:SetWidth(inner); fs:SetWordWrap(true); fs:SetJustifyH("CENTER")
@@ -58,23 +56,25 @@ function Row.Layout(r, width, slots)
     local slot = slots and slots[key] or height
     if slot > 0 then y = y + slot + gap end
   end
-  Place("title", 6); Place("status", 10)
-  r.portraitWell:ClearAllPoints(); r.portraitWell:SetPoint("TOP", 0, -y)
-  local portrait = 96 * math.min(scale, 1.3)
-  r.portraitWell:SetSize(portrait, portrait); r.portraitWell:Show(); y = y + portrait + 10
-  Place("name", 8); Place("rewardLabel", 2); Place("reward", 10)
+  Art.Heading(r, inner)
+  Place("title", 2); Place("status", 6)
+  Art.Rules(r.statusRules, r.status, inner)
+  local printWidth = math.min(inner, 272)
+  y = Art.Likeness(r, (width - printWidth) / 2, y, printWidth) + 6
+  Art.Reward(r, inner)
+  Place("name", 6); Place("rewardLabel", 1); Place("reward", 6)
+  Art.Rules(r.rewardRules, r.rewardLabel, inner)
   Place("trackingLabel", 6); Place("location", 8)
   for _, fs in ipairs({ r.owner, r.detail, r.class, r.note, r.likeness, r.killProgress }) do fs:Hide() end
   local buttonHeight = math.max(32 * scale, r.details.label:GetStringHeight() + 12)
   measured.action = r.primary:IsShown() and math.max(28 * scale, r.primary.label:GetStringHeight() + 10) + 8 or 0
   local action = slots and slots.action or measured.action
-  r.details:ClearAllPoints(); r.details:SetPoint("BOTTOMLEFT", 18, 18); r.details:SetSize(inner, buttonHeight)
-  r.primary:ClearAllPoints(); r.primary:SetPoint("BOTTOMLEFT", 18, 18 + buttonHeight + 8)
-  r.primary:SetSize(inner, math.max(28 * scale, measured.action - 8))
-  r.rule:ClearAllPoints(); r.rule:SetPoint("BOTTOMLEFT", 18, 18 + buttonHeight + action + 10)
-  r.rule:SetWidth(inner); r.rule:Show()
+  Kit.Place(r.details, "BOTTOMLEFT", r, "BOTTOMLEFT", pad, margin, inner, buttonHeight)
+  Kit.Place(r.primary, "BOTTOMLEFT", r, "BOTTOMLEFT", pad, margin + buttonHeight + 8, inner, math.max(28 * scale, measured.action - 8))
+  Kit.Place(r.rule, "BOTTOMLEFT", r, "BOTTOMLEFT", pad, margin + buttonHeight + action + 10, inner, 1)
+  r.rule:Show()
   r.slots = measured
-  r:SetHeight(y + 18 + buttonHeight + action + 18)
+  r:SetHeight(y + 16 + buttonHeight + action + margin)
 end
 
 -- A missing location, wrapped name or extra action must not shift a neighbour.
@@ -113,7 +113,6 @@ function Row.Fill(r, b)
     title = b.suggestion and ns.Locale:Get("shared.boardrow.reported.7c64c1") or ns.Locale:Get("shared.marks.wanted.a5eefe"), status = approval == "approved" and (ns.Locale:Format("shared.boardrow.group_approved.7efdbe", { group = group }))
       or approval == "pending" and (ns.Locale:Format("shared.boardrow.awaiting_group_approval.461b46", { group = group })) or ns.Text.Upper(b.visibility),
     owner = b.owner, detail = b.status, location = b.location, progress = "", tracking = not b.suggestion and B.Matches.Label(b) or "" })
-  if b.suggestion then r.reward:SetText(ns.Locale:Format("shared.boardrow.b_total_reports.550c8a", { b_total = b.total })) end
-  T.Paint(r.strip, "posterEdge"); T.Paint(r.name, "posterInk"); T.Paint(r.gold, "posterStamp")
+  T.Paint(r.name, "posterInk"); T.Paint(r.gold, "posterStamp")
   r:Show()
 end

@@ -2,9 +2,9 @@
 
 Release versions match both addon TOC files. The latest version is listed first.
 
-## [3.8.0] - 2026-12-29
+## [3.8.0] - 2026-12-30
 
-- **Alpha install** — Allow alpha files on CurseForge or Wago. Close WoW, install every folder from the ZIP and restart the game. This update adds files.
+- **Beta install** — Allow beta files for Highground on CurseForge or Wago. Fully exit WoW, install every folder from the ZIP and restart the game to load the new artwork and font.
 
 ### Macros
 
@@ -14,6 +14,9 @@ Release versions match both addon TOC files. The latest version is listed first.
 
 ### Bounties and Nearby
 
+- Spot the target and reward on a parchment wanted poster with a winged portrait and wax seal. The board, alerts, draft and bounty details share the design.
+- For a shared reward, choose **Expires after → Custom** and enter days, hours and minutes separately. For 20 days, put **20** in **Days** and leave the other fields blank.
+- Check **Review** before posting. It shows the expiry in words or the actual deadline when an existing pledge limits an edit.
 - Start from a player menu or pick a recent enemy. Choose **Save privately · 0g** for a free alert, or enter whole gold, check the cost per kill and review who can see your offer.
 - When the same enemy has several offers, choose which one to export as a link, full post or code. Sharing a guild offer keeps your private reward and note separate.
 - Large boards can reach more members. A kill with an uncertain target or attacker won’t automatically claim a reward.
@@ -33,8 +36,9 @@ Release versions match both addon TOC files. The latest version is listed first.
 - Interrupted profile transfers retain received data for a retry. The guide and previews restore your previous windows when you leave.
 - Try **Help and commands** for the controls behind each command. `/hg config blizzard` opens Highground in the game settings when available.
 
-### What to test in this alpha
+### What to test in this beta
 
+- Out of combat, use `/hg bounty test poster` to see a sample alert. Try `/hg bounty test create`, choose **Shared** and set a custom expiry. Close the samples with `/hg bounty test stop`.
 - On WoW Forever, try a timer report with a teammate outside combat. In a match, check left-click targeting and right-click focus in combat, then try another match without reloading.
 - Please report missing characters or clipped labels with your client, language and text size.
 

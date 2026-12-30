@@ -47,8 +47,8 @@ Highground is a PvP addon for World of Warcraft Retail, WoW Forever and Cataclys
 ### 💰 Bounties (alpha)
 
 - **Wanted list** lets you pick a recent enemy or use a player menu to save a free private alert.
-- **Gold rewards** let you set gold per kill and check your total before posting.
-- **Wanted alerts:** a poster and sound when your target shows up.
+- **Gold rewards** show your cost per kill and total. Choose how long shared rewards last.
+- **Wanted alerts** show the target and reward on a parchment poster and can play a sound.
 - **Boards** keep bounties private or share individual offers with your guild, a community or everyone.
 - **Suggestions:** spot players who keep killing you or your guild.
 
@@ -69,7 +69,7 @@ Highground is a PvP addon for World of Warcraft Retail, WoW Forever and Cataclys
 - **One window:** settings, previews and tools behind `/hg` or the minimap button.
 - **Modules:** switch Battlegrounds, Arena, Nearby, Bounties, Reputation and Macros on or off.
 - **Make it yours:** six themes, alert presets and sounds, settings for each battleground size, and shareable profiles.
-- **Languages:** English and nine other languages.
+- **Languages** include English, French, German, Italian, Korean, Portuguese, Russian, Spanish and Chinese.
 
 ### 🔥 Extra on Cataclysm Classic
 

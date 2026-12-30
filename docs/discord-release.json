@@ -3,11 +3,9 @@
     "Highground": "3.8.0"
   },
   "changes": [
-    "Open `/hg macros build` to add, duplicate and reorder spells and items, each with its own target and conditions.",
-    "Pick a recent enemy to save a free private bounty. For paid rewards, check the gold per kill, total cost and audience before posting.",
-    "Nearby picks up enemies sooner as their names become available. Your list shows personal encounters, and shared sightings stay on the map.",
-    "On WoW Forever, Ctrl-click a timer or win forecast out of combat to report to your group. It prefers `/i`. Shift-click uses your chosen call channel.",
-    "Use `/hg reputation sync selected` to check one group and watch the update arrive. Existing decisions stay in effect until it finishes."
+    "Bounty posters put the target and reward on parchment with a winged portrait and wax seal. Try `/hg bounty test poster` out of combat and close the sample with `/hg bounty test stop`.",
+    "For a shared bounty, choose Custom under Expires after. For 20 days, enter 20 in Days and leave Hours and Minutes blank.",
+    "Review shows the expiry before you post, including the actual deadline if an existing pledge limits your edit."
   ],
-  "notice": "Allow alpha files on CurseForge or Wago. This update adds files, so fully restart WoW. Please check timer delivery with a teammate, combat targeting and focus, and translated text at your usual size."
+  "notice": "Allow beta files for Highground on CurseForge or Wago. Fully exit WoW, install every folder from the ZIP and restart the game to load the new artwork and font."
 }

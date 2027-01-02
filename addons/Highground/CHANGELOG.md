@@ -2,9 +2,10 @@
 
 Release versions match both addon TOC files. The latest version is listed first.
 
-## [3.8.0] - 2026-12-30
+## [3.8.0] - 2027-01-02
 
-- **Beta install** — Allow beta files for Highground on CurseForge or Wago. Fully exit WoW, install every folder from the ZIP and restart the game to load the new artwork and font.
+- Coming from 3.7 or earlier, or from the 3.8.0 alpha, fully exit WoW, install every folder from the ZIP and restart the game to load the new artwork and font. From the 3.8.0 beta, `/reload` is enough.
+- 3.7.0 was only a test version, so its main changes are included below.
 
 ### Macros
 
@@ -19,12 +20,17 @@ Release versions match both addon TOC files. The latest version is listed first.
 - Check **Review** before posting. It shows the expiry in words or the actual deadline when an existing pledge limits an edit.
 - Start from a player menu or pick a recent enemy. Choose **Save privately · 0g** for a free alert, or enter whole gold, check the cost per kill and review who can see your offer.
 - When the same enemy has several offers, choose which one to export as a link, full post or code. Sharing a guild offer keeps your private reward and note separate.
+- Out of combat, use `/hg bounty test poster` to see a sample alert and `/hg bounty test stop` to close it.
 - Large boards can reach more members. A kill with an uncertain target or attacker won’t automatically claim a reward.
 - **Nearby** picks up enemies as their names and hostility become available, including after a zone change. The list shows your own encounters. Shared sightings stay on the map.
+- The **Enemy heatmap** shows only areas where either side recorded kills in the last hour. To include sightings without kills, turn on **Show all activity** under **Nearby → Settings → Enemy heatmap**, or use `/hg nearby heat all on`.
 - Alt+right-click a zone map to place a mark. Practice marks stay local and disappear when you stop the preview.
 
 ### Battlegrounds and Arena
 
+- Shift-click shares and kill calls send at once instead of filling your chat box. Choose the channel with `/hg call s|i|raid|party|y`. Timers and forecasts can be shared out of combat only.
+- Shift-click an enemy row or the hero card to call that enemy. You can also bind **Call kill target in chat** under **Key Bindings → AddOns**, or use `/click HighgroundCallButton` in a macro. In combat, the call stays as it was when combat began.
+- Bounty and profile chat links can't be shared during a match. Highground tells you when that happens.
 - **WoW Forever** — Out of combat, Ctrl-click a resurrection countdown, capture timer or win forecast to report to your group. It prefers instance chat (`/i`) and can use raid or party if the game reports no instance group in a battleground. Shift-click uses your chosen call channel.
 - Hover to check the destination. `/hg timers` shows the last channel prepared on WoW Forever. Ask a teammate to confirm receipt.
 - Capture timers follow observed assaults. Defended bases, returned flags and interrupted captures stop offering stale reports. Flag respawns can recover from score changes when a chat announcement is missed.
@@ -35,12 +41,6 @@ Release versions match both addon TOC files. The latest version is listed first.
 - **Reputation → Overview** shows how many records have arrived during an update. `/hg reputation sync selected` checks the selected group. `/hg reputation sync` checks all participating groups. Current decisions stay in effect until the update is verified.
 - Interrupted profile transfers retain received data for a retry. The guide and previews restore your previous windows when you leave.
 - Try **Help and commands** for the controls behind each command. `/hg config blizzard` opens Highground in the game settings when available.
-
-### What to test in this beta
-
-- Out of combat, use `/hg bounty test poster` to see a sample alert. Try `/hg bounty test create`, choose **Shared** and set a custom expiry. Close the samples with `/hg bounty test stop`.
-- On WoW Forever, try a timer report with a teammate outside combat. In a match, check left-click targeting and right-click focus in combat, then try another match without reloading.
-- Please report missing characters or clipped labels with your client, language and text size.
 
 ## [3.7.0] - 2026-12-28
 

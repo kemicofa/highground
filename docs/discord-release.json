@@ -3,9 +3,11 @@
     "Highground": "3.8.0"
   },
   "changes": [
-    "Bounty posters put the target and reward on parchment with a winged portrait and wax seal. Try `/hg bounty test poster` out of combat and close the sample with `/hg bounty test stop`.",
-    "For a shared bounty, choose Custom under Expires after. For 20 days, enter 20 in Days and leave Hours and Minutes blank.",
-    "Review shows the expiry before you post, including the actual deadline if an existing pledge limits your edit."
+    "Macros: build a macro line by line with `/hg macros build`. Set a target and conditions for each spell or item, and compare both versions before an import replaces anything.",
+    "Bounties: wanted posters show the target and reward on parchment. Shared rewards can expire after any number of days, hours and minutes, and Review shows the result before you post.",
+    "Battlegrounds: shift-click shares and kill calls send at once instead of filling your chat box. Share timers and forecasts out of combat; choose the channel with `/hg call s|i|raid|party|y`.",
+    "Nearby: the list shows enemies you encounter yourself, and shared sightings stay on the map. The heatmap shows only areas with kills in the last hour; `/hg nearby heat all on` adds the rest.",
+    "Reputation: Overview shows progress while records arrive. `/hg reputation sync selected` checks one group."
   ],
-  "notice": "Allow beta files for Highground on CurseForge or Wago. Fully exit WoW, install every folder from the ZIP and restart the game to load the new artwork and font."
+  "notice": "Coming from 3.7 or earlier, or from the 3.8.0 alpha, fully exit WoW, install every folder from the ZIP and restart the game. From the 3.8.0 beta, `/reload` is enough."
 }
